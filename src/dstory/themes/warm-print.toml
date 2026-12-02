@@ -17,7 +17,7 @@ rule       = "#D4C9A8"
 frame      = "#B5A77F"
 
 [colors.categorical]
-palette = ["#8C2A2A", "#2D5C5C", "#C18A4F", "#4F6D2A", "#6E2A8C", "#1F3A5F", "#A0522D"]
+palette = ["#8C2A2A", "#2D5C5C", "#9A6A35", "#4F6D2A", "#6E2A8C", "#1F3A5F", "#A0522D"]
 
 [colors.ramp_sequential]
 low  = "#F1E5C9"
