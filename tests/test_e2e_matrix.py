@@ -507,3 +507,40 @@ def test_a_tap_opens_the_data_panel_on_a_phone(pw, tools_story):
         assert page.locator(f'[data-scene-tools="{sid}"] details.scene-data').evaluate(
             "d => d.open"), sid
     ctx.close()
+
+
+# #55: line-reveal pinned its y axis at 0, so a series that went negative ran
+# off the bottom of its chart. Every mode, with and without the extras.
+NEGATIVE = [{"date": f"20{y}-01-01", "value": v}
+            for y, v in zip(range(19, 25), (120, 80, 30, -40, -90, -60))]
+
+
+@pytest.fixture(scope="module")
+def negative_line(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "datasets": {"net": NEGATIVE},
+                     "scenes": [{"id": "n", "kind": "simple", "dataset": "net",
+                                 "headline": "Net income turned negative in 2022",
+                                 "alt": "Line falling below zero.", "source_line": "Test data"}]}
+            d = tmp_path_factory.mktemp(f"neg-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes={"n": recipe_js("line-reveal", "n")},
+                                      vendor=True, a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_a_negative_line_stays_inside_its_chart(pw, negative_line, mode, extras):
+    from dstory.vet import OFFCHART_AUDIT_JS
+    page = pw.new_page(viewport={"width": 1280, "height": 800})
+    page.goto(negative_line[mode, extras].as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='n'] svg path", state="attached", timeout=15000)
+    page.locator("[data-mount='n']").scroll_into_view_if_needed()
+    page.wait_for_timeout(1800)
+    assert page.evaluate(OFFCHART_AUDIT_JS) == []
+    assert page.locator("[data-mount='n'] .line-reveal__zero").count() == 1
+    end = page.locator("[data-mount='n'] text.annotation--strong").text_content()
+    assert end.replace("−", "-") == "-60", end          # d3 writes a real minus
+    page.close()

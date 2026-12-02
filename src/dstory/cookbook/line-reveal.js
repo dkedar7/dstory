@@ -5,6 +5,7 @@
 // Dataset rows: { "<x>": "2024-01-15", "<y>": 1234 }   (x parses as %Y-%m-%d by default)
 // scene.config (all optional):
 //   { "x": "date", "y": "value", "parse": "%Y-%m-%d", "format": ",.2s" }
+// The y axis always includes 0 and every value, so negatives are drawn (#55).
 // scene.annotation (optional): { "x": "2024-03-15", "y": 4200000, "text": "The spike" }
 //
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
@@ -44,7 +45,11 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const x = d3.scaleUtc().domain(d3.extent(rows, d => d.x)).range([0, w]);
-  const y = d3.scaleLinear().domain([0, d3.max(rows, d => d.y)]).nice().range([h, 0]);
+  // Always include 0, and every value: a negative stretch must be drawn,
+  // not run off the bottom of the chart (#55).
+  const [lo, hi] = d3.extent(rows, d => d.y);
+  const y = d3.scaleLinear().domain([Math.min(0, lo), Math.max(0, hi)]).nice().range([h, 0]);
+  if (y.domain()[0] === y.domain()[1]) y.domain([0, 1]);
 
   g.append("g")
     .call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(""))
@@ -58,6 +63,11 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .call(d3.axisLeft(y).ticks(4).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
+
+  if (lo < 0 && hi > 0)       // the data crosses zero: draw the zero line
+    g.append("line").attr("class", "line-reveal__zero")
+      .attr("x1", 0).attr("x2", w).attr("y1", y(0)).attr("y2", y(0))
+      .attr("stroke", "var(--ink-soft)").attr("stroke-width", 1);
 
   const line = d3.line().x(d => x(d.x)).y(d => y(d.y)).curve(d3.curveMonotoneX);
   const path = g.append("path").datum(rows)

@@ -5,6 +5,28 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `line-reveal` drew its y axis from 0 to the maximum, so negative values ran
+  off the bottom of the chart: `dstory draft` on net income that turned
+  negative showed no negative (#55). The axis now covers every value and 0,
+  with a zero line when the data crosses it. Projects that copied the recipe
+  before keep the old copy: `dstory vet` now fails it, and `dstory scene
+  --from line-reveal` writes the new one.
+- `dstory vet` fails a chart whose line, area or direct label runs well
+  outside its own SVG (#55). A cut-off dot or bar is a note, since it can be
+  decoration.
+- The `brutalist` theme drew chart lines and labels in #FFFF00 on a white card
+  (1.07:1), and `playful-pastel`'s palette and accent were under 3:1 (#56).
+  Brutalist's accent is now #0000FF and its palette drops the neon yellow,
+  cyan, green and orange for darker pure hues. Playful-pastel uses the 600
+  shades of the same hues. Warm-print's tan is darker. Every bundled theme's
+  accent now reaches 4.5:1 and every palette colour 3:1 against its chart card.
+- `dstory vet` checks chart text and data lines inside SVG against the chart's
+  background, not just page text (#56): under 3:1 fails, small text under
+  4.5:1 is a note. Marks in `--ink-faint` or `--rule` (deliberate context)
+  and faded marks are skipped.
+
 ## [0.15.8] - 2026-12-01
 
 ### Fixed

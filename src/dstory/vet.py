@@ -1348,6 +1348,116 @@ OVERFLOW_AUDIT_JS = r"""
 })()
 """
 
+# Painting is not drawing the data: a line whose y axis was pinned at zero
+# ran off the bottom of its SVG, so the negative values the headline was
+# about were never seen (#55). A data mark (line, area, bar, dot, a direct
+# label) that reaches well outside its own SVG is cut off. Axis ticks are
+# left out. Returns [[scene id, what, px outside], ...].
+OFFCHART_AUDIT_JS = r"""
+(() => {
+  const out = [], seen = new Set();
+  const MARKS = 'path, line, polyline, polygon, rect, circle, ellipse, text';
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const sid = g.getAttribute('data-mount');
+    for (const svg of g.querySelectorAll('svg')) {
+      if (svg.parentElement.closest('svg')) continue;
+      const b = svg.getBoundingClientRect();
+      if (b.width < 40 || b.height < 40) continue;
+      const tol = Math.max(6, 0.04 * b.height);
+      let worst = 0, what = '';
+      for (const m of svg.querySelectorAll(MARKS)) {
+        if (m.closest('.tick, .domain, defs, clipPath, mask, marker, pattern, symbol')) continue;
+        if (m.closest('[clip-path]')) continue;
+        const cs = getComputedStyle(m);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        if (m.tagName.toLowerCase() === 'text' && !(m.textContent || '').trim()) continue;
+        const r = m.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        const off = Math.max(b.top - r.top, r.bottom - b.bottom, b.left - r.left, r.right - b.right);
+        if (off > tol && off > worst) {
+          worst = off;
+          const tag = m.tagName.toLowerCase();
+          what = tag === 'text' ? `the label "${(m.textContent || '').trim().slice(0, 24)}"`
+               : tag === 'path' ? 'a line or area' : `a ${tag}`;
+        }
+      }
+      if (worst && !seen.has(sid)) { seen.add(sid); out.push([sid, what, Math.round(worst)]); }
+    }
+  }
+  return out;
+})()
+"""
+
+# The HTML contrast sample never looked inside a chart, so a theme that drew
+# lines and labels #FFFF00 on a white card passed (#56). This reads every
+# SVG text and every stroked line in a chart against the nearest opaque
+# background behind the chart. Marks drawn in --ink-faint or --rule are
+# de-emphasised context on purpose and are skipped, as are marks faded
+# below half opacity. Returns [[scene id, "text"|"line", label, ratio,
+# large], ...], the worst of each kind per scene.
+SVG_CONTRAST_AUDIT_JS = r"""
+(() => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const rgba = s => {
+    if (!s || s === 'none' || s.startsWith('url(')) return null;
+    cx.clearRect(0, 0, 1, 1); cx.fillStyle = '#000'; cx.fillStyle = s;
+    cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  };
+  const lum = c => {
+    const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+  };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const root = getComputedStyle(document.documentElement);
+  const skip = ['--ink-faint', '--rule'].map(v => rgba(root.getPropertyValue(v).trim()))
+    .filter(Boolean).map(c => c.slice(0, 3).join(','));
+  const bgOf = el => {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const c = rgba(getComputedStyle(e).backgroundColor);
+      if (c && c[3] > 0.99) return c;
+    }
+    return [255, 255, 255, 1];
+  };
+  const opacity = (el, stop) => {
+    let o = 1;
+    for (let e = el; e && e !== stop.parentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
+    return o;
+  };
+  const out = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const sid = g.getAttribute('data-mount');
+    const worst = {};
+    for (const svg of g.querySelectorAll('svg')) {
+      if (svg.parentElement.closest('svg')) continue;
+      const bg = bgOf(svg.parentElement);
+      const marks = svg.querySelectorAll('text, path, polyline');
+      for (const m of marks) {
+        if (m.closest('defs, clipPath, mask, marker, pattern, symbol, .domain')) continue;
+        const cs = getComputedStyle(m);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const isText = m.tagName.toLowerCase() === 'text';
+        if (isText && !(m.textContent || '').trim()) continue;
+        if (!isText && (cs.fill !== 'none' || parseFloat(cs.strokeWidth) < 1.5)) continue;
+        const c = rgba(isText ? cs.fill : cs.stroke);
+        if (!c || c[3] < 0.5) continue;
+        if (opacity(m, svg) * +(isText ? cs.fillOpacity : cs.strokeOpacity) < 0.5) continue;
+        if (skip.includes(c.slice(0, 3).join(','))) continue;
+        const r = ratio(c, bg), size = parseFloat(cs.fontSize) || 0;
+        const large = isText && (size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700));
+        const kind = isText ? 'text' : 'line';
+        const label = isText ? (m.textContent || '').trim().slice(0, 24) : cs.stroke;
+        if (!worst[kind] || r < worst[kind][3]) worst[kind] = [sid, kind, label, r, large];
+      }
+    }
+    for (const k of ['line', 'text']) if (worst[k]) out.push(worst[k]);
+  }
+  return out;
+})()
+"""
+
 # A chart squeezed into a sliver neither overflows nor fails to paint, so
 # measure it (#36): a chart column the layout sizes (scrolly / Vizzu graphic,
 # pinned stage) narrower than both 240 px and half the viewport is
@@ -1684,6 +1794,20 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                              f"{', '.join(overflowing)} — it covers the source line or "
                              "runs off the slide.")
             try:
+                offchart = page.evaluate(OFFCHART_AUDIT_JS)
+            except Exception:
+                offchart = []
+            for sid, what, px in offchart:
+                msg = (f"viewport {w}x{h}: in scene {sid!r}, {what} runs {px} px outside its "
+                       "chart and is cut off")
+                if what.startswith(("a line", "the label")):
+                    renders.fail(msg + " — the scale does not cover the data (a y axis pinned "
+                                 "at 0 with negative values?) or a label is placed past the edge. "
+                                 "Copy the recipe again with `dstory scene --from` or widen the "
+                                 "domain.")
+                else:
+                    renders.note(msg + ". If it is decoration, ignore this.")
+            try:
                 squeezed = page.evaluate(SQUEEZE_AUDIT_JS)
             except Exception:
                 squeezed = []
@@ -1724,6 +1848,21 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                     )
 
             if w == 1440:
+                try:
+                    svg_samples = page.evaluate(SVG_CONTRAST_AUDIT_JS)
+                except Exception as e:
+                    svg_samples = []
+                    extra_notes.append(f"chart contrast check skipped — {e}")
+                for sid, kind, label, ratio, large in svg_samples:
+                    what = (f'the chart label "{label}"' if kind == "text"
+                            else f"a data line ({label})")
+                    msg = (f"scene {sid!r}: {what} has contrast {ratio:.2f}:1 against the chart "
+                           "background")
+                    if ratio < 3.0:
+                        extras.append(msg + " (needs at least 3:1, WCAG 1.4.11) — readers can "
+                                      "barely see it. Pick a darker colour or another theme.")
+                    elif kind == "text" and not large and ratio < 4.5:
+                        extra_notes.append(msg + " (small text should reach 4.5:1).")
                 try:
                     table_issues = page.evaluate(DATA_TABLE_AUDIT_JS)
                 except Exception as e:

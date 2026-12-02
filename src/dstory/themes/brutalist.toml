@@ -10,14 +10,14 @@ ink        = "#000000"
 ink_soft   = "#2C2C2C"
 ink_faint  = "#6B6B6B"
 ink_invert = "#FFFF00"
-accent     = "#FFFF00"
+accent     = "#0000FF"
 accent_2   = "#FF00FF"
 alert      = "#FF0000"
 rule       = "#000000"
 frame      = "#000000"
 
 [colors.categorical]
-palette = ["#000000", "#FFFF00", "#FF00FF", "#00FFFF", "#FF0000", "#00FF00", "#FF8800"]
+palette = ["#000000", "#0000FF", "#FF00FF", "#007A7A", "#E00000", "#008A00", "#B35900"]
 
 [colors.ramp_sequential]
 low  = "#F4F4F1"
