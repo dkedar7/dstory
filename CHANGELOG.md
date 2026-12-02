@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.9] - 2026-12-02
+
 ### Fixed
 
 - `line-reveal` drew its y axis from 0 to the maximum, so negative values ran
