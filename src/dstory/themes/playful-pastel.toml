@@ -10,14 +10,14 @@ ink        = "#1E293B"
 ink_soft   = "#475569"
 ink_faint  = "#94A3B8"
 ink_invert = "#FFFFFF"
-accent     = "#FB7185"
+accent     = "#BE185D"
 accent_2   = "#34D399"
 alert      = "#F97316"
 rule       = "#DBE5F0"
 frame      = "#B8C9D8"
 
 [colors.categorical]
-palette = ["#FB7185", "#34D399", "#60A5FA", "#FBBF24", "#A78BFA", "#F472B6", "#2DD4BF"]
+palette = ["#BE185D", "#16834D", "#3C80D1", "#A46F00", "#8458CB", "#C34297", "#0A8583"]
 
 [colors.ramp_sequential]
 low  = "#FFE4E6"

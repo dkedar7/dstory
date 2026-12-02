@@ -99,3 +99,16 @@ def test_google_fonts_url_built_from_families():
     assert url and url.startswith("https://fonts.googleapis.com/css2?")
     assert "Fraunces" in url
     assert "display=swap" in url
+
+
+@pytest.mark.parametrize("name", list_presets())
+def test_chart_colors_contrast_against_the_preset_card(name):
+    from dstory.vet import _contrast_ratio, _parse_color
+
+    colors = Brand.from_preset(name).colors
+    card = _parse_color(colors["bg_elev"])
+    accent = colors["accent"]
+    # Recipes reuse the accent for small SVG labels as well as chart marks.
+    assert _contrast_ratio(_parse_color(accent), card) >= 4.5, (name, accent)
+    for mark in colors["categorical"]["palette"]:
+        assert _contrast_ratio(_parse_color(mark), card) >= 3.0, (name, mark)
