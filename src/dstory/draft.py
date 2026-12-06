@@ -339,6 +339,24 @@ def _delta(after: float, before: float, share_scale: Optional[float]):
     return _pct(after, before)
 
 
+def _dip(values: list[float]) -> Optional[tuple[int, int, str]]:
+    """A series whose endpoints share a sign but that crossed zero in between
+    (#59): (first, last) index of the stretch on the other side, and that
+    side ("negative" or "positive"). An endpoint percent ("rose 140%") would
+    hide it, so callers describe the crossing instead. None otherwise."""
+    vals = [v for v in values if v == v]
+    if len(vals) < 3:
+        return None
+    v0, v1 = vals[0], vals[-1]
+    if v0 >= 0 and v1 >= 0 and min(vals) < 0:
+        side, other = "negative", [i for i, v in enumerate(values) if v == v and v < 0]
+    elif v0 <= 0 and v1 <= 0 and max(vals) > 0:
+        side, other = "positive", [i for i, v in enumerate(values) if v == v and v > 0]
+    else:
+        return None
+    return other[0], other[-1], side
+
+
 def _drift(v0: float, v1: float) -> str:
     return "rose" if v1 > v0 else "fell" if v1 < v0 else "held level"
 
@@ -596,7 +614,16 @@ class _Drafter:
         alt = (f"Line chart of {in_text} from {t0} to {t1}: "
                f"it goes from {_fmt_value(v0)} to {_fmt_value(v1)}")
         annotation = None
-        if peak_drop:
+        dip = None if share_scale else _dip(values)
+        if dip is not None:
+            lo_i = (min if dip[2] == "negative" else max)(range(len(values)),
+                                                           key=values.__getitem__)
+            alt += (f", {'dipping' if dip[2] == 'negative' else 'rising'} to "
+                    f"{_fmt_value(values[lo_i])} in {label(pts[lo_i][0])}")
+            annotation = {"x": iso(pts[lo_i][0]), "y": _clean(values[lo_i]),
+                          "text": f"{'Low' if dip[2] == 'negative' else 'High'}: "
+                                  f"{_fmt_value(values[lo_i])}"}
+        elif peak_drop:
             alt += f", peaking at {_fmt_value(values[ipk])} in {label(pts[ipk][0])}"
             annotation = {"x": iso(pts[ipk][0]), "y": _clean(values[ipk]),
                           "text": f"Peak: {_fmt_value(values[ipk])}"}
@@ -660,11 +687,20 @@ class _Drafter:
         t0, t1 = label(k0), label(k1)
         values = [v for _, v in pts]
         change = _delta(v1, v0, share_scale)
+        dip = None if share_scale else _dip(values)
+        if dip is not None:
+            change = None    # an endpoint percent would hide the crossing (#59)
         crossed = None   # the last period where the series crossed zero
         for i in range(1, len(values)):
             if (values[i - 1] >= 0 > values[i]) or (values[i - 1] <= 0 < values[i]):
                 crossed = i
-        if change is not None:
+        if dip is not None:
+            i0, _, side = dip
+            back = "recovered to" if side == "negative" else "was back to"
+            headline = _sentence_case(
+                f"{subject} turned {side} {self._at(label(pts[i0][0]))} and {back} "
+                f"{_fmt_value(v1)} by {t1}")
+        elif change is not None:
             headline = self._claim("c-trend", f"{subject} {_move(change)} between {t0} and {t1}",
                                    change, sid, src=src(k1, k0))
         elif crossed is not None and (v0 < 0) != (v1 < 0):
@@ -678,7 +714,14 @@ class _Drafter:
         from_peak = _delta(v1, values[ipk], share_scale) if 0 < ipk < len(values) - 1 else None
         peak_drop = from_peak is not None and (
             from_peak <= -1 if share_scale else from_peak <= -3)
-        if peak_drop:
+        if dip is not None:
+            i0, i1, side = dip
+            where = "below" if side == "negative" else "above"
+            span = (self._at(label(pts[i0][0])) if i0 == i1
+                    else f"from {label(pts[i0][0])} to {label(pts[i1][0])}")
+            commentary = f"It was {where} zero {span}."
+            peak_drop = False
+        elif peak_drop:
             commentary = self._claim(
                 "c-trend-peak",
                 f"It peaked {self._at(label(pts[ipk][0]))}, then {_move(from_peak)} by {t1}.",
@@ -786,7 +829,13 @@ class _Drafter:
         # Every fact (biggest, least, crossers) is computed over ALL categories
         # present in both periods; only the chart is trimmed afterwards (#20).
         rows = [(str(lab), float(r[p0]), float(r[p1])) for lab, r in both.iterrows()]
-        measured = [(lab, _delta(e, s, share_scale)) for lab, s, e in rows]
+        # A category that crossed zero between the two periods has no honest
+        # endpoint percent (#59): it is described, never ranked.
+        dips = {} if share_scale else {
+            str(lab): d for lab in both.index
+            if (d := _dip([float(v) for v in wide.loc[lab, periods]])) is not None}
+        measured = [(lab, None if lab in dips else _delta(e, s, share_scale))
+                    for lab, s, e in rows]
         movers = [(lab, p) for lab, p in measured if p is not None]
         # Superlatives ("biggest", "least") only hold when every category was measured.
         complete = len(movers) == len(rows)
@@ -807,6 +856,7 @@ class _Drafter:
                 spec["rank"] = {"by": C, "is": rank}
             return spec
 
+        by_label0 = {lab: (s, e) for lab, s, e in rows}
         headline, commentary, highlight = "", "", []
         if movers:
             top, tp = max(movers, key=lambda lp: abs(lp[1]))
@@ -829,6 +879,13 @@ class _Drafter:
                 lab, sign = crossers[0]
                 commentary = _sentence_case(f"{lab} turned {sign} by {t1}.")
                 highlight.append(lab)
+            elif dips:
+                lab, (i0, _, side) = next(iter(dips.items()))
+                commentary = _sentence_case(
+                    f"{lab} turned {side} {self._at(label(periods[i0]))} before ending at "
+                    f"{_fmt_value(by_label0[lab][1])} in {t1}; the chart shows only the two "
+                    "ends.")
+                highlight.append(lab)
             elif opposite:
                 lab, p = max(opposite, key=lambda lp: abs(lp[1]))
                 commentary = self._claim("c-shift-contrast",
@@ -844,6 +901,11 @@ class _Drafter:
         elif crossers:
             lab, sign = crossers[0]
             headline = _sentence_case(f"{lab} turned {sign} between {t0} and {t1}")
+            highlight.append(lab)
+        elif dips:
+            lab, (i0, _, side) = next(iter(dips.items()))
+            headline = _sentence_case(f"{lab} turned {side} {self._at(label(periods[i0]))} "
+                                      f"and was back by {t1}")
             highlight.append(lab)
         else:
             headline = f"Where each {cname} stood in {t0} and {t1}"
@@ -874,6 +936,8 @@ class _Drafter:
         chart = "Slope chart" if recipe == "slope-chart" else "Dot chart, sorted by change,"
         alt = (f"{chart} of {_humanize(M)} by {cname}, {t0} versus {t1}: " + "; ".join(
             f"{lab} goes from {_fmt_value(by_label[lab][0])} to {_fmt_value(by_label[lab][1])}"
+            + (f", {'below' if dips[lab][2] == 'negative' else 'above'} zero in between"
+               if lab in dips else "")
             for lab in focus) + "." + shown_note)
         values = [v for _, s, e in rows for v in (s, e)]
         self._add_scene(recipe, {
@@ -1164,17 +1228,30 @@ class _Drafter:
                                                    last_vals)
                     else:
                         leader = str(last_vals.idxmax())
+                        # A series that went below zero and came back is the
+                        # story a reader must see; follow it, not the largest (#59).
+                        dippers = [] if shares else [
+                            str(c) for c in wide.columns
+                            if _dip([float(v) for v in wide[c].loc[periods]])]
+                        follows = "largest"
+                        if dippers:
+                            leader, follows = dippers[0], "crossing"
                         self.featured.add(leader)
                         subject = (f"{leader} share" if shares else leader if self.series_melt
                                    else f"{leader} {_humanize(M)}")
                         kind = ("a share, compared in percentage points" if shares else
                                 "one column per series (not summed)" if self.series_melt else
                                 "not additive")
+                        why = (f"time series detected; {M} is {kind}, so it follows the "
+                               f"largest {C} in {label(periods[-1])} ({leader})"
+                               if follows == "largest" else
+                               f"time series detected; {M} is {kind}, so it follows {leader}, "
+                               "which crossed zero in between: its endpoints alone would hide "
+                               "that")
+                        col = next(c for c in wide.columns if str(c) == leader)
                         ok = self._line_scene(
-                            T.name, M, list(wide[last_vals.idxmax()].items()), iso, label,
-                            subject, f"time series detected; {M} is {kind}, so it follows the "
-                            f"largest {C} in {label(periods[-1])} ({leader})", proper=True,
-                            share_scale=share_scale)
+                            T.name, M, list(wide[col].items()), iso, label,
+                            subject, why, proper=True, share_scale=share_scale)
                     planned += ok
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "

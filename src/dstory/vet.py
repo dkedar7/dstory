@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from .prep import RATIO_WINDOWS, recompute_claim
+from .prep import _operand_value, RATIO_WINDOWS, recompute_claim
 
 
 # ---------- result types ----------
@@ -622,6 +622,44 @@ def _fmt_from(op: str, v: float) -> str:
 UNTIED_CLAIMS_NOTE = "Claims not tied to their scene's data:"
 
 
+def _pct_hides_a_crossing(spec: dict[str, Any], rows: list) -> Optional[tuple[str, Any]]:
+    """For a `from`-backed pct claim between two points of one series: the
+    key (column, value) of a point in between that is on the other side of
+    zero from both ends (#59). "Profit rose 140%" from 5 to 12 hides three
+    years of losses. None when the operands differ in more than one key."""
+    a, b = spec.get("after"), spec.get("before")
+    if not (isinstance(a, dict) and isinstance(b, dict) and a.get("sum") == b.get("sum")):
+        return None
+    wa, wb = a.get("where") or {}, b.get("where") or {}
+    if set(wa) != set(wb):
+        return None
+    diff = [k for k in wa if wa[k] != wb[k]]
+    if len(diff) != 1:
+        return None
+    key, col = diff[0], a["sum"]
+    lo, hi = sorted((wa[key], wb[key]), key=str)
+    totals: dict[Any, float] = {}
+    for row in rows:
+        if not isinstance(row, dict) or any(row.get(k) != v for k, v in wa.items() if k != key):
+            continue
+        k, v = row.get(key), row.get(col)
+        if k is None or isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if str(lo) < str(k) < str(hi):
+            totals[k] = totals.get(k, 0.0) + float(v)
+    try:
+        ends = [_operand_value(a, rows), _operand_value(b, rows)]
+    except (ValueError, TypeError):
+        return None
+    if any(e is None for e in ends):
+        return None
+    for k in sorted(totals, key=str):
+        v = totals[k]
+        if (min(ends) >= 0 and v < 0) or (max(ends) <= 0 and v > 0):
+            return key, k
+    return None
+
+
 def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) -> None:
     """A claim with `from` must still follow from its dataset (#38): editing
     data.json without updating the claim fails here, in bundle and in vet."""
@@ -671,6 +709,12 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
         if problem:
             r.fail(f"{where} (\"{c.get('text', '')}\") no longer holds in dataset {ds!r}: "
                    f"{problem}. Update the claim and its text.")
+            continue
+        if op == "pct" and (hidden := _pct_hides_a_crossing(spec, rows)):
+            r.note(f"{where} (\"{c.get('text', '')}\") gives a percent change between two "
+                   f"points, but the series crossed zero in between ({hidden[0]} = "
+                   f"{hidden[1]!r}). A reader will not see the crossing; describe it "
+                   "(\"turned negative in ...\") and show the whole series.")
 
 
 def _claim_ratio(c: dict[str, Any]) -> Optional[float]:
