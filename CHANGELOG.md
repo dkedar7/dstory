@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.10] - 2026-12-06
+
 ### Fixed
 
 - `draft()` no longer writes "Profit rose 140%, the biggest shift" for a series
