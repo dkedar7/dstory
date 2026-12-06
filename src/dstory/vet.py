@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from .prep import RATIO_WINDOWS, recompute_claim
+from .prep import _operand_value, RATIO_WINDOWS, recompute_claim
 
 
 # ---------- result types ----------
@@ -622,6 +622,44 @@ def _fmt_from(op: str, v: float) -> str:
 UNTIED_CLAIMS_NOTE = "Claims not tied to their scene's data:"
 
 
+def _pct_hides_a_crossing(spec: dict[str, Any], rows: list) -> Optional[tuple[str, Any]]:
+    """For a `from`-backed pct claim between two points of one series: the
+    key (column, value) of a point in between that is on the other side of
+    zero from both ends (#59). "Profit rose 140%" from 5 to 12 hides three
+    years of losses. None when the operands differ in more than one key."""
+    a, b = spec.get("after"), spec.get("before")
+    if not (isinstance(a, dict) and isinstance(b, dict) and a.get("sum") == b.get("sum")):
+        return None
+    wa, wb = a.get("where") or {}, b.get("where") or {}
+    if set(wa) != set(wb):
+        return None
+    diff = [k for k in wa if wa[k] != wb[k]]
+    if len(diff) != 1:
+        return None
+    key, col = diff[0], a["sum"]
+    lo, hi = sorted((wa[key], wb[key]), key=str)
+    totals: dict[Any, float] = {}
+    for row in rows:
+        if not isinstance(row, dict) or any(row.get(k) != v for k, v in wa.items() if k != key):
+            continue
+        k, v = row.get(key), row.get(col)
+        if k is None or isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if str(lo) < str(k) < str(hi):
+            totals[k] = totals.get(k, 0.0) + float(v)
+    try:
+        ends = [_operand_value(a, rows), _operand_value(b, rows)]
+    except (ValueError, TypeError):
+        return None
+    if any(e is None for e in ends):
+        return None
+    for k in sorted(totals, key=str):
+        v = totals[k]
+        if (min(ends) >= 0 and v < 0) or (max(ends) <= 0 and v > 0):
+            return key, k
+    return None
+
+
 def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) -> None:
     """A claim with `from` must still follow from its dataset (#38): editing
     data.json without updating the claim fails here, in bundle and in vet."""
@@ -671,6 +709,12 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
         if problem:
             r.fail(f"{where} (\"{c.get('text', '')}\") no longer holds in dataset {ds!r}: "
                    f"{problem}. Update the claim and its text.")
+            continue
+        if op == "pct" and (hidden := _pct_hides_a_crossing(spec, rows)):
+            r.note(f"{where} (\"{c.get('text', '')}\") gives a percent change between two "
+                   f"points, but the series crossed zero in between ({hidden[0]} = "
+                   f"{hidden[1]!r}). A reader will not see the crossing; describe it "
+                   "(\"turned negative in ...\") and show the whole series.")
 
 
 def _claim_ratio(c: dict[str, Any]) -> Optional[float]:
@@ -1036,6 +1080,15 @@ def _finite(v: Any) -> Optional[float]:
     return None if f != f else f
 
 
+def _recipe_scene_ids(html: str) -> set[str]:
+    """Scene ids drawn by a cookbook recipe (a script with a `// recipe:` header)."""
+    out = set()
+    for body in _SCRIPT_BODY.findall(html):
+        if _RECIPE_HEADER.search(body):
+            out.update(_REGISTER.findall(body))
+    return out
+
+
 def _recipe_categories(recipe: str, scene: dict[str, Any], rows: list) -> list[str]:
     """The categories a pre-0.15.6 recipe colored by index, in its order."""
     cfg = scene.get("config") or {}
@@ -1086,6 +1139,32 @@ def check_palette_reuse(html: str, data: dict[str, Any]) -> list[str]:
             f"`dstory scene <project> {sid} --from {recipe}` (dstory 0.15.6 or later gives "
             "extra categories a grey \"Other\"), or cut the data to "
             f"{PALETTE_SIZE} categories.")
+    # A theme that defines fewer palette colors than a recipe uses (#63): the
+    # missing var(--cat-N) falls back to black, invisible on a dark card.
+    defined = {int(n) for n in re.findall(r"--cat-(\d+)\s*:", html)}
+    size = 0
+    while size + 1 in defined:
+        size += 1
+    if defined and size < PALETTE_SIZE:
+        for body in _SCRIPT_BODY.findall(html):
+            head, reg = _RECIPE_HEADER.search(body), _REGISTER.search(body)
+            if not head or not reg or reg.group(1) not in scenes:
+                continue
+            recipe, sid = head.group(1), reg.group(1)
+            rows = datasets.get(scenes[sid].get("dataset")) or []
+            cats = _recipe_categories(recipe, scenes[sid], rows if isinstance(rows, list) else [])
+            colored = cats[:PALETTE_SIZE]
+            if len(colored) <= size:
+                continue
+            lost = colored[size:]
+            issues.append(
+                f"Scene {sid!r} ({recipe}) colors {len(colored)} categories, but the theme "
+                f"defines only {size} palette colors (--cat-1..--cat-{size}), so "
+                f"{', '.join(map(str, lost[:4]))}{' …' if len(lost) > 4 else ''} "
+                f"{'is' if len(lost) == 1 else 'are'} drawn black. List {PALETTE_SIZE} colors "
+                "in the brand's [colors.categorical] palette and regenerate theme.css "
+                "(`dstory init --theme <brand.toml>`), or add --cat-"
+                f"{size + 1}..--cat-{PALETTE_SIZE} to theme.css.")
     return issues
 
 
@@ -1382,6 +1461,49 @@ OFFCHART_AUDIT_JS = r"""
         }
       }
       if (worst && !seen.has(sid)) { seen.add(sid); out.push([sid, what, Math.round(worst)]); }
+    }
+  }
+  return out;
+})()
+"""
+
+# Two labels printed over each other read as neither ("Dayt10n", #61). For
+# each chart, any two visible text labels (axis ticks aside) whose boxes
+# overlap by more than half the shorter one's height and 3 px across.
+# Returns [[scene id, label a, label b], ...], the first collision per chart.
+TEXT_OVERLAP_AUDIT_JS = r"""
+(() => {
+  const out = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const sid = g.getAttribute('data-mount');
+    const boxes = [];
+    for (const t of g.querySelectorAll('svg text')) {
+      if (t.closest('.tick, defs, title')) continue;
+      const txt = (t.textContent || '').trim();
+      if (!txt) continue;
+      let o = 1;
+      for (let e = t; e && e !== g; e = e.parentElement) {
+        const cs = getComputedStyle(e);
+        if (cs.display === 'none' || cs.visibility === 'hidden') { o = 0; break; }
+        o *= +cs.opacity;
+      }
+      if (o < 0.3) continue;
+      const r = t.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) continue;
+      boxes.push([r, txt]);
+      if (boxes.length > 400) break;
+    }
+    hit: for (let i = 0; i < boxes.length; i++) {
+      const [a, ta] = boxes[i];
+      for (let j = i + 1; j < boxes.length; j++) {
+        const [b, tb] = boxes[j];
+        const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        if (ox > 3 && oy > 0.5 * Math.min(a.height, b.height)) {
+          out.push([sid, ta.slice(0, 30), tb.slice(0, 30)]);
+          break hit;
+        }
+      }
     }
   }
   return out;
@@ -1718,6 +1840,10 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
     renders = Dimension("Renders correctly")
     visual  = Dimension("Visual quality")
     extras: list[str] = []
+    try:
+        recipe_scenes = _recipe_scene_ids(html_abs.read_text(encoding="utf-8", errors="replace"))
+    except OSError:
+        recipe_scenes = set()
     extra_notes: list[str] = []
 
     try:
@@ -1794,17 +1920,34 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                              f"{', '.join(overflowing)} — it covers the source line or "
                              "runs off the slide.")
             try:
+                overlaps = page.evaluate(TEXT_OVERLAP_AUDIT_JS)
+            except Exception:
+                overlaps = []
+            for sid, a, b in overlaps:
+                msg = (f"viewport {w}x{h}: in scene {sid!r}, the labels \"{a}\" and \"{b}\" "
+                       "print over each other")
+                if sid in recipe_scenes:
+                    renders.fail(msg + ", so neither can be read. Copy the recipe again with "
+                                 "`dstory scene --from` (fixed in 0.15.10), or shorten the "
+                                 "labels.")
+                else:
+                    renders.note(msg + "; check the chart reads as intended.")
+            try:
                 offchart = page.evaluate(OFFCHART_AUDIT_JS)
             except Exception:
                 offchart = []
             for sid, what, px in offchart:
                 msg = (f"viewport {w}x{h}: in scene {sid!r}, {what} runs {px} px outside its "
                        "chart and is cut off")
-                if what.startswith(("a line", "the label")):
+                if what.startswith("the label"):
+                    renders.fail(msg + " — the label is too long for the space the chart "
+                                 "leaves it. Shorten the name in the dataset, or copy the recipe "
+                                 "again with `dstory scene --from` (from 0.15.10 recipes size "
+                                 "their label margins and shorten very long names).")
+                elif what.startswith("a line"):
                     renders.fail(msg + " — the scale does not cover the data (a y axis pinned "
-                                 "at 0 with negative values?) or a label is placed past the edge. "
-                                 "Copy the recipe again with `dstory scene --from` or widen the "
-                                 "domain.")
+                                 "at 0 with negative values?). Copy the recipe again with "
+                                 "`dstory scene --from` or widen the domain.")
                 else:
                     renders.note(msg + ". If it is decoration, ignore this.")
             try:

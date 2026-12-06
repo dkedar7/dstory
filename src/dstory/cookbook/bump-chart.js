@@ -10,6 +10,8 @@
 // the 7 best-ranked in the last period keep their color and the rest are
 // drawn thin and grey (each still labeled), so no two lines share a color.
 //
+// Labels size their margins; a very long name ends in "…" (full name on hover).
+//
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
 STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
@@ -32,14 +34,56 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const bySeries = d3.group(raw, d => d.series);
   const nRanks = d3.max(raw, d => d.rank);
 
-  const W = 720, H = Math.max(320, nRanks * 44 + 80);
-  const margin = { top: 24, right: 130, bottom: 36, left: 130 };
-  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
+  // Long category names (#60): margins are sized from the measured labels,
+  // up to a cap; a label still too long ends in "…" with the full name in a
+  // <title>. Measured in SVG units; falls back to an estimate while hidden.
+  // Annotations are 11px monospace: 0.6em a character. The larger of that and
+  // the measured width holds even before the web font has loaded.
+  const MONO = 6.7;
+  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  function measure(svgSel, texts, weight) {
+    const t = svgSel.append("text").attr("class", "annotation")
+      .attr("font-weight", weight || 400).attr("x", -9999).attr("y", -9999);
+    const out = texts.map(s => { t.text(s); return textLen(t.node()); });
+    t.remove();
+    return out.length ? Math.max(...out) : 0;
+  }
+  // build(name) makes the label text; only the name part is shortened.
+  // Fit again once the web fonts load: the fallback font measures differently.
+  function fitText(sel, max, name, build) {
+    max -= 4;   // slack for a fallback glyph ("…") wider than the estimate
+    const run = () => sel.each(function (d) {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;              // also drops an old <title>
+      if (textLen(this) <= max) return;
+      const full = String(name(d));
+      let s = full;
+      while (s.length > 1 && textLen(this) > max) {
+        s = s.slice(0, -1);
+        this.textContent = build(d, s.trimEnd() + "…");
+      }
+      d3.select(this).append("title").text(this.__whole);
+    });
+    run();
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
+  }
+
+  const W = 720, H = Math.max(320, nRanks * 44 + 80);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+  const MAX_SIDE = Math.round(W * 0.3);
+  const ends = (pick) => [...bySeries.values()].map(pts => {
+    const s = pts.slice().sort((a, b) => periods.indexOf(a.x) - periods.indexOf(b.x));
+    const p = pick(s);
+    return `${p.rank}. ${p.series}`;
+  });
+  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 16));
+  const margin = { top: 24, right: side(ends(s => s[s.length - 1])), bottom: 36,
+                   left: side(ends(s => s[0])) };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const x = d3.scalePoint().domain(periods).range([0, w]);
@@ -95,13 +139,15 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("text-anchor", "end").attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
       .attr("opacity", emphasized(name) ? 1 : 0.6)
-      .text(`${first.rank}. ${name}`);
+      .text(`${first.rank}. ${name}`)
+      .call(sel => fitText(sel, margin.left - 14, () => name, (_, n) => `${first.rank}. ${n}`));
     g.append("text").attr("class", "annotation")
       .attr("x", x(lastP.x) + 10).attr("y", y(lastP.rank)).attr("dy", "0.32em")
       .attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
       .attr("opacity", emphasized(name) ? 1 : 0.6)
-      .text(`${lastP.rank}. ${name}`);
+      .text(`${lastP.rank}. ${name}`)
+      .call(sel => fitText(sel, margin.right - 14, () => name, (_, n) => `${lastP.rank}. ${n}`));
   }
   return null;
 });

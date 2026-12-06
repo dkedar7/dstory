@@ -8,7 +8,9 @@ typography, motion personality, atmosphere, and chart palette. The same
 
 from __future__ import annotations
 
+import re
 import sys
+import warnings
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
@@ -21,6 +23,80 @@ else:
 
 
 PACKAGE_THEMES = "dstory.themes"
+DEFAULT_PRESET = "editorial-noir"
+PALETTE_SIZE = 7   # recipes color categories with var(--cat-1)..var(--cat-7)
+
+# What a color token may be (#63): a hex color, a CSS color function, a var(),
+# or a CSS named color. A typo ("#FF6B3", "notacolor") used to be written into
+# theme.css as-is, where the browser drops it and charts fall back to black.
+_HEX = re.compile(r"#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+_FUNC = re.compile(r"(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|var|light-dark)"
+                   r"\(.*\)", re.I | re.S)
+_NAMED = set("""aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond
+blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk
+crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta
+darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray
+darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick
+floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey
+honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon
+lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink
+lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow
+lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple
+mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue
+mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid
+palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum
+powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen
+seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal
+thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen transparent
+currentcolor canvas canvastext""".split())
+_COLOR_KEYS = ("bg", "bg_elev", "bg_deep", "ink", "ink_soft", "ink_faint", "ink_invert",
+               "accent", "accent_2", "alert", "rule", "frame")
+
+
+def is_color(value: Any) -> bool:
+    """True when `value` is something CSS accepts as a color."""
+    if not isinstance(value, str):
+        return False
+    v = value.strip()
+    return bool(_HEX.fullmatch(v) or _FUNC.fullmatch(v) or v.lower() in _NAMED)
+
+
+def _check_colors(cfg: dict[str, Any], base_palette: list[str], where: str) -> dict[str, Any]:
+    """Validate color tokens and complete a short palette (#63). Returns cfg,
+    with the palette filled to 7 from `base_palette` (with a warning)."""
+    colors = cfg.get("colors") or {}
+    bad = [f"colors.{k} = {colors[k]!r}" for k in _COLOR_KEYS
+           if k in colors and not is_color(colors[k])]
+    for sect, keys in (("ramp_sequential", ("low", "high")), ("ramp_diverging", ("neg", "mid", "pos"))):
+        part = colors.get(sect) or {}
+        bad += [f"colors.{sect}.{k} = {part[k]!r}" for k in keys if k in part and not is_color(part[k])]
+    cat = colors.get("categorical") or {}
+    palette = cat.get("palette")
+    if palette is not None and not isinstance(palette, list):
+        bad.append(f"colors.categorical.palette = {palette!r} (expected a list of colors)")
+        palette = None
+    bad += [f"colors.categorical.palette[{i}] = {c!r}" for i, c in enumerate(palette or [])
+            if not is_color(c)]
+    if bad:
+        raise ValueError(
+            f"{where}: not a CSS color: " + "; ".join(bad) + ". Use a hex color "
+            "(#RRGGBB or #RGB), a CSS color function (rgb(), oklch(), ...) or a named color.")
+    if palette is not None and len(palette) < PALETTE_SIZE:
+        have = {str(c).strip().lower() for c in palette}
+        fill = [c for c in base_palette if str(c).strip().lower() not in have]
+        added = fill[:PALETTE_SIZE - len(palette)]
+        if added:
+            warnings.warn(
+                f"{where}: colors.categorical.palette has {len(palette)} colors; recipes use "
+                f"{PALETTE_SIZE}, so categories {len(palette) + 1}-"
+                f"{len(palette) + len(added)} take {', '.join(added)} from the base theme. "
+                f"List {PALETTE_SIZE} colors to choose them yourself.", stacklevel=3)
+            cfg = _deep_merge(cfg, {"colors": {"categorical": {"palette": list(palette) + added}}})
+    return cfg
+
+
+def _palette_of(cfg: dict[str, Any]) -> list[str]:
+    return list(((cfg.get("colors") or {}).get("categorical") or {}).get("palette") or [])
 
 
 def _deep_merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
@@ -87,6 +163,8 @@ class Brand:
             cfg.get("brand", {}).pop("extends", None)
         else:
             cfg = raw
+            base = _load_preset(DEFAULT_PRESET)
+        cfg = _check_colors(cfg, _palette_of(base), str(path))
 
         brand_meta = cfg.get("brand", {})
         # Resolve relative file paths against the TOML's directory.
@@ -133,7 +211,8 @@ class Brand:
             else:
                 # Last-resort: drop into top-level
                 patch[k] = v
-        merged = _deep_merge(self.config, patch)
+        merged = _check_colors(_deep_merge(self.config, patch), _palette_of(self.config),
+                               f"Brand({self.name!r}).extend()")
         return Brand(
             config=merged, name=self.name,
             fonts_dir=self.fonts_dir, extra_css=self.extra_css,
@@ -173,9 +252,15 @@ class Brand:
         def get(d: dict, key: str, default: str = "") -> str:
             return str(d.get(key, default))
 
+        # Always define all 7 (#63): an undefined var(--cat-4) draws black.
+        cat = list(cat[:PALETTE_SIZE])
+        if len(cat) < PALETTE_SIZE:
+            base = _palette_of(_load_preset(DEFAULT_PRESET))
+            have = {str(c).strip().lower() for c in cat}
+            cat += [c for c in base if str(c).strip().lower() not in have][:PALETTE_SIZE - len(cat)]
         cat_lines = "\n".join(
             f"  --cat-{i+1}: {col};"
-            for i, col in enumerate(cat[:7])
+            for i, col in enumerate(cat)
         )
 
         return f"""/* Generated by dstory.Brand({self.name!r}). Do not edit by hand —

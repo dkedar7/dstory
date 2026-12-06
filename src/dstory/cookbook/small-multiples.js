@@ -10,6 +10,9 @@
 //     "scale": "shared" }                    // "independent": each panel gets its own
 //                                            // y-axis, labelled with its min and max
 //
+// With negative values the panel rule sits at zero, so a negative stretch
+// reads as negative (#62).
+//
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
 STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
@@ -46,6 +49,24 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+
+
+  // A long series name (#60) ends in "…" inside its panel, full name in <title>.
+  const MONO = 6.7;   // 11px monospace; holds before the web font loads
+  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  function fitTitle(sel, max) {
+    max -= 4;   // slack for a fallback glyph wider than the estimate
+    const run = () => sel.each(function () {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;
+      if (textLen(this) <= max) return;
+      let s = this.__whole;
+      while (s.length > 1 && textLen(this) > max) { s = s.slice(0, -1); this.textContent = s.trimEnd() + "…"; }
+      d3.select(this).append("title").text(this.__whole);
+    });
+    run();
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
+  }
 
   // Shared scales by default: honest comparison across panels. "independent"
   // gives each panel its own y-range (for series of very different sizes or
@@ -85,16 +106,27 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
         .style("font-size", "10px").text(fmt(v)));
     }
 
-    cell.append("line")
+    // The rule is zero whenever zero is on the scale (#62): heights are read
+    // from it, so a negative value must sit below it, not just above the floor.
+    const [dLo, dHi] = yScale.domain();
+    const hasZero = dLo <= 0 && 0 <= dHi;
+    const base = hasZero ? yScale(0) : cellH - 28;
+    cell.append("line").attr("class", hasZero ? "sm-zero" : "sm-floor")
       .attr("x1", gutter).attr("x2", cellW - 8)
-      .attr("y1", cellH - 28).attr("y2", cellH - 28)
-      .attr("stroke", "var(--rule)").attr("stroke-opacity", 0.5);
+      .attr("y1", base).attr("y2", base)
+      .attr("stroke", hasZero && dLo < 0 ? "var(--ink-soft)" : "var(--rule)")
+      .attr("stroke-opacity", hasZero && dLo < 0 ? 0.8 : 0.5);
+    if (hasZero && dLo < 0 && !independent && i === 0)
+      cell.append("text").attr("class", "annotation sm-zero-label")
+        .attr("x", gutter + 2).attr("y", base - 4)
+        .attr("fill", "var(--ink-soft)").style("font-size", "10px").text("0");
 
     cell.append("text").attr("class", "annotation")
       .attr("x", 0).attr("y", cellH - 10)
       .attr("font-weight", hero ? 600 : 400)
       .attr("fill", hero ? "var(--ink)" : "var(--ink-soft)")
-      .text(name);
+      .text(name)
+      .call(sel => fitTitle(sel, cellW - 4));
 
     const p = cell.append("path").datum(pts)
       .attr("fill", "none")
