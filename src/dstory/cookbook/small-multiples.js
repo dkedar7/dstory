@@ -55,13 +55,17 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const MONO = 6.7;   // 11px monospace; holds before the web font loads
   const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
   function fitTitle(sel, max) {
-    sel.each(function () {
-      const full = this.textContent;
+    max -= 4;   // slack for a fallback glyph wider than the estimate
+    const run = () => sel.each(function () {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;
       if (textLen(this) <= max) return;
-      let s = full;
+      let s = this.__whole;
       while (s.length > 1 && textLen(this) > max) { s = s.slice(0, -1); this.textContent = s.trimEnd() + "…"; }
-      d3.select(this).append("title").text(full);
+      d3.select(this).append("title").text(this.__whole);
     });
+    run();
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
   }
 
   // Shared scales by default: honest comparison across panels. "independent"

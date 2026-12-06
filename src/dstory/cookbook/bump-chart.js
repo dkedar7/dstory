@@ -50,17 +50,23 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     return out.length ? Math.max(...out) : 0;
   }
   // build(name) makes the label text; only the name part is shortened.
+  // Fit again once the web fonts load: the fallback font measures differently.
   function fitText(sel, max, name, build) {
-    sel.each(function (d) {
+    max -= 4;   // slack for a fallback glyph ("…") wider than the estimate
+    const run = () => sel.each(function (d) {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;              // also drops an old <title>
       if (textLen(this) <= max) return;
-      const full = String(name(d)), whole = this.textContent;
+      const full = String(name(d));
       let s = full;
       while (s.length > 1 && textLen(this) > max) {
         s = s.slice(0, -1);
         this.textContent = build(d, s.trimEnd() + "…");
       }
-      d3.select(this).append("title").text(whole);
+      d3.select(this).append("title").text(this.__whole);
     });
+    run();
+    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
   }
 
   const W = 720, H = Math.max(320, nRanks * 44 + 80);
