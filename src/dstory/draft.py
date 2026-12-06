@@ -1019,11 +1019,17 @@ class _Drafter:
         else:
             headline = f"{_humanize(M)} by {cname} from {t0} to {t1}, one panel each"
         headline = _sentence_case(headline)
-        commentary = ("Each panel has its own scale, so compare shapes, not heights."
-                      if independent else
-                      "All panels share one scale, so heights compare directly.")
         rows = [{T: iso(p), C: str(c), M: float(wide.at[p, c])}
                 for c in cats for p in periods if wide.at[p, c] == wide.at[p, c]]
+        below = sorted({r[C] for r in rows if r[M] < 0}, key=[str(c) for c in cats].index)
+        if independent:
+            commentary = "Each panel has its own scale, so compare shapes, not heights."
+        elif below:
+            # The rule in each panel is zero (#62); say who went under it.
+            commentary = ("All panels share one scale; the darker rule in each panel is zero, "
+                          f"and {_and(below)} {'goes' if len(below) == 1 else 'go'} below it.")
+        else:
+            commentary = "All panels share one scale, so heights compare directly."
         alt = (f"Small multiples, one line chart of {_humanize(M)} per {cname} from {t0} to "
                f"{t1}" + (", each on its own scale" if independent else "") + ": " + "; ".join(
                    f"{c} goes from {_fmt_value(v0)} to {_fmt_value(v1)}"

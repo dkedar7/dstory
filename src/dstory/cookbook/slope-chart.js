@@ -22,14 +22,46 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .filter(d => d.label != null && !isNaN(d.start) && !isNaN(d.end));
   if (!rows.length) { console.warn("[slope-chart] empty dataset:", scene.dataset); return null; }
 
-  const W = 720, H = Math.max(360, rows.length * 44 + 96);
-  const margin = { top: 48, right: 170, bottom: 24, left: 170 };
-  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
+  // Long category names (#60): margins are sized from the measured labels,
+  // up to a cap; a label still too long ends in "…" with the full name in a
+  // <title>. Measured in SVG units; falls back to an estimate while hidden.
+  // Annotations are 11px monospace: 0.6em a character. The larger of that and
+  // the measured width holds even before the web font has loaded.
+  const MONO = 6.7;
+  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  function measure(svgSel, texts, weight) {
+    const t = svgSel.append("text").attr("class", "annotation")
+      .attr("font-weight", weight || 400).attr("x", -9999).attr("y", -9999);
+    const out = texts.map(s => { t.text(s); return textLen(t.node()); });
+    t.remove();
+    return out.length ? Math.max(...out) : 0;
+  }
+  // build(name) makes the label text; only the name part is shortened.
+  function fitText(sel, max, name, build) {
+    sel.each(function (d) {
+      if (textLen(this) <= max) return;
+      const full = String(name(d)), whole = this.textContent;
+      let s = full;
+      while (s.length > 1 && textLen(this) > max) {
+        s = s.slice(0, -1);
+        this.textContent = build(d, s.trimEnd() + "…");
+      }
+      d3.select(this).append("title").text(whole);
+    });
+  }
+
+  const W = 720, H = Math.max(360, rows.length * 44 + 96);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+  const MAX_SIDE = Math.round(W * 0.3);
+  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(80, Math.ceil(measure(svg, texts, wt)) + 16));
+  const margin = { top: 48, bottom: 24,
+                   left: side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
+                   right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const y = d3.scaleLinear()
@@ -79,11 +111,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   slope.append("text").attr("class", "annotation")
     .attr("x", -10).attr("y", (d, i) => startLabelY[i]).attr("dy", "0.32em")
     .attr("text-anchor", "end").attr("opacity", emphasis)
-    .text(d => `${d.label}  ${fmt(d.start)}`);
+    .text(d => `${d.label}  ${fmt(d.start)}`)
+    .call(sel => fitText(sel, margin.left - 14, d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
   slope.append("text").attr("class", "annotation annotation--strong")
     .attr("x", w + 10).attr("y", (d, i) => endLabelY[i]).attr("dy", "0.32em")
     .attr("fill", color).attr("opacity", 0)
     .text(d => `${fmt(d.end)}  ${d.label}`)
+    .call(sel => fitText(sel, margin.right - 14, d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
     .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", emphasis);
 
   return null;

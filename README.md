@@ -365,6 +365,12 @@ google_fonts = ["Fraunces:opsz,wght@9..144,400;9..144,700",
                 "Inter+Tight:wght@400;500;600"]
 ```
 
+Every color must be one CSS understands (`#RRGGBB`, `#RGB`, `rgb()`, `oklch()`,
+`var()`, a named color); a typo such as `"#FF6B3"` is an error when the brand
+loads, not a silently broken `theme.css`. Recipes color up to 7 categories, so
+list 7 palette colors. A shorter palette is filled from the `extends` base (or
+the default theme), with a warning naming the colors it took.
+
 Use it via CLI or Python:
 
 ```bash

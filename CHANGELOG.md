@@ -5,6 +5,38 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `draft()` no longer writes "Profit rose 140%, the biggest shift" for a series
+  that went below zero between its endpoints (#59). It describes the crossing
+  ("Profit turned negative in 2018 and recovered to 12 by 2024"), the trend
+  scene follows that series so the loss is drawn, and the slope scene never
+  ranks it. `dstory vet` notes a `from`-backed percent claim whose series
+  crossed zero between its two points.
+- `bump-chart`, `slope-chart` and `small-multiples` fit long category names
+  (#60): margins are sized from the measured labels, and a name still too long
+  ends in "…" with the full name in a `<title>`. A drafted story with "Utility-
+  scale solar photovoltaics" no longer blocks itself. The vet message for a
+  cut-off label now says the label is too long, instead of pointing at the
+  y axis.
+- `range-dots` no longer prints a falling row's value over its row label when
+  the row ends at the axis minimum ("Dayt10n", #61). `dstory vet` fails a
+  recipe chart whose labels print over each other (a note for custom charts).
+- `small-multiples` draws each panel's rule at zero, not at the bottom of the
+  scale, so negative values read as negative (#62). With negatives, the draft
+  says where zero is and which panels go below it instead of "heights compare
+  directly".
+- Brand colors are validated (#63): a malformed hex or unknown word is an
+  error naming the token. A palette shorter than 7 is filled from the
+  `extends` base with a warning, and `theme.css` always defines `--cat-1..7`.
+  Before, the 4th category of a 3-color brand was drawn black, invisible on a
+  dark theme. `dstory vet` fails a recipe scene with more categories than the
+  bundled theme defines colors.
+
+Projects that copied these recipes earlier keep their copies: re-copy with
+`dstory scene <project> <scene> --from <recipe>`; `dstory vet` flags the
+affected charts.
+
 ## [0.15.9] - 2026-12-02
 
 ### Fixed

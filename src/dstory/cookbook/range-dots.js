@@ -42,6 +42,22 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       d3.min(rows, d => Math.min(d.start, d.end)),
       d3.max(rows, d => Math.max(d.start, d.end)),
     ]).nice().range([0, w]);
+  // A falling row's value sits left of its end dot. When that dot is at the
+  // left edge, the value would print over the row label ("Dayt10n", #61), so
+  // the plot starts far enough in to hold the widest such value.
+  {
+    const probe = svg.append("text").attr("class", "annotation annotation--strong")
+      .attr("x", -9999).attr("y", -9999);
+    const widthOf = s => { probe.text(s); return Math.max(probe.node().getComputedTextLength(), s.length * 6.7); };
+    let pad = 0;
+    for (const d of rows) {
+      if (d.end >= d.start) continue;
+      const need = widthOf(fmt(d.end)) + 16 - x(d.end);
+      if (need > pad) pad = need;
+    }
+    probe.remove();
+    if (pad > 0) x.range([Math.min(pad, w / 3), w]);
+  }
   const y = (_, i) => i * rowH + rowH / 2;
 
   g.append("g").attr("transform", `translate(0,${rows.length * rowH + 8})`)

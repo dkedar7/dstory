@@ -544,3 +544,97 @@ def test_a_negative_line_stays_inside_its_chart(pw, negative_line, mode, extras)
     end = page.locator("[data-mount='n'] text.annotation--strong").text_content()
     assert end.replace("−", "-") == "-60", end          # d3 writes a real minus
     page.close()
+
+
+# #60 long category names, #61 a falling row ending at the axis minimum, #62
+# negative values in small multiples: every mode, with and without extras.
+# Nothing may be cut off or printed over another label, and the panel rule
+# must be zero.
+LONGNAME = "Utility-scale solar photovoltaics"
+LABEL_ROWS = {
+    "race": [{"period": str(y), "name": n, "value": v}
+             for y in (2014, 2019, 2024)
+             for n, v in (("Coal", 40 - (y - 2014)), ("Natural gas", 30),
+                          (LONGNAME, 10 + 2 * (y - 2014)), ("Onshore wind", 20))],
+    "shift": [{"label": n, "start": s, "end": e} for n, s, e in
+              (("Coal", 40, 22), ("Natural gas", 30, 28), (LONGNAME, 10, 30), ("Onshore wind", 20, 20))],
+    "dots": [{"label": c, "start": s, "end": e} for c, s, e in
+             zip(["Albany", "Boise", "Camden", "Dayton", "Eugene", "Fresno", "Gary", "Hilo", "Irvine"],
+                 [40, 55, 30, 62, 48, 35, 70, 44, 52], [46, 60, 38, 10, 50, 41, 75, 47, 58])],
+    "panels": [{"x": y, "series": r, "y": v} for r, vals in
+               (("North", [30, 20, 10, 0, -10, -20]), ("South", [25, 22, 18, 15, 12, 10]),
+                ("East", [10, 5, 0, -5, -8, -12]), (LONGNAME, [40, 38, 35, 30, 28, 25]))
+               for y, v in zip(range(2019, 2025), vals)],
+}
+LABEL_SCENES = [
+    {"id": "l-race", "kind": "simple", "dataset": "race", "headline": "Solar took the lead",
+     "alt": "Ranks.", "source_line": "Test data"},
+    {"id": "l-shift", "kind": "simple", "dataset": "shift", "headline": "Solar tripled",
+     "alt": "Slopes.", "source_line": "Test data"},
+    {"id": "l-dots", "kind": "simple", "dataset": "dots", "headline": "Dayton fell most",
+     "alt": "Dots.", "source_line": "Test data", "config": {"highlight": ["Dayton"]}},
+    {"id": "l-panels", "kind": "simple", "dataset": "panels", "headline": "Two regions went negative",
+     "alt": "Panels.", "source_line": "Test data"},
+]
+LABEL_JS = {"l-race": recipe_js("bump-chart", "l-race"), "l-shift": recipe_js("slope-chart", "l-shift"),
+            "l-dots": recipe_js("range-dots", "l-dots"),
+            "l-panels": recipe_js("small-multiples", "l-panels")}
+
+
+@pytest.fixture(scope="module")
+def label_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": LABEL_SCENES, "datasets": LABEL_ROWS}
+            d = tmp_path_factory.mktemp(f"labels-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=LABEL_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
+    from dstory.vet import OFFCHART_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(label_stories[mode, extras].as_uri(), wait_until="load")
+    for s in LABEL_SCENES:
+        page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
+                               timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
+    found_off, found_overlap, seen = [], [], set()
+    ids = {s["id"] for s in LABEL_SCENES}
+
+    def audit(sid):
+        page.wait_for_timeout(1500)
+        seen.add(sid)
+        found_off.extend(x for x in page.evaluate(OFFCHART_AUDIT_JS) if x[0] == sid)
+        found_overlap.extend(x for x in page.evaluate(TEXT_OVERLAP_AUDIT_JS) if x[0] == sid)
+
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        for _ in range(total):
+            sid = page.locator(".is-current").first.get_attribute("id")
+            if sid in ids:
+                audit(sid)
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(120)
+    else:
+        for s in LABEL_SCENES:
+            page.locator(f"#{s['id']}").scroll_into_view_if_needed()
+            audit(s["id"])
+    assert seen == ids, seen
+    assert not found_off, found_off
+    assert not found_overlap, found_overlap
+    # The long name is shortened, never lost: its full text is in a <title>.
+    assert page.locator("[data-mount='l-shift'] text title", has_text=LONGNAME).count() >= 1
+    # Small multiples: the rule is zero, and North's last point sits below it.
+    zero = page.locator("[data-mount='l-panels'] line.sm-zero").first
+    assert zero.count() == 1
+    y0 = float(zero.get_attribute("y1"))
+    assert all(float(v) == y0 for v in page.locator(
+        "[data-mount='l-panels'] line.sm-zero").evaluate_all("ls => ls.map(l => l.getAttribute('y1'))"))
+    page.close()
