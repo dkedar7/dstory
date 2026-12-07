@@ -78,11 +78,21 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       d3.select(this).append("title").text(this.__whole);
     });
     run();
-    // "loaded" can be read before a web font has started to load, so refit on
-    // every font load, not just the first (#64).
+    // "loaded" can be read before a web font has started to load, and a font
+    // can swap in without an event reaching us: refit on every font load and
+    // whenever a label's box changes size (#64). A refit that changes nothing
+    // ends where it started, so the observer does not loop.
     if (document.fonts) {
       document.fonts.ready.then(run);
       document.fonts.addEventListener("loadingdone", run);
+    }
+    if (typeof ResizeObserver === "function") {
+      const sig = () => sel.nodes().map(n => Math.round(textLen(n))).join("|");
+      let last = null;
+      const ro = new ResizeObserver(() => {
+        if (sig() !== last) { run(); last = sig(); }
+      });
+      sel.each(function () { ro.observe(this); });
     }
   }
 

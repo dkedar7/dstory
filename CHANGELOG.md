@@ -13,8 +13,8 @@ All notable changes to `dstory` are documented here. This project adheres to
   margin built for it. When the reader's font renders wider than the one
   measured, the chart now widens on that side (up to its cap) before it
   shortens a name, and `slope-chart`, `bump-chart` and `small-multiples`
-  refit their labels whenever a web font finishes loading (0.15.10 could
-  skip the refit when the font arrived late). `dstory vet` notes a label shortened although its full
+  refit their labels whenever a web font loads or a label changes size
+  (0.15.10 could skip the refit when the font arrived late). `dstory vet` notes a label shortened although its full
   text fits, with a hint to copy the recipe again.
 - `compute_claim(style="percent")` and `derive_claim_text(style="percent")`
   write "increased by N%" for multiples too (#65): a 2.9× change read
