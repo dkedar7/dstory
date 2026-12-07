@@ -724,10 +724,13 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
     page.wait_for_timeout(300)
     texts = page.locator("[data-mount] svg text").evaluate_all(
         "ts => ts.map(t => t.textContent)")
-    geometry = page.locator("[data-mount] svg").evaluate_all(
-        "ss => ss.map(s => [s.getAttribute('viewBox'), s.querySelector('g')?.getAttribute('transform'),"
-        " [...s.querySelectorAll('text')].map(t => [t.textContent.slice(0, 16),"
-        " Math.round(t.getComputedTextLength()), getComputedStyle(t).fontFamily.slice(0, 24)])])")
-    assert not [t for t in texts if "…" in t], geometry
+    if [t for t in texts if "…" in t]:
+        import json
+        geometry = page.locator("[data-mount='s-rank'] svg").evaluate(
+            "s => [s.getAttribute('viewBox'), s.querySelector('g').getAttribute('transform'),"
+            " document.fonts.status, s.getBoundingClientRect().width,"
+            " [...s.querySelectorAll('text')].filter(t => /\d\. /.test(t.textContent)).map(t =>"
+            " [t.textContent, Math.round(t.getComputedTextLength()), t.getAttribute('x')])]")
+        pytest.fail("a name that fits was shortened: " + json.dumps(geometry))
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()
