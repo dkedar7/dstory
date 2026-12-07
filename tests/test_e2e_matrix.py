@@ -701,10 +701,12 @@ def test_names_that_fit_are_never_shortened(pw, short_label_stories, mode, extra
 # The font the reader gets can render wider than the one the chart measured
 # with (a web font loading late, or another fallback: CI's Python 3.10 runner).
 # The chart widens on that side instead of cutting a name that fits (#64).
+# 1.12 stays under the 30% margin cap with the CI fonts; past the cap a name
+# is shortened by design.
 WIDER_FONT = """
 const f = SVGTextContentElement.prototype.getComputedTextLength;
 SVGTextContentElement.prototype.getComputedTextLength = function () {
-  const v = f.call(this); return this.getAttribute('x') === '-9999' ? v : v * 1.25; };
+  const v = f.call(this); return this.getAttribute('x') === '-9999' ? v : v * 1.12; };
 """
 
 
