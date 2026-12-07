@@ -65,7 +65,12 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       d3.select(this).append("title").text(this.__whole);
     });
     run();
-    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
+    // "loaded" can be read before a web font has started to load, so refit on
+    // every font load, not just the first (#64).
+    if (document.fonts) {
+      document.fonts.ready.then(run);
+      document.fonts.addEventListener("loadingdone", run);
+    }
   }
 
   // Shared scales by default: honest comparison across panels. "independent"

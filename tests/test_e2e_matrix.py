@@ -701,12 +701,14 @@ def test_names_that_fit_are_never_shortened(pw, short_label_stories, mode, extra
 # The font the reader gets can render wider than the one the chart measured
 # with (a web font loading late, or another fallback: CI's Python 3.10 runner).
 # The chart widens on that side instead of cutting a name that fits (#64).
-# 1.12 stays under the 30% margin cap with the CI fonts; past the cap a name
-# is shortened by design.
+# document.fonts.status can read "loaded" before a web font starts loading,
+# so the late font is simulated with a loadingdone event.
 WIDER_FONT = """
+window.__fontScale = 1;
 const f = SVGTextContentElement.prototype.getComputedTextLength;
 SVGTextContentElement.prototype.getComputedTextLength = function () {
-  const v = f.call(this); return this.getAttribute('x') === '-9999' ? v : v * 1.12; };
+  const v = f.call(this);
+  return this.getAttribute('x') === '-9999' ? v : v * window.__fontScale; };
 """
 
 
@@ -721,6 +723,9 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
         page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
                                timeout=15000)
     page.evaluate("document.fonts && document.fonts.ready")
+    # The web font arrives after the chart was drawn and fitted, 12% wider.
+    page.evaluate("window.__fontScale = 1.12;"
+                  " document.fonts.dispatchEvent(new Event('loadingdone'))")
     page.wait_for_timeout(300)
     texts = page.locator("[data-mount] svg text").evaluate_all(
         "ts => ts.map(t => t.textContent)")
@@ -732,5 +737,8 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
             " [...s.querySelectorAll('text')].filter(t => /\d\. /.test(t.textContent)).map(t =>"
             " [t.textContent, Math.round(t.getComputedTextLength()), t.getAttribute('x')])]")
         pytest.fail("a name that fits was shortened: " + json.dumps(geometry))
+    # The labels were refitted to the wider font: the bump chart widened on both sides.
+    vb = page.locator("[data-mount='s-rank'] svg").get_attribute("viewBox").split()
+    assert float(vb[0]) < 0 and float(vb[2]) > 720, vb
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()

@@ -66,7 +66,12 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       d3.select(this).append("title").text(this.__whole);
     });
     run();
-    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
+    // "loaded" can be read before a web font has started to load, so refit on
+    // every font load, not just the first (#64).
+    if (document.fonts) {
+      document.fonts.ready.then(run);
+      document.fonts.addEventListener("loadingdone", run);
+    }
   }
 
   const W = 720, H = Math.max(360, rows.length * 44 + 96);
