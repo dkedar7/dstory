@@ -1510,6 +1510,55 @@ TEXT_OVERLAP_AUDIT_JS = r"""
 })()
 """
 
+# A label ending in "…" with its full text in a <title> was shortened to
+# fit. 0.15.10 recipes shortened the longest label even when the whole one
+# fit (#64). This draws each full label beside the shortened one and reports
+# it when it would stay inside the chart and clear of every other label.
+# Returns [[scene id, shown, full], ...], one per scene.
+SHORTENED_AUDIT_JS = r"""
+(() => {
+  const out = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const sid = g.getAttribute('data-mount');
+    for (const t of g.querySelectorAll('svg text')) {
+      const title = t.querySelector('title');
+      const shown = [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('');
+      if (!title || !shown.includes('…')) continue;
+      const svg = t.ownerSVGElement;
+      // The drawing area is the viewBox, not the element box: a letterboxed
+      // SVG (slides) is wider than what it draws.
+      let box = svg.getBoundingClientRect();
+      const vb = svg.viewBox && svg.viewBox.baseVal, m = svg.getScreenCTM();
+      if (vb && vb.width && m) {
+        const p0 = new DOMPoint(vb.x, vb.y).matrixTransform(m);
+        const p1 = new DOMPoint(vb.x + vb.width, vb.y + vb.height).matrixTransform(m);
+        box = { left: Math.min(p0.x, p1.x), right: Math.max(p0.x, p1.x) };
+      }
+      const r0 = t.getBoundingClientRect();
+      if (r0.width < 1) continue;
+      const probe = t.cloneNode(false);
+      probe.textContent = title.textContent;
+      probe.setAttribute('visibility', 'hidden');
+      t.parentNode.insertBefore(probe, t.nextSibling);
+      const r = probe.getBoundingClientRect();
+      probe.remove();
+      if (r.left < box.left - 0.5 || r.right > box.right + 0.5) continue;
+      let clear = true;
+      for (const o of svg.querySelectorAll('text')) {
+        if (o === t || o.closest('defs')) continue;
+        const b = o.getBoundingClientRect();
+        if (b.width < 1) continue;
+        const ox = Math.min(r.right, b.right) - Math.max(r.left, b.left);
+        const oy = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+        if (ox > 1 && oy > 0.5 * Math.min(r.height, b.height)) { clear = false; break; }
+      }
+      if (clear) { out.push([sid, shown.trim().slice(0, 40), title.textContent.slice(0, 60)]); break; }
+    }
+  }
+  return out;
+})()
+"""
+
 # The HTML contrast sample never looked inside a chart, so a theme that drew
 # lines and labels #FFFF00 on a white card passed (#56). This reads every
 # SVG text and every stroked line in a chart against the nearest opaque
@@ -1932,6 +1981,15 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                                  "labels.")
                 else:
                     renders.note(msg + "; check the chart reads as intended.")
+            try:
+                shortened = page.evaluate(SHORTENED_AUDIT_JS)
+            except Exception:
+                shortened = []
+            for sid, shown, full in shortened:
+                renders.note(f"viewport {w}x{h}: in scene {sid!r}, the label \"{shown}\" is "
+                             f"shortened although \"{full}\" fits"
+                             + (" — copy the recipe again with `dstory scene --from` (fixed in "
+                                "0.15.11)." if sid in recipe_scenes else "."))
             try:
                 offchart = page.evaluate(OFFCHART_AUDIT_JS)
             except Exception:

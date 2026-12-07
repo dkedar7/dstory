@@ -75,12 +75,14 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
   const MAX_SIDE = Math.round(W * 0.3);
+  // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
+  // + 2, so a label that measured as fitting is never shortened (#64).
   const ends = (pick) => [...bySeries.values()].map(pts => {
     const s = pts.slice().sort((a, b) => periods.indexOf(a.x) - periods.indexOf(b.x));
     const p = pick(s);
     return `${p.rank}. ${p.series}`;
   });
-  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 16));
+  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 20));
   const margin = { top: 24, right: side(ends(s => s[s.length - 1])), bottom: 36,
                    left: side(ends(s => s[0])) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;

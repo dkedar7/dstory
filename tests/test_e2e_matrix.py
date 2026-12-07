@@ -597,14 +597,14 @@ def label_stories(tmp_path_factory):
 @pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
 @pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
 def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
-    from dstory.vet import OFFCHART_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
+    from dstory.vet import OFFCHART_AUDIT_JS, SHORTENED_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
     page = pw.new_page(viewport={"width": w, "height": h})
     page.goto(label_stories[mode, extras].as_uri(), wait_until="load")
     for s in LABEL_SCENES:
         page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
                                timeout=15000)
     page.evaluate("document.fonts && document.fonts.ready")
-    found_off, found_overlap, seen = [], [], set()
+    found_off, found_overlap, found_short, seen = [], [], [], set()
     ids = {s["id"] for s in LABEL_SCENES}
 
     def audit(sid):
@@ -612,6 +612,7 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
         seen.add(sid)
         found_off.extend(x for x in page.evaluate(OFFCHART_AUDIT_JS) if x[0] == sid)
         found_overlap.extend(x for x in page.evaluate(TEXT_OVERLAP_AUDIT_JS) if x[0] == sid)
+        found_short.extend(x for x in page.evaluate(SHORTENED_AUDIT_JS) if x[0] == sid)
 
     if mode == "slides":
         page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
@@ -629,6 +630,7 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
     assert seen == ids, seen
     assert not found_off, found_off
     assert not found_overlap, found_overlap
+    assert not found_short, found_short          # "…" only where the name can't fit (#64)
     # The long name is shortened, never lost: its full text is in a <title>.
     assert page.locator("[data-mount='l-shift'] text title", has_text=LONGNAME).count() >= 1
     # Small multiples: the rule is zero, and North's last point sits below it.
@@ -637,4 +639,60 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
     y0 = float(zero.get_attribute("y1"))
     assert all(float(v) == y0 for v in page.locator(
         "[data-mount='l-panels'] line.sm-zero").evaluate_all("ls => ls.map(l => l.getAttribute('y1'))"))
+    page.close()
+
+
+# #64: an ordinary name ("Renewables", "Nuclear") that fits its margin is drawn
+# whole. 0.15.10 shortened the longest label of every slope and bump chart.
+SHORT_ROWS = {
+    "mix": [{"source": n, "start": a, "end": b} for n, a, b in
+            (("Coal", 40, 16), ("Renewables", 14, 23))],
+    "two": [{"source": n, "start": a, "end": b} for n, a, b in (("Nuclear", 19, 18), ("Gas", 27, 43))],
+    "rank": [{"period": str(y), "name": n, "value": v} for y in (2014, 2024)
+             for n, v in (("Coal", 40 if y == 2014 else 16), ("Gas", 27 if y == 2014 else 43),
+                          ("Nuclear", 19 if y == 2014 else 18),
+                          ("Renewables", 14 if y == 2014 else 23))],
+}
+SHORT_SCENES = [
+    {"id": "s-mix", "kind": "simple", "dataset": "mix", "headline": "Renewables rose",
+     "alt": "Slopes.", "source_line": "Test data", "config": {"label": "source"}},
+    {"id": "s-two", "kind": "simple", "dataset": "two", "headline": "Gas rose",
+     "alt": "Slopes.", "source_line": "Test data", "config": {"label": "source"}},
+    {"id": "s-rank", "kind": "simple", "dataset": "rank", "headline": "Gas took the lead",
+     "alt": "Ranks.", "source_line": "Test data"},
+]
+SHORT_JS = {"s-mix": recipe_js("slope-chart", "s-mix"), "s-two": recipe_js("slope-chart", "s-two"),
+            "s-rank": recipe_js("bump-chart", "s-rank")}
+
+
+@pytest.fixture(scope="module")
+def short_label_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": SHORT_SCENES, "datasets": SHORT_ROWS}
+            d = tmp_path_factory.mktemp(f"short-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=SHORT_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_names_that_fit_are_never_shortened(pw, short_label_stories, mode, extras, w, h):
+    from dstory.vet import OFFCHART_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(short_label_stories[mode, extras].as_uri(), wait_until="load")
+    for s in SHORT_SCENES:
+        page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
+                               timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
+    page.wait_for_timeout(300)
+    texts = page.locator("[data-mount] svg text").evaluate_all(
+        "ts => ts.map(t => t.textContent)")
+    assert not [t for t in texts if "…" in t], texts
+    for name in ("Renewables", "Nuclear"):
+        assert any(name in t for t in texts), (name, texts)
+    assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()

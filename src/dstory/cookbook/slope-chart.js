@@ -63,7 +63,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
   const MAX_SIDE = Math.round(W * 0.3);
-  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(80, Math.ceil(measure(svg, texts, wt)) + 16));
+  // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
+  // + 2, so a label that measured as fitting is never shortened (#64).
+  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(80, Math.ceil(measure(svg, texts, wt)) + 20));
   const margin = { top: 48, bottom: 24,
                    left: side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
                    right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
