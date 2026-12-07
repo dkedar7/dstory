@@ -696,3 +696,31 @@ def test_names_that_fit_are_never_shortened(pw, short_label_stories, mode, extra
         assert any(name in t for t in texts), (name, texts)
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()
+
+
+# The font the reader gets can render wider than the one the chart measured
+# with (a web font loading late, or another fallback: CI's Python 3.10 runner).
+# The chart widens on that side instead of cutting a name that fits (#64).
+WIDER_FONT = """
+const f = SVGTextContentElement.prototype.getComputedTextLength;
+SVGTextContentElement.prototype.getComputedTextLength = function () {
+  const v = f.call(this); return this.getAttribute('x') === '-9999' ? v : v * 1.25; };
+"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode, w, h):
+    from dstory.vet import OFFCHART_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.add_init_script(WIDER_FONT)
+    page.goto(short_label_stories[mode, True].as_uri(), wait_until="load")
+    for s in SHORT_SCENES:
+        page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
+                               timeout=15000)
+    page.wait_for_timeout(300)
+    texts = page.locator("[data-mount] svg text").evaluate_all(
+        "ts => ts.map(t => t.textContent)")
+    assert not [t for t in texts if "…" in t], texts
+    assert page.evaluate(OFFCHART_AUDIT_JS) == []
+    page.close()
