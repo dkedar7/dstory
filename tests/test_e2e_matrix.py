@@ -720,9 +720,14 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
     for s in SHORT_SCENES:
         page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
                                timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
     page.wait_for_timeout(300)
     texts = page.locator("[data-mount] svg text").evaluate_all(
         "ts => ts.map(t => t.textContent)")
-    assert not [t for t in texts if "…" in t], texts
+    geometry = page.locator("[data-mount] svg").evaluate_all(
+        "ss => ss.map(s => [s.getAttribute('viewBox'), s.querySelector('g')?.getAttribute('transform'),"
+        " [...s.querySelectorAll('text')].map(t => [t.textContent.slice(0, 16),"
+        " Math.round(t.getComputedTextLength()), getComputedStyle(t).fontFamily.slice(0, 24)])])")
+    assert not [t for t in texts if "…" in t], geometry
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()
