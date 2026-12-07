@@ -5,6 +5,21 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `slope-chart` and `bump-chart` no longer shorten a name that fits (#64): in
+  0.15.10 the longest label of every chart was cut ("Renewabl…") even with
+  room to spare, because the fit budget was a few units narrower than the
+  margin built for it. When the reader's font renders wider than the one
+  measured, the chart now widens on that side (up to its cap) before it
+  shortens a name, and `slope-chart`, `bump-chart` and `small-multiples`
+  refit their labels whenever a web font loads or a label changes size
+  (0.15.10 could skip the refit when the font arrived late). `dstory vet` notes a label shortened although its full
+  text fits, with a hint to copy the recipe again.
+- `compute_claim(style="percent")` and `derive_claim_text(style="percent")`
+  write "increased by N%" for multiples too (#65): a 2.9× change read
+  "tripled" whatever the style. The default wording is unchanged.
+
 ## [0.15.10] - 2026-12-06
 
 ### Fixed

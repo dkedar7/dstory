@@ -51,22 +51,49 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   }
   // build(name) makes the label text; only the name part is shortened.
   // Fit again once the web fonts load: the fallback font measures differently.
-  function fitText(sel, max, name, build) {
-    max -= 4;   // slack for a fallback glyph ("…") wider than the estimate
+  // side is "left" or "right": the label's margin. A label that does not fit
+  // first widens the chart's viewBox on its side, up to MAX_SIDE, so a font
+  // that loads wider than it measured never cuts a name that fits (#64);
+  // only past the cap is the name shortened.
+  const extra = { left: 0, right: 0 };
+  function fitText(sel, side, name, build) {
+    const room = () => margin[side] - 18 + extra[side];   // 10 gap + 4 edge + 4 slack
     const run = () => sel.each(function (d) {
       if (this.__whole == null) this.__whole = this.textContent;
       this.textContent = this.__whole;              // also drops an old <title>
-      if (textLen(this) <= max) return;
+      const need = textLen(this) - room();
+      if (need <= 0) return;
+      const grow = Math.min(need + 2, MAX_SIDE - margin[side] - extra[side]);
+      if (grow > 0) {
+        extra[side] += grow;
+        svg.attr("viewBox", `${-extra.left} 0 ${W + extra.left + extra.right} ${H}`);
+      }
+      if (textLen(this) <= room()) return;
       const full = String(name(d));
       let s = full;
-      while (s.length > 1 && textLen(this) > max) {
+      while (s.length > 1 && textLen(this) > room()) {
         s = s.slice(0, -1);
         this.textContent = build(d, s.trimEnd() + "…");
       }
       d3.select(this).append("title").text(this.__whole);
     });
     run();
-    if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(run);
+    // "loaded" can be read before a web font has started to load, and a font
+    // can swap in without an event reaching us: refit on every font load and
+    // whenever a label's box changes size (#64). A refit that changes nothing
+    // ends where it started, so the observer does not loop.
+    if (document.fonts) {
+      document.fonts.ready.then(run);
+      document.fonts.addEventListener("loadingdone", run);
+    }
+    if (typeof ResizeObserver === "function") {
+      const sig = () => sel.nodes().map(n => Math.round(textLen(n))).join("|");
+      let last = null;
+      const ro = new ResizeObserver(() => {
+        if (sig() !== last) { run(); last = sig(); }
+      });
+      sel.each(function () { ro.observe(this); });
+    }
   }
 
   const W = 720, H = Math.max(320, nRanks * 44 + 80);
@@ -75,12 +102,14 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
   const MAX_SIDE = Math.round(W * 0.3);
+  // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
+  // + 2, so a label that measured as fitting is never shortened (#64).
   const ends = (pick) => [...bySeries.values()].map(pts => {
     const s = pts.slice().sort((a, b) => periods.indexOf(a.x) - periods.indexOf(b.x));
     const p = pick(s);
     return `${p.rank}. ${p.series}`;
   });
-  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 16));
+  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 20));
   const margin = { top: 24, right: side(ends(s => s[s.length - 1])), bottom: 36,
                    left: side(ends(s => s[0])) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
@@ -140,14 +169,14 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("font-weight", emphasized(name) ? 600 : 400)
       .attr("opacity", emphasized(name) ? 1 : 0.6)
       .text(`${first.rank}. ${name}`)
-      .call(sel => fitText(sel, margin.left - 14, () => name, (_, n) => `${first.rank}. ${n}`));
+      .call(sel => fitText(sel, "left", () => name, (_, n) => `${first.rank}. ${n}`));
     g.append("text").attr("class", "annotation")
       .attr("x", x(lastP.x) + 10).attr("y", y(lastP.rank)).attr("dy", "0.32em")
       .attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
       .attr("opacity", emphasized(name) ? 1 : 0.6)
       .text(`${lastP.rank}. ${name}`)
-      .call(sel => fitText(sel, margin.right - 14, () => name, (_, n) => `${lastP.rank}. ${n}`));
+      .call(sel => fitText(sel, "right", () => name, (_, n) => `${lastP.rank}. ${n}`));
   }
   return null;
 });

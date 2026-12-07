@@ -204,7 +204,10 @@ def _pct_phrase(pct: float) -> str:
 def _change_phrase(pct: float, style: str, ratio: Optional[float] = None) -> str:
     """A percent change in words. style="auto" follows draft()'s newsroom
     rules: 12x reads "rose 12-fold" and a change that rounds to 0.0% reads
-    "held steady" (#39). style="percent" is the pre-0.15 wording."""
+    "held steady" (#39). style="percent" writes "increased/decreased by N%"
+    for every change, multiples included (#65)."""
+    if style == "percent":
+        return _pct_phrase(pct)
     ratio = 1.0 + pct / 100.0 if ratio is None else ratio
     word = ratio_phrase(ratio)
     if word:
@@ -257,7 +260,10 @@ def derive_claim_text(value: float, *, kind: str = "auto", style: str = "auto") 
         if unit == "ratio":
             return _change_phrase(pct, style, ratio=value)
         return _change_phrase(value, style)
-    return ratio_phrase(value) or _pct_phrase(value)
+    word = ratio_phrase(value)
+    if word and style == "percent":
+        return _pct_phrase((value - 1.0) * 100.0)   # read as a ratio, as "auto" does
+    return word or _pct_phrase(value)
 
 
 def compute_claim(
@@ -511,7 +517,9 @@ def fmt_compact(n: float, *, digits: int = 1) -> str:
 
 
 def fmt_pct(value: float, *, digits: int = 1, signed: bool = False) -> str:
-    """Format a percentage for prose: 42.0 → '42%', 7.25 → '7.3%'.
+    """Format a percentage for prose: 42.0 → '42%', 7.26 → '7.3%'.
+
+    Rounds half to even, as Python's format does: 7.25 → '7.2%'.
 
     `value` is in percent units (use compute_pct_change's output directly).
     signed=True keeps the leading '+' on increases.
