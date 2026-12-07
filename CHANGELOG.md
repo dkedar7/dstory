@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.11] - 2026-12-07
+
 ### Fixed
 
 - `slope-chart` and `bump-chart` no longer shorten a name that fits (#64): in
