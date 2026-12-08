@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.12] - 2026-12-08
+
 ### Fixed
 
 - `draft()` compares a rate or percent in percentage points even when it does
