@@ -5,6 +5,23 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- `draft()` compares a rate or percent in percentage points even when it does
+  not sum to 100 (#67): `unemployment_rate` 4.0 -> 6.0 now reads "rose 2
+  points", not "rose 50%". A measure counts as a rate when its name says so
+  (`rate`, `pct`, `percent`, `share`, but not `per`) and its values lie within
+  ±100; fractions (0..1) are scaled. New `compare="auto"|"points"|"percent"`
+  option (`dstory draft --compare`) overrides the choice, and `explain()` says
+  why. `dstory vet` notes a hand-written percent claim on a column named like
+  a rate.
+- `line-reveal` no longer prints values below 1 with an SI milli prefix (#66):
+  a $0.22 price read "220m". Without `config.format` it now prints plain
+  decimals below 1,000 ("0.22") and compact numbers above ("4.2M", "1.5B").
+  The `dstory init` starter scene does the same for dollars. `dstory vet`
+  fails a recipe chart that prints a number like "220m" (a note for custom
+  charts).
+
 ## [0.15.11] - 2026-12-07
 
 ### Fixed

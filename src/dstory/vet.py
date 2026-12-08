@@ -622,6 +622,20 @@ def _fmt_from(op: str, v: float) -> str:
 UNTIED_CLAIMS_NOTE = "Claims not tied to their scene's data:"
 
 
+_PERCENT_TOKENS = {"rate", "rates", "pct", "percent", "percentage", "share", "shares"}
+
+
+def _percent_unit_column(spec: dict[str, Any]) -> Optional[str]:
+    """The `sum` column of a pct claim when its name marks a rate or percent
+    ("unemployment_rate", "share_pct"; not "deaths_per_1000_rate") (#67)."""
+    a = spec.get("after")
+    col = a.get("sum") if isinstance(a, dict) else None
+    if not isinstance(col, str):
+        return None
+    tokens = set(re.split(r"[^a-z0-9]+", col.lower()))
+    return col if tokens & _PERCENT_TOKENS and "per" not in tokens else None
+
+
 def _pct_hides_a_crossing(spec: dict[str, Any], rows: list) -> Optional[tuple[str, Any]]:
     """For a `from`-backed pct claim between two points of one series: the
     key (column, value) of a point in between that is on the other side of
@@ -710,6 +724,11 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
             r.fail(f"{where} (\"{c.get('text', '')}\") no longer holds in dataset {ds!r}: "
                    f"{problem}. Update the claim and its text.")
             continue
+        if op == "pct" and (col := _percent_unit_column(spec)):
+            r.note(f"{where} (\"{c.get('text', '')}\") gives a relative percent change of "
+                   f"{col!r}, which is named like a rate or percent: 4% -> 6% reads \"rose "
+                   "50%\", where a reader expects \"rose 2 points\". Use op \"pp\" "
+                   "(compute_point_change) unless the relative change is the point.")
         if op == "pct" and (hidden := _pct_hides_a_crossing(spec, rows)):
             r.note(f"{where} (\"{c.get('text', '')}\") gives a percent change between two "
                    f"points, but the series crossed zero in between ({hidden[0]} = "
@@ -1510,6 +1529,23 @@ TEXT_OVERLAP_AUDIT_JS = r"""
 })()
 """
 
+# d3's "s" format writes 0.22 as "220m" (milli), which readers take for
+# millions; line-reveal defaulted to it until 0.15.12 (#66). Returns
+# [[scene id, text], ...], the first such number per scene.
+SI_SMALL_AUDIT_JS = r"""
+(() => {
+  const out = [];
+  const re = /^[−-]?\d+(\.\d+)?[mµμunp]$/;
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    for (const t of g.querySelectorAll('svg text')) {
+      const txt = [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
+      if (re.test(txt)) { out.push([g.getAttribute('data-mount'), txt]); break; }
+    }
+  }
+  return out;
+})()
+"""
+
 # A label ending in "…" with its full text in a <title> was shortened to
 # fit. 0.15.10 recipes shortened the longest label even when the whole one
 # fit (#64). This draws each full label beside the shortened one and reports
@@ -1909,6 +1945,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
+        seen_si: set[str] = set()
         for w, h in viewports:
             ctx  = browser.new_context(viewport={"width": w, "height": h})
             page = ctx.new_page()
@@ -1981,6 +2018,22 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                                  "labels.")
                 else:
                     renders.note(msg + "; check the chart reads as intended.")
+            try:
+                si_small = page.evaluate(SI_SMALL_AUDIT_JS)
+            except Exception:
+                si_small = []
+            for sid, txt in si_small:
+                if sid in seen_si:
+                    continue
+                seen_si.add(sid)
+                msg = (f"in scene {sid!r}, the chart prints a number as \"{txt}\": an SI "
+                       "prefix for a value below 1 (m = milli), which readers take for "
+                       "millions")
+                if sid in recipe_scenes:
+                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
+                                 "(fixed in 0.15.12), or set scene.config.format, e.g. \",.2f\".")
+                else:
+                    renders.note(msg + "; use a fixed format such as d3.format(\",.2f\").")
             try:
                 shortened = page.evaluate(SHORTENED_AUDIT_JS)
             except Exception:
