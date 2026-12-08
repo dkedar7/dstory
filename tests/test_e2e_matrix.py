@@ -742,3 +742,39 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
     assert float(vb[0]) < 0 and float(vb[2]) > 720, vb
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()
+
+
+# #66: line-reveal printed 0.22 as "220m" (SI milli, read as millions).
+SMALL_PRICE = [{"date": f"{y}-01-01", "value": v}
+               for y, v in [(2020, 0.31), (2021, 0.29), (2022, 0.27), (2023, 0.24), (2024, 0.22)]]
+
+
+@pytest.fixture(scope="module")
+def small_line(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "datasets": {"price": SMALL_PRICE},
+                     "scenes": [{"id": "p", "kind": "simple", "dataset": "price",
+                                 "headline": "Power prices fell every year",
+                                 "alt": "Line falling from 0.31 to 0.22.",
+                                 "source_line": "Test data"}]}
+            d = tmp_path_factory.mktemp(f"small-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes={"p": recipe_js("line-reveal", "p")},
+                                      vendor=True, a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_values_below_one_never_print_as_milli(pw, small_line, mode, extras):
+    from dstory.vet import SI_SMALL_AUDIT_JS
+    page = pw.new_page(viewport={"width": 1280, "height": 800})
+    page.goto(small_line[mode, extras].as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='p'] svg path", state="attached", timeout=15000)
+    page.locator("[data-mount='p']").scroll_into_view_if_needed()
+    page.wait_for_timeout(1800)
+    assert page.evaluate(SI_SMALL_AUDIT_JS) == []
+    end = page.locator("[data-mount='p'] text.annotation--strong").text_content()
+    assert end == "0.22", end
+    page.close()

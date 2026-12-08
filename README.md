@@ -169,8 +169,12 @@ Rules today:
 
 The prose follows newsroom conventions so a reader can't be misled:
 
-- Shares are compared in percentage points ("fell 24 points"), not relative
-  percent.
+- Shares and rates are compared in percentage points ("fell 24 points"), not
+  relative percent: an `unemployment_rate` going from 4.0 to 6.0 "rose 2 points",
+  not "rose 50%". A measure counts as a rate when its name says so (`rate`,
+  `pct`, `percent`, `share`) and its values lie within ±100. Pass
+  `--compare points` or `--compare percent` (`compare=` in Python) to choose
+  for yourself.
 - Big multiples read as "rose 12-fold", not "rose 1100%".
 - A change across zero is described ("turned negative in 2023"), never given as
   a percent.

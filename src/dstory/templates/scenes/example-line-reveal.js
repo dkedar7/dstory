@@ -20,6 +20,10 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
     value: +d.value,
   }));
   if (!dataset.length) return null;
+  // Dollars: compact from $1,000 ("$4.2M"), plain below ("$0.22"); d3's
+  // "s" alone would print $0.22 as "$220m", read as millions (#66).
+  const big = d3.max(dataset, d => Math.abs(d.value)) >= 1000;
+  const money = big ? (v => "$" + d3.format(".2~s")(v).replace(/G$/, "B")) : d3.format("$,.2f");
 
   const W = 720, H = 360;
   const margin = { top: 24, right: 96, bottom: 32, left: 56 };
@@ -51,7 +55,7 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
     .call(g => g.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   g.append("g")
-    .call(d3.axisLeft(y).ticks(4).tickFormat(d3.format("$.2s")))
+    .call(d3.axisLeft(y).ticks(4).tickFormat(money))
     .call(g => g.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 
@@ -78,7 +82,7 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
     .attr("y", y(last.value))
     .attr("dy", "0.32em")
     .attr("opacity", 0)
-    .text(d3.format("$,.2s")(last.value))
+    .text(money(last.value))
     .transition().delay(1100).duration(400).attr("opacity", 1);
 
   // Annotation

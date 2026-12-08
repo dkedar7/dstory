@@ -23,8 +23,10 @@ Rules:
   * shares summing to ~100 (or ~1)    -> waffle
   * nothing matched                   -> one bar-steps scene (always safe)
 
-Shares and rates that sum to ~100 are compared in percentage points ("fell
-24 points"), never as a relative change. Changes across zero are described
+Shares that sum to ~100, and rates or percents named so ("unemployment_rate",
+"share_pct") with values within +/-100, are compared in percentage points
+("fell 24 points", "rose 2 points"), never as a relative change (#67);
+compare="percent" or "points" overrides. Changes across zero are described
 ("turned negative in 2023"), never as a percent.
 
 pandas is optional for dstory as a whole; this module imports it lazily and
@@ -58,6 +60,11 @@ _TIME_TOKENS = {"year", "years", "yr", "fy", "season", "period", "date", "month"
 _NON_ADDITIVE_TOKENS = {"rate", "rates", "pct", "percent", "percentage", "share", "avg",
                         "average", "mean", "median", "index", "price", "score", "ratio",
                         "per", "expectancy", "temperature", "temp", "age", "density", "yield"}
+# Name tokens that mark a measure as a percent-unit rate or share: compared in
+# percentage points, not relative percent (#67). "per" (deaths per 1,000)
+# rules it out.
+_PERCENT_TOKENS = {"rate", "rates", "pct", "percent", "percentage", "share", "shares"}
+_COMPARE = ("auto", "points", "percent")
 _ID_TOKENS = {"id", "uuid", "guid", "key"}
 _YEAR_STR = re.compile(r"^\d{4}$")
 _MONTH_STR = re.compile(r"^[A-Za-z]{3,9}\.? \d{4}$")            # "Jan 2024", "March 2024"
@@ -164,6 +171,7 @@ def draft(
     max_scenes: int = 5,
     opener: bool = True,
     source: Optional[str] = None,
+    compare: str = "auto",
 ) -> Draft:
     """Draft a vetted story from a DataFrame, with no configuration.
 
@@ -179,6 +187,11 @@ def draft(
                 into one line per category). False keeps the D3 line chart.
         source: citation for the data; written to meta.sources and each
                 scene's source_line.
+        compare: how changes are worded. "auto" compares shares and rates or
+                percents (a measure named like "unemployment_rate" or
+                "share_pct", values within +/-100) in percentage points and
+                everything else in relative percent; "points" or "percent"
+                forces one.
 
     Returns:
         A Draft with .story (dict), .scenes ({id: js}), .explain(), .to_project().
@@ -192,8 +205,11 @@ def draft(
         raise ValueError(f"Unknown theme {theme!r}. Available: {', '.join(list_presets())}")
     if max_scenes < 1:
         raise ValueError("max_scenes must be at least 1.")
+    if compare not in _COMPARE:
+        raise ValueError(f"compare must be one of {', '.join(_COMPARE)}, got {compare!r}.")
     return _Drafter(pd, df, title=title, theme=theme, audience=audience, mode=mode,
-                    max_scenes=max_scenes, source=source, opener=opener).run()
+                    max_scenes=max_scenes, source=source, opener=opener,
+                    compare=compare).run()
 
 
 def _is_dataframe(obj: Any) -> bool:
@@ -365,8 +381,9 @@ def _drift(v0: float, v1: float) -> str:
 
 class _Drafter:
     def __init__(self, pd, df, *, title, theme, audience, mode, max_scenes, source,
-                 opener=True):
+                 opener=True, compare="auto"):
         self.opener = opener
+        self.compare = compare
         self.pd = pd
         self.raw = df
         self.title = title
@@ -1199,6 +1216,19 @@ class _Drafter:
         work = df.dropna(subset=[M]).copy()
         work[M] = pd.to_numeric(work[M], errors="coerce")
         work = work.dropna(subset=[M])
+        # A rate or percent (4.0 -> 6.0 unemployment) is compared in points:
+        # "rose 50%" for 2 points is the percent-of-a-percent headline (#67).
+        top = float(work[M].abs().max()) if len(work) else 0.0
+        rate_scale = (None if self.compare == "percent" or top > 100 else
+                      (100.0 if top <= 1 else 1.0)
+                      if self.compare == "points" or (tokens & _PERCENT_TOKENS
+                                                      and "per" not in tokens)
+                      else None)
+        if rate_scale and self.compare == "auto":
+            self.reasons.append(
+                f"(note) {M} is a rate or percent, so changes are compared in percentage "
+                "points, not relative percent (pass compare=\"percent\" / --compare percent "
+                "to change)")
         agg = "sum" if additive else "mean"
         if T is not None or C is not None:
             role[M].detail = f"{'summed' if additive else 'averaged'} when rows repeat"
@@ -1219,6 +1249,8 @@ class _Drafter:
                 share_scale = (1.0 if nonneg and bool(sums.between(97, 103).all()) else
                                100.0 if nonneg and bool(sums.between(0.97, 1.03).all()) else None)
                 shares = share_scale is not None
+                point_scale = (None if self.compare == "percent" else
+                               share_scale or rate_scale)
                 last_vals = wide.loc[periods[-1]].dropna()
                 # 1. time x measure
                 if room():
@@ -1245,7 +1277,9 @@ class _Drafter:
                         self.featured.add(leader)
                         subject = (f"{leader} share" if shares else leader if self.series_melt
                                    else f"{leader} {_humanize(M)}")
-                        kind = ("a share, compared in percentage points" if shares else
+                        kind = ("a share, compared in percentage points" if shares and point_scale
+                                else "a share" if shares else
+                                "a rate, compared in percentage points" if point_scale else
                                 "one column per series (not summed)" if self.series_melt else
                                 "not additive")
                         why = (f"time series detected; {M} is {kind}, so it follows the "
@@ -1257,7 +1291,7 @@ class _Drafter:
                         col = next(c for c in wide.columns if str(c) == leader)
                         ok = self._line_scene(
                             T.name, M, list(wide[col].items()), iso, label,
-                            subject, why, proper=True, share_scale=share_scale)
+                            subject, why, proper=True, share_scale=point_scale)
                     planned += ok
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "
@@ -1270,7 +1304,7 @@ class _Drafter:
                     planned += self._panels_scene(T.name, C, M, wide, periods, iso, label)
                 # 3. category x first/last period
                 if room() and len(periods) >= 2:
-                    planned += self._slope_scene(C, M, wide.T, periods, label, share_scale)
+                    planned += self._slope_scene(C, M, wide.T, periods, label, point_scale)
                 # 4. a change at the top of the ranking
                 if room() and not self.series_melt:
                     planned += self._bump_scene(T.name, C, M, wide, periods, label)
@@ -1287,7 +1321,8 @@ class _Drafter:
                 series = work.groupby("__t")[M].agg(agg)
                 if room():
                     ok = self._line_scene(T.name, M, list(series.items()), iso, label,
-                                          _sentence_case(_humanize(M)), "time series detected")
+                                          _sentence_case(_humanize(M)), "time series detected",
+                                          share_scale=rate_scale)
                     planned += ok
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "

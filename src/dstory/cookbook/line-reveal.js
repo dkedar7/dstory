@@ -4,7 +4,9 @@
 //
 // Dataset rows: { "<x>": "2024-01-15", "<y>": 1234 }   (x parses as %Y-%m-%d by default)
 // scene.config (all optional):
-//   { "x": "date", "y": "value", "parse": "%Y-%m-%d", "format": ",.2s" }
+//   { "x": "date", "y": "value", "parse": "%Y-%m-%d", "format": ",.2f" }
+// Without "format", numbers below 1,000 print as plain decimals ("0.22") and
+// larger ones compactly ("4.2M", "1.5B"); never an SI "m" for milli (#66).
 // The y axis always includes 0 and every value, so negatives are drawn (#55).
 // scene.annotation (optional): { "x": "2024-03-15", "y": 4200000, "text": "The spike" }
 //
@@ -20,7 +22,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const iso = s => /^\d{4}-\d\d-\d\dT/.test(s) ? (isoT(s) ?? d3.isoParse(s)) : null;
   const fmtParse = d3.utcParse(FMT);
   const parse = s => fmtParse(s) ?? iso(s);
-  const fmt = d3.format(cfg.format || ",.2s");
+  let fmt = cfg.format ? d3.format(cfg.format) : null;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const src = data.datasets?.[scene.dataset] || [];
@@ -32,6 +34,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     if (src.length) console.warn(`[line-reveal] ${src.length} rows in dataset ${scene.dataset}, none with a ${X} that parses as ${FMT} and a numeric ${Y}: e.g. ${JSON.stringify(src[0])}`);
     else console.warn("[line-reveal] empty dataset:", scene.dataset);
     return null;
+  }
+
+  if (!fmt) {
+    // ",.2s" printed 0.22 as "220m", read as millions (#66).
+    const big = d3.max(rows, d => Math.abs(d.y)) >= 1000;
+    const si = d3.format(".2~s"), plain = d3.format(",.3~r");
+    fmt = big ? (v => si(v).replace(/G$/, "B")) : plain;
   }
 
   const W = 720, H = 400;

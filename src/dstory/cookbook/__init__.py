@@ -87,7 +87,7 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
             "commentary": "After two flat years, the spring spike rewrote the baseline.",
             "source_line": "Source: synthetic demo data.",
             "alt": "Line chart: monthly volume rises from about 1.2M to 4.2M between January and June 2024.",
-            "config": {"x": "date", "y": "value", "format": ",.2s"},
+            "config": {"x": "date", "y": "value"},
             "annotation": {"x": "2024-05-01", "y": 4100000, "text": "The spike: 4.1M"},
         },
         "dataset": [
