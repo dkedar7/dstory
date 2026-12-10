@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.13] - 2026-12-10
+
 ### Fixed
 
 - The drift check reads the words newsrooms use for big moves (#70).
