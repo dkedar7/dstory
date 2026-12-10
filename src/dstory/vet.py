@@ -144,9 +144,17 @@ PHRASE_RULES.append(MAJORITY_RULE)
 PCT_TOLERANCE_PP = 0.5
 # A direction verb directly before the number ("rose 12%", "decreased by 4%")
 # makes the sign part of the check; without one only the magnitude is compared.
-_UP_STEMS = ("increas", "rose", "rise", "risen", "grew", "grow", "gain", "climb", "jump")
+# A stem matches every word it starts ("soar" -> "soared", "soaring"), so each
+# is long enough not to start an unrelated word (#70).
+_UP_STEMS = ("increas", "rose", "rise", "risen", "grew", "grow", "gain", "climb", "jump",
+             "soar", "surg", "spik", "skyrocket", "rocket", "leap", "rallied", "rally",
+             "rallies", "rebound", "recover", "swell", "swollen", "balloon", "expand",
+             "advanc", "boost", "hike", "raised", "raising")
 _DOWN_STEMS = ("decreas", "fell", "fall", "drop", "declin", "lost", "lose", "shrank",
-               "shrunk", "slid", "slump")
+               "shrunk", "slid", "slump", "plummet", "plung", "dipped", "dipping", "dips",
+               "slipped", "slipping", "slips", "crash", "eased", "easing", "contract",
+               "slash", "trimmed", "trimming", "shed", "reduc", "lowered", "lowering",
+               "collaps", "tumbl", "sank", "sunk", "sink", "eroded", "eroding", "retreat")
 _DIRECTION = "|".join(_UP_STEMS + _DOWN_STEMS)
 # A number as people write it: "1200", "1,200", "1,200.5" (#31). Digits
 # joined by commas are one number, even when misgrouped ("1,2000" reads
@@ -750,22 +758,45 @@ def _claim_ratio(c: dict[str, Any]) -> Optional[float]:
 # "five times over", "fell by half", "up 2 points". A bare "12%" with no
 # direction may be a level or a share, so it is left alone.
 _SCENE_UP = _UP_STEMS
-_SCENE_DOWN = _DOWN_STEMS + ("cut", "plung", "sank", "sunk", "tumbl")
+_SCENE_DOWN = _DOWN_STEMS + ("cut",)
 _NOUN_UP = ("increase", "rise", "gain", "jump", "growth", "climb", "surge")
 _NOUN_DOWN = ("decrease", "drop", "decline", "fall", "loss", "cut", "slump", "plunge")
 _VERB = rf"(?:(?P<verb>{'|'.join(_SCENE_UP + _SCENE_DOWN)})\w*|(?<!made )(?<!make )(?<!makes )(?<!making )(?<!ended )(?<!end )(?P<updown>up|down))"
 _QUAL = r"(?P<qual>about|around|roughly|nearly|almost|over|more than|less than|under)?\s*"
 _NOUN = rf"(?P<noun>{'|'.join(_NOUN_UP + _NOUN_DOWN)})\w*"
+# A comparative after the number is a direction too: "30% higher", "30% fewer",
+# "2 points below" (#70); so is a sign: "+30%", "-30%", "\u221230%".
+_CMP_UP = ("higher", "more", "larger", "bigger", "greater", "above")
+_CMP_DOWN = ("lower", "less", "smaller", "fewer", "below")
+_CMP = rf"(?P<cmp>{'|'.join(_CMP_UP + _CMP_DOWN)})\b"
+_BARE_NUMBER = r"\d+(?:,\d+)*(?:\.\d+)?"
+_SIGN = r"(?<![\w.,%+\-\u2212])(?P<sign>[+\-\u2212])"
+_POINTS_UNIT = r"(?:percentage[- ]points?|points?|pp)"
 _SCENE_PCT_RE = re.compile(
     rf"\b{_VERB}\s+(?:by\s+)?{_QUAL}(?P<n>{_NUMBER})\s*{_PCT_UNIT}"
-    rf"|\b{_QUAL.replace('qual', 'qual2')}(?P<n2>{_NUMBER})\s*{_PCT_UNIT}\s+{_NOUN}",
+    rf"|\b{_QUAL.replace('qual', 'qual2')}(?P<n2>{_NUMBER})\s*{_PCT_UNIT}\s+{_NOUN}"
+    rf"|\b{_QUAL.replace('qual', 'qual3')}(?P<n3>{_NUMBER})\s*{_PCT_UNIT}\s+{_CMP}"
+    rf"|{_SIGN}(?P<n4>{_BARE_NUMBER})\s*{_PCT_UNIT}",
     re.I)
 _SCENE_POINTS_RE = re.compile(
     rf"\b{_VERB}\s+(?:by\s+)?{_QUAL}(?P<n>{_NUMBER})\s*"
-    r"(?:percentage[- ]points?|points?|pp)\b"
+    rf"{_POINTS_UNIT}\b"
     rf"|\b{_QUAL.replace('qual', 'qual2')}(?P<n2>{_NUMBER})[- ]?"
-    rf"(?:percentage[- ]points?|points?|pp)\s+{_NOUN}",
+    rf"{_POINTS_UNIT}\s+{_NOUN}"
+    rf"|\b{_QUAL.replace('qual', 'qual3')}(?P<n3>{_NUMBER})[- ]?{_POINTS_UNIT}\s+{_CMP}"
+    rf"|{_SIGN}(?P<n4>{_BARE_NUMBER})\s*{_POINTS_UNIT}\b",
     re.I)
+# A percent right after a past-tense verb dstory has no direction for
+# ("Churn zoomed 30%"): noted, so a gap in the word lists shows (#70).
+_OTHER_VERB_PCT_RE = re.compile(
+    rf"\b(?P<w>[a-z]+ed)\s+(?:by\s+)?{_QUAL}(?P<n>{_NUMBER})\s*{_PCT_UNIT}", re.I)
+_LEVEL_VERBS = ("reached", "totaled", "totalled", "averaged", "hovered", "remained",
+                "stayed", "peaked", "bottomed", "accounted", "represented", "exceeded",
+                "topped", "passed", "crossed", "measured", "estimated", "reported",
+                "recorded", "posted", "scored", "rated", "used", "said", "voted",
+                "supported", "opposed", "approved", "preferred", "needed", "expected",
+                "owned", "returned", "earned", "paid", "charged", "showed", "held",
+                "steadied", "stabilized", "stabilised", "levelled", "leveled")
 _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
               "eight": 8, "nine": 9, "ten": 10, "twenty": 20, "twice": 2}
 _N_WORDS = "|".join(k for k in _NUM_WORDS if k != "twice")
@@ -778,12 +809,16 @@ _HEDGE_UNDER = ("nearly", "almost", "close to", "just under", "less than", "unde
 _HEDGE_OVER = ("more than", "well over", "just over", "over", "at least")
 _RATIO_VERBS = {"doubled": 2.0, "tripled": 3.0, "quadrupled": 4.0, "quintupled": 5.0,
                 "halved": 0.5}
+# The gerunds say the same (#70): "sales doubling in a year".
+_RATIO_GERUNDS = {"doubling": "doubled", "tripling": "tripled", "quadrupling": "quadrupled",
+                  "quintupling": "quintupled", "halving": "halved"}
 _ANY_VERB = "|".join(_SCENE_UP + _SCENE_DOWN)
 # Every wording of "the value is N times what it was" (#49, #50, #51). Each
 # pattern names `n` (or `verb`), and may name `hedge`, `more` and `dir`.
 _RATIO_PATTERNS: list[tuple[re.Pattern, bool]] = [(re.compile(p, re.I), legacy) for p, legacy in [
     # legacy=True: also checked for a unit-less claim, as before 0.15.5.
     (rf"\b{_HEDGE}(?P<verb>{'|'.join(_RATIO_VERBS)})\b", True),
+    (rf"\b{_HEDGE}(?P<verb>{'|'.join(_RATIO_GERUNDS)})\b", False),
     (rf"\b{_HEDGE}{_N}[- ]?fold\b", True),                       # "12-fold", "tenfold"
     (rf"(?<![\w.]){_HEDGE}(?P<n>{_NUMBER})\s*[x×](?!\w)", False),  # "5x"
     (rf"\b{_HEDGE}(?P<n>{_NUMBER})\s+times\b(?P<more>\s+more\b)?", False),
@@ -865,7 +900,7 @@ def _ratio_mentions(text: str) -> list[tuple[str, Callable[[float], str], bool]]
                 if v == "half":
                     n = 1.5 if g.get("dir") and _scene_sign(g["dir"]) > 0 else 0.5
                 else:
-                    n = _RATIO_VERBS[v]
+                    n = _RATIO_VERBS[_RATIO_GERUNDS.get(v, v)]
                 ns = [n]
             else:
                 raw = g["n"].lower()
@@ -913,13 +948,19 @@ def _scene_sign(word: str) -> int:
 def _stated_change(m: "re.Match") -> tuple[float, float]:
     """(signed value, tolerance) for a _SCENE_PCT_RE / _SCENE_POINTS_RE match.
     A hedge ("about", "nearly", "over") widens the tolerance to 10%."""
-    if m.group("n") is not None:
-        word = m.group("verb") or m.group("updown")
-        n, qual = _num(m.group("n")), m.group("qual")
+    g = m.groupdict()
+    if g.get("n") is not None:
+        n, qual = _num(g["n"]), g.get("qual")
+        sign = _scene_sign(g.get("verb") or g.get("updown"))
+    elif g.get("n2") is not None:
+        n, qual, sign = _num(g["n2"]), g.get("qual2"), _scene_sign(g["noun"])
+    elif g.get("n3") is not None:
+        n, qual = _num(g["n3"]), g.get("qual3")
+        sign = -1 if g["cmp"].lower() in _CMP_DOWN else 1
     else:
-        word, n, qual = m.group("noun"), _num(m.group("n2")), m.group("qual2")
+        n, qual, sign = _num(g["n4"]), None, (1 if g["sign"] == "+" else -1)
     tol = max(PCT_TOLERANCE_PP, 0.1 * n) if qual else PCT_TOLERANCE_PP
-    return _scene_sign(word) * n, tol
+    return sign * n, tol
 
 
 def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
@@ -987,6 +1028,13 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
                 stated, tol = _stated_change(m)
                 if not any(abs(p - stated) <= tol for p in pcts):
                     drift(m.group(0), mine, have)
+            for m in _OTHER_VERB_PCT_RE.finditer(prose):
+                w = m.group("w").lower()
+                if w in _LEVEL_VERBS or any(w.startswith(x) for x in _SCENE_UP + _SCENE_DOWN):
+                    continue
+                r.note(f"Scene {sid!r} says \"{m.group(0).strip()}\": dstory does not know "
+                       f"whether \"{m.group('w')}\" means up or down, so this figure is not "
+                       "checked against the claims. A word such as \"rose\" or \"fell\" is.")
         if points or strict:
             have = ("change by " + ", ".join(f"{p:+.1f} points" for p in points) if points
                     else "include no percentage-point claim")
@@ -1546,6 +1594,35 @@ SI_SMALL_AUDIT_JS = r"""
 })()
 """
 
+# An axis whose neighbouring ticks print the same text ("2024", "2024")
+# says nothing about where its ticks are: a format coarser than the ticks,
+# as dot-timeline's "%Y" over a single year was (#69). Ticks are grouped by
+# axis, so small multiples repeating one axis per panel are fine.
+# Returns [[scene id, text, count], ...], one per scene.
+REPEATED_TICKS_AUDIT_JS = r"""
+(() => {
+  const out = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const axes = new Set([...g.querySelectorAll('svg .tick')].map(t => t.parentNode));
+    let hit = null;
+    for (const axis of axes) {
+      const texts = [...axis.children].filter(c => c.classList && c.classList.contains('tick'))
+        .map(t => (t.querySelector('text')?.textContent || '').trim()).filter(Boolean);
+      // Neighbours only: a time axis may print "April" once a year.
+      for (let i = 1; i < texts.length && !hit; i++) {
+        if (texts[i] !== texts[i - 1]) continue;
+        let n = 2;
+        while (i + n - 1 < texts.length && texts[i + n - 1] === texts[i]) n++;
+        hit = [texts[i], n];
+      }
+      if (hit) break;
+    }
+    if (hit) out.push([g.getAttribute('data-mount'), hit[0], hit[1]]);
+  }
+  return out;
+})()
+"""
+
 # A label ending in "…" with its full text in a <title> was shortened to
 # fit. 0.15.10 recipes shortened the longest label even when the whole one
 # fit (#64). This draws each full label beside the shortened one and reports
@@ -1946,6 +2023,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
     with sync_playwright() as p:
         browser = p.chromium.launch()
         seen_si: set[str] = set()
+        seen_ticks: set[str] = set()
         for w, h in viewports:
             ctx  = browser.new_context(viewport={"width": w, "height": h})
             page = ctx.new_page()
@@ -2035,6 +2113,22 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 else:
                     renders.note(msg + "; use a fixed format such as d3.format(\",.2f\").")
             try:
+                repeated = page.evaluate(REPEATED_TICKS_AUDIT_JS)
+            except Exception:
+                repeated = []
+            for sid, txt, n in repeated:
+                if sid in seen_ticks:
+                    continue
+                seen_ticks.add(sid)
+                msg = (f"in scene {sid!r}, the axis prints \"{txt}\" on {n} ticks in a row, "
+                       "so the reader cannot tell them apart: the tick format is coarser than the "
+                       "ticks")
+                if sid in recipe_scenes:
+                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
+                                 "(fixed in 0.15.13), or remove scene.config.tick_format.")
+                else:
+                    renders.note(msg + "; let the scale pick the format (x.tickFormat()).")
+            try:
                 shortened = page.evaluate(SHORTENED_AUDIT_JS)
             except Exception:
                 shortened = []
@@ -2053,8 +2147,8 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 if what.startswith("the label"):
                     renders.fail(msg + " — the label is too long for the space the chart "
                                  "leaves it. Shorten the name in the dataset, or copy the recipe "
-                                 "again with `dstory scene --from` (from 0.15.10 recipes size "
-                                 "their label margins and shorten very long names).")
+                                 "again with `dstory scene --from` (recipes keep their labels inside "
+                                 "the chart from 0.15.10, dot-timeline from 0.15.13).")
                 elif what.startswith("a line"):
                     renders.fail(msg + " — the scale does not cover the data (a y axis pinned "
                                  "at 0 with negative values?). Copy the recipe again with "
