@@ -45,10 +45,28 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .slice(0, leftover)
     .forEach(({ i }) => { cells[i] += 1; });
 
-  const W = 720, H = 420;
-  const grid = 10, cell = 30, gap = 4;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  // Side by side on a wide screen; on a narrow one the legend goes under the
+  // grid, and the grid fills the width.
+  const W = fitWidth(720, 260);
+  const stacked = W < 600;
+  const grid = 10, gap = stacked ? 3 : 4;
+  const left = stacked ? 8 : 36, top = stacked ? 8 : 36;
+  const cell = stacked ? Math.floor((W - 2 * left - (grid - 1) * gap) / grid) : 30;
   const gridSize = grid * cell + (grid - 1) * gap;
-  const left = 36, top = 36;
+  const H = stacked ? top + gridSize + 28 + rows.length * 26 : 420;
 
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
@@ -72,11 +90,12 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   // Legend, right of the grid.
   const lg = svg.append("g")
-    .attr("transform", `translate(${left + gridSize + 48},${top + 8})`);
+    .attr("transform", stacked ? `translate(${left},${top + gridSize + 28})`
+      : `translate(${left + gridSize + 48},${top + 8})`);
   const rowsWithPct = rows.map((d, i) => ({ ...d, pct: cells[i], color: palette[i] }));
   const item = lg.selectAll("g.item").data(rowsWithPct).join("g")
     .attr("class", "item")
-    .attr("transform", (_, i) => `translate(0,${i * 30})`);
+    .attr("transform", (_, i) => `translate(0,${i * (stacked ? 26 : 30)})`);
   item.append("rect").attr("width", 14).attr("height", 14).attr("rx", 3)
     .attr("y", -7).attr("fill", d => d.color);
   item.append("text").attr("class", "annotation")

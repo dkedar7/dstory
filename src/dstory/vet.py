@@ -1594,6 +1594,36 @@ SI_SMALL_AUDIT_JS = r"""
 })()
 """
 
+# Chart text as the reader sees it: its font size times the scale the SVG is
+# drawn at (#68). A recipe that drew into a fixed 720-wide viewBox printed
+# its 11 px labels at 4 px on a phone. Returns [[scene id, px, text], ...]:
+# the smallest visible text in each scene, when it is below `floor` px.
+TEXT_SIZE_FLOOR_PX = 8.0
+TEXT_SIZE_AUDIT_JS = r"""
+(floor) => {
+  const out = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    let worst = null;
+    for (const t of g.querySelectorAll('svg text')) {
+      const txt = [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
+      if (!txt) continue;
+      const r = t.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const cs = getComputedStyle(t);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const m = t.getScreenCTM();
+      if (!m) continue;
+      const px = parseFloat(cs.fontSize) * Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+      if (!(px > 0)) continue;
+      if (!worst || px < worst[0]) worst = [px, txt];
+    }
+    if (worst && worst[0] < floor)
+      out.push([g.getAttribute('data-mount'), Math.round(worst[0] * 10) / 10, worst[1]]);
+  }
+  return out;
+}
+"""
+
 # An axis whose neighbouring ticks print the same text ("2024", "2024")
 # says nothing about where its ticks are: a format coarser than the ticks,
 # as dot-timeline's "%Y" over a single year was (#69). Ticks are grouped by
@@ -2024,6 +2054,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
         browser = p.chromium.launch()
         seen_si: set[str] = set()
         seen_ticks: set[str] = set()
+        seen_tiny: set[str] = set()
         for w, h in viewports:
             ctx  = browser.new_context(viewport={"width": w, "height": h})
             page = ctx.new_page()
@@ -2112,6 +2143,24 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                                  "(fixed in 0.15.12), or set scene.config.format, e.g. \",.2f\".")
                 else:
                     renders.note(msg + "; use a fixed format such as d3.format(\",.2f\").")
+            try:
+                tiny = page.evaluate(TEXT_SIZE_AUDIT_JS, TEXT_SIZE_FLOOR_PX)
+            except Exception:
+                tiny = []
+            for sid, px, txt in tiny:
+                if sid in seen_tiny:
+                    continue
+                seen_tiny.add(sid)
+                msg = (f"viewport {w}x{h}: in scene {sid!r}, chart text such as \"{txt}\" is "
+                       f"drawn {px} px tall, too small to read (under "
+                       f"{TEXT_SIZE_FLOOR_PX:g} px): the chart is drawn wider than the screen "
+                       "and scaled down")
+                if sid in recipe_scenes:
+                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
+                                 "(from 0.15.14 recipes draw at the reader's width).")
+                else:
+                    renders.note(msg + "; size the drawing from the mount's width "
+                                 "(mount.getBoundingClientRect().width).")
             try:
                 repeated = page.evaluate(REPEATED_TICKS_AUDIT_JS)
             except Exception:

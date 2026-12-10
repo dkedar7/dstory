@@ -84,17 +84,36 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     }
   }
 
-  const W = 720, H = Math.max(360, rows.length * 44 + 96);
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.max(360, rows.length * 44 + 96);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  const MAX_SIDE = Math.round(W * 0.3);
+  // On a narrow drawing (a phone) the names are printed once, on the right,
+  // and the left shows only the values: two columns of names left a sliver
+  // for the slopes (#68).
+  const NARROW = W < 480;
+  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.3 : 0.4));
   // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
   // + 2, so a label that measured as fitting is never shortened (#64).
-  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(80, Math.ceil(measure(svg, texts, wt)) + 20));
+  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(NARROW ? 36 : 80,
+    Math.ceil(measure(svg, texts, wt)) + 20));
   const margin = { top: 48, bottom: 24,
-                   left: side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
+                   left: NARROW ? side(rows.map(d => fmt(d.start)), 400)
+                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
                    right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
@@ -146,8 +165,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   slope.append("text").attr("class", "annotation")
     .attr("x", -10).attr("y", (d, i) => startLabelY[i]).attr("dy", "0.32em")
     .attr("text-anchor", "end").attr("opacity", emphasis)
-    .text(d => `${d.label}  ${fmt(d.start)}`)
-    .call(sel => fitText(sel, "left", d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
+    .text(d => NARROW ? fmt(d.start) : `${d.label}  ${fmt(d.start)}`)
+    .call(sel => NARROW ? sel
+      : fitText(sel, "left", d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
   slope.append("text").attr("class", "annotation annotation--strong")
     .attr("x", w + 10).attr("y", (d, i) => endLabelY[i]).attr("dy", "0.32em")
     .attr("fill", color).attr("opacity", 0)

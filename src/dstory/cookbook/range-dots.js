@@ -27,14 +27,38 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   else if (sort === "end") rows = rows.slice().sort((a, b) => b.end - a.end);
 
   const rowH = 36;
-  const W = 720, H = rows.length * rowH + 88;
-  const margin = { top: 48, right: 64, bottom: 32, left: 150 };
-  const w = W - margin.left - margin.right;
-
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = rows.length * rowH + 88;
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+  // The row labels' margin: 150 on a desktop drawing; on a narrow one, what
+  // the longest label needs, up to 40% of the width. A label still too long
+  // ends in "…" with the full name in a <title>.
+  const MONO = 6.7;
+  const labelW = s => {
+    const t = svg.append("text").attr("class", "annotation").attr("font-weight", 600).text(s);
+    const n = Math.max(t.node().getComputedTextLength(), String(s).length * MONO);
+    t.remove();
+    return n;
+  };
+  const longest = d3.max(rows, d => labelW(d.label)) || 0;
+  const left = W >= 720 ? 150 : Math.round(Math.min(W * 0.4, Math.max(60, longest + 18)));
+  const margin = { top: 48, right: W >= 720 ? 64 : 48, bottom: 32, left };
+  const w = W - margin.left - margin.right;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const x = d3.scaleLinear()
@@ -61,12 +85,14 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const y = (_, i) => i * rowH + rowH / 2;
 
   g.append("g").attr("transform", `translate(0,${rows.length * rowH + 8})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat(fmt))
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 70)))).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 
   // Start/end key, top-right.
-  const key = g.append("g").attr("transform", `translate(${w - 150},-28)`);
+  const keyW = 89 + String(cfg.end_label || "after").length * MONO;
+  const key = g.append("g")
+    .attr("transform", `translate(${Math.max(-margin.left + 8, Math.min(w - 150, w + margin.right - 4 - keyW))},-28)`);
   key.append("circle").attr("cx", 0).attr("r", 4.5)
     .attr("fill", "none").attr("stroke", "var(--ink-soft)").attr("stroke-width", 1.5);
   key.append("text").attr("class", "annotation").attr("x", 9).attr("dy", "0.32em")
@@ -83,7 +109,15 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   row.append("text").attr("class", "annotation")
     .attr("x", -12).attr("dy", "0.32em").attr("text-anchor", "end")
     .attr("font-weight", d => highlight.has(d.label) ? 600 : 400)
-    .text(d => d.label);
+    .text(d => d.label)
+    .each(function (d) {
+      const room = margin.left - 16;
+      if (labelW(d.label) <= room) return;
+      let s = String(d.label);
+      while (s.length > 1 && labelW(s + "…") > room) s = s.slice(0, -1);
+      this.textContent = s.trimEnd() + "…";
+      d3.select(this).append("title").text(d.label);
+    });
 
   row.append("line")
     .attr("x1", d => x(d.start)).attr("x2", d => x(REDUCE ? d.end : d.start))

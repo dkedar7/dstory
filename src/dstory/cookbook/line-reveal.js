@@ -43,7 +43,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     fmt = big ? (v => si(v).replace(/G$/, "B")) : plain;
   }
 
-  const W = 720, H = 400;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.round(Math.max(280, Math.min(400, W * 0.75)));
   const margin = { top: 24, right: 88, bottom: 36, left: 56 };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
@@ -65,7 +78,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .call(s => s.select(".domain").remove())
     .selectAll("line").attr("stroke", "var(--rule)").attr("stroke-opacity", 0.3);
   g.append("g").attr("transform", `translate(0,${h})`)
-    .call(d3.axisBottom(x).ticks(6))
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 90)))))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   g.append("g")

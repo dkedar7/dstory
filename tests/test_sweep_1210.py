@@ -203,3 +203,58 @@ def test_a_label_wider_than_the_chart_is_shortened_with_its_title(tmp_path, brow
     page.wait_for_timeout(1500)
     assert page.evaluate(vet_mod.OFFCHART_AUDIT_JS) == []
     page.close()
+
+
+# ---------- #68: chart text on a phone ----------
+
+PRICES = [{"date": f"2024-{m:02d}-01", "value": v}
+          for m, v in zip(range(1, 13), [10, 11, 12, 12, 13, 14, 15, 16, 17, 18, 19, 20])]
+
+
+def _line_story(tmp_path, js):
+    story = {"meta": {"title": "Rev", "published": "2026-12-10", "sources": [{"name": "x"}]},
+             "datasets": {"rev": PRICES},
+             "scenes": [{"id": "s", "kind": "simple", "dataset": "rev", "headline": "Revenue",
+                         "alt": "Line.", "source_line": "x"}]}
+    return build(story, tmp_path / "p", scenes={"s": js}, vendor=True, check_claims=False,
+                 vet=False).html
+
+
+def _sizes(browser, html, w):
+    page = browser.new_page(viewport={"width": w, "height": 844})
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='s'] svg text", state="attached", timeout=15000)
+    page.wait_for_timeout(1500)
+    tiny = page.evaluate(vet_mod.TEXT_SIZE_AUDIT_JS, 99.0)      # the smallest, whatever it is
+    page.close()
+    return tiny[0][1]
+
+
+def test_the_issue_repro_reads_at_eleven_px(tmp_path, browser):
+    assert _sizes(browser, _line_story(tmp_path, recipe_js("line-reveal", "s")), 390) >= 10.5
+
+
+def test_vet_fails_an_old_fixed_width_copy(tmp_path, browser):
+    js = recipe_js("line-reveal", "s")
+    old = js.replace("fitWidth(720, 260)", "720")
+    assert old != js
+    html = _line_story(tmp_path, old)
+    assert _sizes(browser, html, 390) < vet_mod.TEXT_SIZE_FLOOR_PX
+    assert _sizes(browser, html, 1440) > 11            # desktop is unchanged
+    assert "s" in vet_mod._recipe_scene_ids(html.read_text(encoding="utf-8"))
+
+
+def test_desktop_drawing_is_unchanged(tmp_path, browser):
+    html = _line_story(tmp_path, recipe_js("line-reveal", "s"))
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='s'] svg", state="attached", timeout=15000)
+    assert page.locator("[data-mount='s'] svg").get_attribute("viewBox") == "0 0 720 400"
+    page.close()
+
+
+def test_the_starter_scenes_draw_at_the_readers_width():
+    from importlib.resources import files
+    for name in ("example-line-reveal.js", "example-scrolly.js"):
+        src = (files("dstory") / "templates" / "scenes" / name).read_text(encoding="utf-8")
+        assert "fitWidth(" in src, name

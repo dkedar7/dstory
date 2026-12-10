@@ -96,12 +96,29 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     }
   }
 
-  const W = 720, H = Math.max(320, nRanks * 44 + 80);
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.max(320, nRanks * 44 + 80);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  const MAX_SIDE = Math.round(W * 0.3);
+  // On a narrow drawing (a phone) the names are printed once, on the right,
+  // and the left shows only the starting rank: two columns of names left a
+  // sliver for the lines (#68).
+  const NARROW = W < 480;
+  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.3 : 0.4));
   // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
   // + 2, so a label that measured as fitting is never shortened (#64).
   const ends = (pick) => [...bySeries.values()].map(pts => {
@@ -109,9 +126,11 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     const p = pick(s);
     return `${p.rank}. ${p.series}`;
   });
-  const side = texts => Math.min(MAX_SIDE, Math.max(60, Math.ceil(measure(svg, texts, 600)) + 20));
+  const side = texts => Math.min(MAX_SIDE, Math.max(NARROW ? 30 : 60,
+    Math.ceil(measure(svg, texts, 600)) + 20));
   const margin = { top: 24, right: side(ends(s => s[s.length - 1])), bottom: 36,
-                   left: side(ends(s => s[0])) };
+                   left: NARROW ? side([...bySeries.values()].map(() => `${nRanks}.`))
+                     : side(ends(s => s[0])) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
@@ -119,7 +138,19 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const y = d3.scalePoint().domain(d3.range(1, nRanks + 1)).range([0, h]);
 
   g.append("g").attr("transform", `translate(0,${h + 16})`)
-    .call(d3.axisBottom(x).tickSize(0))
+    // Every period that has room for its label: on a narrow chart, every
+    // k-th one, always keeping the first and the last.
+    .call(d3.axisBottom(x).tickSize(0).tickValues((() => {
+      const wide = d3.max(periods, p => String(p).length) * 6.7 + 12;
+      const k = Math.max(1, Math.ceil(wide / Math.max(1, x.step())));
+      const keep = periods.map((_, i) => i).filter(i => i % k === 0);
+      const last = periods.length - 1;
+      if (keep[keep.length - 1] !== last) {
+        if (keep.length > 1 && last - keep[keep.length - 1] < k) keep.pop();
+        keep.push(last);
+      }
+      return keep.map(i => periods[i]);
+    })()))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 
@@ -168,8 +199,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("text-anchor", "end").attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
       .attr("opacity", emphasized(name) ? 1 : 0.6)
-      .text(`${first.rank}. ${name}`)
-      .call(sel => fitText(sel, "left", () => name, (_, n) => `${first.rank}. ${n}`));
+      .text(NARROW ? `${first.rank}.` : `${first.rank}. ${name}`)
+      .call(sel => NARROW ? sel
+        : fitText(sel, "left", () => name, (_, n) => `${first.rank}. ${n}`));
     g.append("text").attr("class", "annotation")
       .attr("x", x(lastP.x) + 10).attr("y", y(lastP.rank)).attr("dy", "0.32em")
       .attr("fill", color(name))

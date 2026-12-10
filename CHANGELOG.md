@@ -14,6 +14,16 @@ All notable changes to `dstory` are documented here. This project adheres to
   "rose" and "fell". So are "2 points lower" and "+2 pp", and "doubling" and
   "tripling" are read like "doubled" and "tripled". A percent after a verb
   the vetter has no direction for ("zoomed 30%") is noted.
+- Cookbook charts stay readable on a phone (#68). Every recipe drew into a
+  fixed 720-unit viewBox, so on a 390 px screen its 11 px labels came out at
+  about 4 px. Recipes now draw at the width the reader sees: unchanged on a
+  desktop, and on a phone their text stays at about 11 px. Narrow layouts
+  adapt: the slope and bump charts print names once, on the right; waffle
+  puts its legend under the grid; small multiples use fewer panels per row;
+  the beeswarm grows taller and wraps its legend; range-dots sizes its label
+  margin; and axes use fewer ticks. The `dstory init` starter scenes do the
+  same. `dstory vet` fails a recipe chart whose text is drawn under 8 px tall
+  (a note for custom charts), with a hint to copy the recipe again.
 - `dot-timeline` shows each event's own date (#69). Eight launches in one year
   all read "2024": the axis now follows the span ("2024 · April · July"), and
   each date shows at the data's resolution ("Jan 10", "Jun 2007", "2015").
