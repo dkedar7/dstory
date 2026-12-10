@@ -23,7 +23,20 @@
 
 STORY.register("scene-bars", function draw(mount, data, scene) {
   const dataset = data.datasets?.[scene.dataset] || [];
-  const W = 520, H = 360;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(520, 260), H = 360;
   const margin = { top: 16, right: 16, bottom: 32, left: 64 };
   const w = W - margin.left - margin.right;
   const h = H - margin.top - margin.bottom;

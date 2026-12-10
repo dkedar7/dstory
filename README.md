@@ -607,7 +607,7 @@ data.json --json` (same exit code as without it).
 
 `dstory vet` (or `dstory.vet()`) grades the bundled HTML on five dimensions:
 
-1. **Renders correctly** — headless browser at 1440/768/390 (a phone), no console errors, charts paint and stay readable, and no line or label is cut off by its chart
+1. **Renders correctly** — headless browser at 1440/768/390 (a phone), no console errors, charts paint and stay readable (chart text is at least 8 px tall as the reader sees it; cookbook recipes draw at the reader's width, so their 11 px labels stay 11 px on a phone), no axis repeats a tick label, and no line or label is cut off by its chart
 2. **Data fidelity** — every numeric claim cross-checked against `data.json` (catches "tripled" vs `value=2.4`), and the datasets, scenes and claims inlined in the HTML compared with `data.json`, so a stale bundle (data.json edited, `dstory bundle` not re-run) is blocked
 3. **Editorial integrity** — no slop phrases, no leftover template text (the "Untitled Story" title, `{{…}}`, `[Insert …]`, "Headline goes here", FIXME, a field that is just "TBD", each failure naming the field; a marker that can be real copy, like "Super Bowl XXX", is only a note, and `meta.vet.allow_text: ["…"]` silences it), sources present, headlines are insights
 4. **Visual quality** — full-page screenshots saved at all viewports for manual review

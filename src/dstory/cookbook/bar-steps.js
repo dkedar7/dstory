@@ -21,7 +21,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   if (!rows.length) { console.warn("[bar-steps] empty dataset:", scene.dataset); return null; }
   const labels = rows.map(d => d.label);
 
-  const W = 520, H = 380;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(520, 260), H = 380;
   const margin = { top: 24, right: 16, bottom: 36, left: 56 };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
@@ -58,12 +71,28 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   // Category labels sit at the zero line, on the side the bar does NOT
   // occupy — the standard diverging-bar treatment, and it keeps them clear
   // of the value labels at the bar ends.
+  // Category names that are wider than a bar's slot alternate between two
+  // rows (a narrow chart, #68); one wider than two slots is shortened, its
+  // full name kept in a tooltip.
+  const catW = s => Math.max(String(s).length * 6.7, 0);
+  const slot = x.step();
+  const stagger = d3.max(rows, d => catW(d.label)) + 6 > slot;
+  const off = (i) => stagger && i % 2 ? 14 : 0;
   g.selectAll("text.cat").data(rows).join("text")
     .attr("class", "cat annotation")
     .attr("x", d => x(d.label) + x.bandwidth() / 2)
-    .attr("y", d => (d.y >= 0 ? y(0) + 16 : y(0) - 8))
+    .attr("y", (d, i) => (d.y >= 0 ? y(0) + 16 + off(i) : y(0) - 8 - off(i)))
     .attr("text-anchor", "middle")
-    .text(d => d.label);
+    .text(d => d.label)
+    .each(function (d) {
+      const room = (stagger ? 2 * slot : slot) - 6;
+      const full = String(d.label);
+      if (catW(full) <= room) return;
+      let s = full;
+      while (s.length > 1 && catW(s + "…") > room) s = s.slice(0, -1);
+      this.textContent = s.trimEnd() + "…";
+      d3.select(this).append("title").text(full);
+    });
   g.append("g")
     .call(d3.axisLeft(y).ticks(5).tickFormat(fmt))
     .call(s => s.select(".domain").remove())

@@ -38,11 +38,30 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   const bySeries = d3.group(raw, d => d.series);
   const names = [...bySeries.keys()];
-  const cols = cfg.columns || Math.min(4, Math.ceil(Math.sqrt(names.length)));
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const gapX = 24, gapY = 36, cellH = 120, MIN_CELL = 120;
+  let cols = cfg.columns || Math.min(4, Math.ceil(Math.sqrt(names.length)));
+  let cellW = 170;
+  const natural = cols * cellW + (cols - 1) * gapX + 16;
+  const W = fitWidth(natural, Math.min(natural, 260));
+  if (W < natural) {
+    // Fewer, narrower panels per row on a narrow screen, none under MIN_CELL.
+    cols = Math.max(1, Math.min(cols, Math.floor((W - 16 + gapX) / (MIN_CELL + gapX))));
+    cellW = Math.floor((W - 16 - (cols - 1) * gapX) / cols);
+  }
   const rowsN = Math.ceil(names.length / cols);
-
-  const cellW = 170, cellH = 120, gapX = 24, gapY = 36;
-  const W = cols * cellW + (cols - 1) * gapX + 16;
   const H = rowsN * cellH + (rowsN - 1) * gapY + 24;
 
   const svg = d3.select(mount).append("svg")

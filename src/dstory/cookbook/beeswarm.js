@@ -25,15 +25,28 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .filter(d => !isNaN(d.value));
   if (!rows.length) { console.warn("[beeswarm] empty dataset:", scene.dataset); return null; }
 
-  const W = 720, H = 340;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260);
   const margin = { top: 32, right: 24, bottom: 48, left: 24 };
-  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
+  const w = W - margin.left - margin.right;
+  let h = 340 - margin.top - margin.bottom;
 
   const svg = d3.select(mount).append("svg")
-    .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+  const g = svg.append("g");
 
   const x = d3.scaleLinear().domain(d3.extent(rows, d => d.value)).nice().range([0, w]);
   const MAX_COLORS = 7;   // var(--cat-1)..var(--cat-7)
@@ -61,9 +74,15 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .force("collide", d3.forceCollide(R + 1))
     .stop();
   for (let i = 0; i < 160; i++) sim.tick();
+  // A narrow chart stacks the swarm higher: grow the plot to hold it (#68).
+  const [top, bottom] = d3.extent(rows, d => d.y);
+  if (bottom - top + 2 * R + 8 > h) {
+    h = Math.ceil(bottom - top + 2 * R + 8);
+    rows.forEach(d => { d.y += h / 2 - (top + bottom) / 2; });
+  }
 
   g.append("g").attr("transform", `translate(0,${h})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat(fmt))
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 80)))).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   if (cfg.axis_label) {
@@ -85,21 +104,34 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("x", d => d.x)
     .attr("y", (d, i) => i % 2 === 0 ? d.y - R - 8 : d.y + R + 8)
     .attr("dy", (d, i) => (i % 2 === 0 ? "0" : "0.7em"))
-    .attr("text-anchor", "middle")
+    // Anchor a callout inward when centring it would cross the chart's edge.
+    .attr("text-anchor", d => {
+      const half = `${d.label} ${fmt(d.value)}`.length * 3.4;
+      return d.x - half < -margin.left + 4 ? "start" : d.x + half > w + margin.right - 4 ? "end" : "middle";
+    })
     .text(d => `${d.label} ${fmt(d.value)}`);
 
   // Group legend (only when grouped)
   const legend = groups.map((grp, i) => [grp, palette[i]]);
   if (otherGroups.size) legend.push(["Other", "var(--ink-faint)"]);
+  // The legend wraps onto a new line rather than run off a narrow chart.
+  let legendH = 0;
   if (legend.length > 1) {
-    const lg = g.append("g").attr("transform", `translate(0,-24)`);
-    let cx = 0;
+    const lg = g.append("g");
+    let cx = 0, cy = 0;
     legend.forEach(([grp, fill]) => {
-      lg.append("circle").attr("cx", cx + 5).attr("cy", 0).attr("r", 5).attr("fill", fill);
-      const t = lg.append("text").attr("class", "annotation")
-        .attr("x", cx + 14).attr("dy", "0.32em").text(grp);
-      cx += 22 + (t.node().getComputedTextLength ? t.node().getComputedTextLength() : grp.length * 7) + 14;
+      const t = lg.append("text").attr("class", "annotation").attr("dy", "0.32em").text(grp);
+      const tw = Math.max(t.node().getComputedTextLength(), String(grp).length * 6.7);
+      if (cx > 0 && cx + 14 + tw > w) { cx = 0; cy += 18; }
+      lg.append("circle").attr("cx", cx + 5).attr("cy", cy).attr("r", 5).attr("fill", fill);
+      t.attr("x", cx + 14).attr("y", cy);
+      cx += 14 + tw + 22;
     });
+    legendH = cy;
+    lg.attr("transform", `translate(0,${-24 - legendH})`);
   }
+  const H = margin.top + legendH + h + margin.bottom;
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+  g.attr("transform", `translate(${margin.left},${margin.top + legendH})`);
   return null;
 });

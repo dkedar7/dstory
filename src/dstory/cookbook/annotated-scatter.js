@@ -24,7 +24,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .filter(d => !isNaN(d.x) && !isNaN(d.y));
   if (!rows.length) { console.warn("[annotated-scatter] empty dataset:", scene.dataset); return null; }
 
-  const W = 720, H = 440;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.round(Math.max(300, Math.min(440, W * 0.8)));
   const margin = { top: 24, right: 32, bottom: 52, left: 60 };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
@@ -42,7 +55,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .call(s => s.select(".domain").remove())
     .selectAll("line").attr("stroke", "var(--rule)").attr("stroke-opacity", 0.25);
   g.append("g").attr("transform", `translate(0,${h})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat(fx))
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 80)))).tickFormat(fx))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   g.append("g")
@@ -76,7 +89,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     label: d.label,
     x: x(d.x),
     y: y(d.y) - 12 < 14 ? y(d.y) + 22 : y(d.y) - 12,
-    anchor: x(d.x) < w * 0.08 ? "start" : x(d.x) > w * 0.92 ? "end" : "middle",
+    // Anchor a callout inward when centring it would cross the chart's edge.
+    anchor: x(d.x) - String(d.label).length * 3.4 < -margin.left + 4 ? "start"
+      : x(d.x) + String(d.label).length * 3.4 > w + margin.right - 4 ? "end" : "middle",
   })).sort((a, b) => a.y - b.y);
   for (let k = 1; k < callouts.length; k++) {
     const prev = callouts[k - 1], cur = callouts[k];

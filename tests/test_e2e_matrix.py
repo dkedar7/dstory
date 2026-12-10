@@ -751,9 +751,11 @@ def test_names_survive_a_font_wider_than_measured(pw, short_label_stories, mode,
             " [...s.querySelectorAll('text')].filter(t => /\d\. /.test(t.textContent)).map(t =>"
             " [t.textContent, Math.round(t.getComputedTextLength()), t.getAttribute('x')])]")
         pytest.fail("a name that fits was shortened: " + json.dumps(geometry))
-    # The labels were refitted to the wider font: the bump chart widened on both sides.
+    # The labels were refitted to the wider font: the bump chart widened on both
+    # sides. On a phone the names are printed on the right only (#68).
     vb = page.locator("[data-mount='s-rank'] svg").get_attribute("viewBox").split()
-    assert float(vb[0]) < 0 and float(vb[2]) > 720, vb
+    if w > 600:
+        assert float(vb[0]) < 0 and float(vb[2]) > 720, vb
     assert page.evaluate(OFFCHART_AUDIT_JS) == []
     page.close()
 
@@ -792,3 +794,63 @@ def test_values_below_one_never_print_as_milli(pw, small_line, mode, extras):
     end = page.locator("[data-mount='p'] text.annotation--strong").text_content()
     assert end == "0.22", end
     page.close()
+
+
+# #68: every cookbook recipe on a phone, in every mode, with and without the
+# a11y extras. Its text is drawn at a readable size (a 720-wide drawing scaled
+# into a 290 px column printed 11 px labels at 4 px), and the narrower layout
+# keeps every label inside the chart and clear of the others.
+def _recipe_story(mode, extras, tmp_path_factory):
+    import copy
+    from dstory.cookbook import RECIPE_DEMOS
+    scenes, ds, js = [], {}, {}
+    for name, demo in RECIPE_DEMOS.items():
+        sc = copy.deepcopy(demo["scene"])
+        sid = "r-" + name
+        sc.update(id=sid, dataset=sid)
+        scenes.append(sc)
+        ds[sid] = demo["dataset"]
+        js[sid] = recipe_js(name, sid)
+    story = {"meta": dict(META, mode=mode), "scenes": scenes, "datasets": ds}
+    d = tmp_path_factory.mktemp(f"recipes-{mode}-{extras}")
+    return build(story, d / "p", scenes=js, vendor=True, a11y_extras=extras,
+                 check_claims=False).html, [s["id"] for s in scenes]
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_every_recipe_is_readable_on_a_phone(pw, tmp_path_factory, mode, extras):
+    from dstory.vet import (OFFCHART_AUDIT_JS, REPEATED_TICKS_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS,
+                            TEXT_SIZE_AUDIT_JS)
+    html, ids = _recipe_story(mode, extras, tmp_path_factory)
+    page = pw.new_page(viewport={"width": 390, "height": 844})
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector(f"[data-mount='{ids[-1]}'] svg", state="attached", timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
+    problems, seen = [], set()
+
+    def audit(sid):
+        page.wait_for_timeout(1300)
+        seen.add(sid)
+        for what, found in (("tiny", page.evaluate(TEXT_SIZE_AUDIT_JS, 10.0)),
+                            ("overlap", page.evaluate(TEXT_OVERLAP_AUDIT_JS)),
+                            ("off", page.evaluate(OFFCHART_AUDIT_JS)),
+                            ("repeat", page.evaluate(REPEATED_TICKS_AUDIT_JS))):
+            problems.extend([what] + list(x) for x in found if x[0] == sid)
+
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        for _ in range(total):
+            sid = page.locator(".is-current").first.get_attribute("id")
+            if sid in ids:
+                audit(sid)
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(120)
+    else:
+        for sid in ids:
+            page.locator(f"#{sid}").scroll_into_view_if_needed()
+            audit(sid)
+    page.close()
+    assert seen == set(ids), seen
+    assert not problems, problems

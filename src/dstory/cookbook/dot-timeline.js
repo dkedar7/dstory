@@ -46,7 +46,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const dateFmt = d3.utcFormat(cfg.tick_format ||
     (allJan1 ? "%Y" : allDay1 ? (sameYear ? "%b" : "%b %Y") : (sameYear ? "%b %-d" : "%b %-d, %Y")));
 
-  const W = 760;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(760, 260);
   const margin = { top: 16, right: 16, bottom: 16, left: 16 };
   const w = W - margin.left - margin.right;
   const STEM = 44, LANE = 34, GAP = 10, CH = 6.7;   // CH: an 11 px mono glyph

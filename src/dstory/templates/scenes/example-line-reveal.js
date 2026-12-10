@@ -25,7 +25,20 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
   const big = d3.max(dataset, d => Math.abs(d.value)) >= 1000;
   const money = big ? (v => "$" + d3.format(".2~s")(v).replace(/G$/, "B")) : d3.format("$,.2f");
 
-  const W = 720, H = 360;
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.round(Math.max(260, Math.min(360, W * 0.7)));
   const margin = { top: 24, right: 96, bottom: 32, left: 56 };
   const w = W - margin.left - margin.right;
   const h = H - margin.top - margin.bottom;
@@ -51,7 +64,8 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
 
   // Axes
   g.append("g").attr("transform", `translate(0,${h})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat(d3.utcFormat("%b %Y")))
+    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 90))))
+      .tickFormat(d3.utcFormat("%b %Y")))
     .call(g => g.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   g.append("g")
