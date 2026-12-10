@@ -6,6 +6,11 @@
 // scene.config (all optional):
 //   { "x": "date", "label": "label", "parse": "%Y-%m-%d",
 //     "highlight": ["iPhone launches"], "tick_format": "%Y" }
+// Without "tick_format", the axis follows the span ("2024 · April · July")
+// and each event's date shows at the data's resolution: "2007", "Jun 2007",
+// "Jun 29" (#69). Labels stack in lanes so none overlaps another or leaves
+// the chart; a label wider than the chart is shortened, its full text kept
+// in a tooltip.
 //
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
@@ -19,7 +24,6 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const iso = s => /^\d{4}-\d\d-\d\dT/.test(s) ? (isoT(s) ?? d3.isoParse(s)) : null;
   const fmtParse = d3.utcParse(FMT);
   const parse = s => fmtParse(s) ?? iso(s);
-  const tickFmt = d3.utcFormat(cfg.tick_format || "%Y");
   const highlight = new Set(cfg.highlight || []);
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -34,59 +38,125 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     return null;
   }
 
-  const W = 760, H = 320;
-  const margin = { top: 24, right: 48, bottom: 24, left: 48 };
+  // Each event's date at the resolution of the data (#69): "%Y" printed
+  // "2024" eight times for eight launches in one year.
+  const sameYear = rows.every(d => d.x.getUTCFullYear() === rows[0].x.getUTCFullYear());
+  const allDay1 = rows.every(d => d.x.getUTCDate() === 1);
+  const allJan1 = allDay1 && rows.every(d => d.x.getUTCMonth() === 0);
+  const dateFmt = d3.utcFormat(cfg.tick_format ||
+    (allJan1 ? "%Y" : allDay1 ? (sameYear ? "%b" : "%b %Y") : (sameYear ? "%b %-d" : "%b %-d, %Y")));
+
+  const W = 760;
+  const margin = { top: 16, right: 16, bottom: 16, left: 16 };
   const w = W - margin.left - margin.right;
-  const mid = (H - margin.top - margin.bottom) / 2;
-  const stem = 64;
+  const STEM = 44, LANE = 34, GAP = 10, CH = 6.7;   // CH: an 11 px mono glyph
+  const x = d3.scaleUtc().domain(d3.extent(rows, d => d.x)).range([0, w]).nice();
+  if (rows.length === 1 || +x.domain()[0] === +x.domain()[1]) {
+    const t = rows[0].x;
+    x.domain([d3.utcYear.offset(t, -1), d3.utcYear.offset(t, 1)]).nice();
+  }
 
   const svg = d3.select(mount).append("svg")
-    .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+  const g = svg.append("g");
 
-  const x = d3.scaleUtc().domain(d3.extent(rows, d => d.x)).range([0, w]).nice();
+  // Lay out the labels: each takes the first lane, alternating above and
+  // below the axis, where it clears every label already there. Widths are
+  // measured, and never taken below CH per character, so a web font that
+  // lands later cannot push one onto its neighbour.
+  const probe = g.append("text").attr("class", "annotation annotation--strong");
+  const textW = s => { probe.text(s); return Math.max(probe.node().getComputedTextLength(), s.length * CH); };
+  const lanes = { "-1": [], "1": [] };
+  const maxLabel = W - 8;
+  rows.forEach((d, i) => {
+    d.date = dateFmt(d.x);
+    d.full = String(d.label);
+    d.text = d.full;
+    let lw = textW(d.text);
+    if (lw > maxLabel) {                 // wider than the whole chart: shorten
+      let n = Math.floor(maxLabel / CH) - 1;
+      while (n > 1 && textW(d.full.slice(0, n) + "…") > maxLabel) n--;
+      d.text = d.full.slice(0, n).trimEnd() + "…";
+      lw = textW(d.text);
+    }
+    const half = Math.max(lw, textW(d.date)) / 2;
+    const cx = x(d.x);
+    // Keep the label inside the chart: slide it in from an edge.
+    d.lx = Math.max(-margin.left + 4 + half, Math.min(w + margin.right - 4 - half, cx));
+    const box = [d.lx - half, d.lx + half];
+    const pref = i % 2 === 0 ? -1 : 1;
+    for (let lane = 0; ; lane++) {
+      const side = [pref, -pref].find(sd => !(lanes[sd][lane] || []).some(
+        b => box[0] < b[1] + GAP && b[0] < box[1] + GAP));
+      if (side !== undefined) {
+        (lanes[side][lane] = lanes[side][lane] || []).push(box);
+        d.dir = side; d.lane = lane;
+        break;
+      }
+    }
+  });
+  probe.remove();
+  const ext = sd => lanes[sd].length ? STEM + (lanes[sd].length - 1) * LANE + 30 : 30;
+  const mid = margin.top + ext(-1);
+  const H = mid + ext(1) + margin.bottom;
+  svg.attr("viewBox", `0 0 ${W} ${H}`);
+  g.attr("transform", `translate(${margin.left},0)`);
 
   g.append("line").attr("x1", 0).attr("x2", w).attr("y1", mid).attr("y2", mid)
     .attr("stroke", "var(--rule)");
-  g.append("g").attr("transform", `translate(0,${mid + 8})`)
-    .call(d3.axisBottom(x).ticks(6).tickFormat(tickFmt).tickSize(0).tickPadding(14))
+  // Neighbouring ticks never print the same label: with a format coarser
+  // than the ticks ("%Y" over a few months) only the first of a run stays.
+  const tickFmt = cfg.tick_format ? d3.utcFormat(cfg.tick_format) : x.tickFormat();
+  const ticks = x.ticks(Math.max(2, Math.min(6, Math.floor(w / 110))))
+    .filter((t, i, all) => i === 0 || tickFmt(t) !== tickFmt(all[i - 1]));
+  g.append("g").attr("class", "dot-timeline__axis").attr("transform", `translate(0,${mid})`)
+    .call(d3.axisBottom(x).tickValues(ticks).tickFormat(tickFmt).tickSize(4).tickPadding(4))
     .call(s => s.select(".domain").remove())
-    .selectAll("text").attr("class", "annotation");
+    .call(s => s.selectAll("line").attr("stroke", "var(--rule)"))
+    .selectAll("text").attr("class", "annotation").attr("opacity", 0.8);
 
-  const isHero = d => highlight.size === 0 || highlight.has(d.label);
-  const ev = g.selectAll("g.event").data(rows).join("g").attr("class", "event")
-    .attr("transform", d => `translate(${x(d.x)},${mid})`);
-
-  // Alternate stems up/down to avoid label collisions.
-  const dir = (_, i) => (i % 2 === 0 ? -1 : 1);
+  const isHero = d => highlight.size === 0 || highlight.has(d.full);
+  const len = d => d.dir * (STEM + d.lane * LANE);
+  // Stems and dots first, every label over them: a stem that rises to an
+  // outer lane passes behind the labels of the inner one.
+  const layer = cls => g.append("g").attr("class", cls).selectAll("g").data(rows).join("g")
+    .attr("class", "event").attr("transform", d => `translate(${x(d.x)},${mid})`);
+  const ev = layer("dot-timeline__marks");
   ev.append("line")
     .attr("y1", 0).attr("y2", 0)
     .attr("stroke", d => isHero(d) ? "var(--accent)" : "var(--ink-faint)")
     .attr("stroke-width", 1)
     .transition().duration(REDUCE ? 0 : 450).delay((_, i) => REDUCE ? 0 : i * 90)
-    .attr("y2", (d, i) => dir(d, i) * stem);
+    .attr("y2", d => len(d));
   ev.append("circle").attr("r", 0)
     .attr("fill", d => isHero(d) ? "var(--accent)" : "var(--ink-soft)")
     .transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90)
     .attr("r", d => isHero(d) ? 6 : 4);
-  ev.append("text")
+  // Above the axis the date sits under the label, next to the stem's end;
+  // below it, above the label.
+  const tx = layer("dot-timeline__labels")
+    .attr("paint-order", "stroke").attr("stroke", "var(--bg-elev, var(--bg))").attr("stroke-width", 3)
+    .attr("stroke-linejoin", "round");
+  const label = tx.append("text")
     .attr("class", d => isHero(d) ? "annotation annotation--strong" : "annotation")
-    .attr("y", (d, i) => dir(d, i) * (stem + 12))
-    .attr("dy", (d, i) => (dir(d, i) < 0 ? "0" : "0.7em"))
+    .attr("x", d => d.lx - x(d.x))
+    .attr("y", d => len(d) + d.dir * (d.dir < 0 ? 18 : 16))
+    .attr("dy", d => (d.dir < 0 ? "0" : "0.7em"))
     .attr("text-anchor", "middle")
     .attr("opacity", 0)
-    .text(d => d.label)
-    .transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 250)
+    .text(d => d.text);
+  label.filter(d => d.text !== d.full).append("title").text(d => d.full);
+  label.transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 250)
     .attr("opacity", d => isHero(d) ? 1 : 0.75);
-  ev.append("text").attr("class", "annotation")
-    .attr("y", (d, i) => dir(d, i) * (stem + 26))
-    .attr("dy", (d, i) => (dir(d, i) < 0 ? "0" : "0.7em"))
+  tx.append("text").attr("class", "annotation dot-timeline__date")
+    .attr("x", d => d.lx - x(d.x))
+    .attr("y", d => len(d) + d.dir * 4)
+    .attr("dy", d => (d.dir < 0 ? "0" : "0.7em"))
     .attr("text-anchor", "middle")
     .attr("opacity", 0)
     .attr("fill", "var(--ink-faint)")
-    .text(d => tickFmt(d.x))
+    .text(d => d.date)
     .transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 320)
     .attr("opacity", 0.8);
 

@@ -565,6 +565,10 @@ LABEL_ROWS = {
                (("North", [30, 20, 10, 0, -10, -20]), ("South", [25, 22, 18, 15, 12, 10]),
                 ("East", [10, 5, 0, -5, -8, -12]), (LONGNAME, [40, 38, 35, 30, 28, 25]))
                for y, v in zip(range(2019, 2025), vals)],
+    # #69: eight events in one year, named at length.
+    "time": [{"date": d, "label": f"Event number {i + 1} with a long-ish name"} for i, d in
+             enumerate(["2024-01-10", "2024-02-20", "2024-04-02", "2024-05-15", "2024-07-01",
+                        "2024-08-19", "2024-10-08", "2024-11-25"])],
 }
 LABEL_SCENES = [
     {"id": "l-race", "kind": "simple", "dataset": "race", "headline": "Solar took the lead",
@@ -575,10 +579,13 @@ LABEL_SCENES = [
      "alt": "Dots.", "source_line": "Test data", "config": {"highlight": ["Dayton"]}},
     {"id": "l-panels", "kind": "simple", "dataset": "panels", "headline": "Two regions went negative",
      "alt": "Panels.", "source_line": "Test data"},
+    {"id": "l-time", "kind": "simple", "dataset": "time", "headline": "Eight launches in a year",
+     "alt": "Timeline.", "source_line": "Test data"},
 ]
 LABEL_JS = {"l-race": recipe_js("bump-chart", "l-race"), "l-shift": recipe_js("slope-chart", "l-shift"),
             "l-dots": recipe_js("range-dots", "l-dots"),
-            "l-panels": recipe_js("small-multiples", "l-panels")}
+            "l-panels": recipe_js("small-multiples", "l-panels"),
+            "l-time": recipe_js("dot-timeline", "l-time")}
 
 
 @pytest.fixture(scope="module")
@@ -597,14 +604,15 @@ def label_stories(tmp_path_factory):
 @pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
 @pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
 def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
-    from dstory.vet import OFFCHART_AUDIT_JS, SHORTENED_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
+    from dstory.vet import (OFFCHART_AUDIT_JS, REPEATED_TICKS_AUDIT_JS, SHORTENED_AUDIT_JS,
+                            TEXT_OVERLAP_AUDIT_JS)
     page = pw.new_page(viewport={"width": w, "height": h})
     page.goto(label_stories[mode, extras].as_uri(), wait_until="load")
     for s in LABEL_SCENES:
         page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
                                timeout=15000)
     page.evaluate("document.fonts && document.fonts.ready")
-    found_off, found_overlap, found_short, seen = [], [], [], set()
+    found_off, found_overlap, found_short, found_rep, seen = [], [], [], [], set()
     ids = {s["id"] for s in LABEL_SCENES}
 
     def audit(sid):
@@ -613,6 +621,7 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
         found_off.extend(x for x in page.evaluate(OFFCHART_AUDIT_JS) if x[0] == sid)
         found_overlap.extend(x for x in page.evaluate(TEXT_OVERLAP_AUDIT_JS) if x[0] == sid)
         found_short.extend(x for x in page.evaluate(SHORTENED_AUDIT_JS) if x[0] == sid)
+        found_rep.extend(x for x in page.evaluate(REPEATED_TICKS_AUDIT_JS) if x[0] == sid)
 
     if mode == "slides":
         page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
@@ -631,6 +640,11 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
     assert not found_off, found_off
     assert not found_overlap, found_overlap
     assert not found_short, found_short          # "…" only where the name can't fit (#64)
+    assert not found_rep, found_rep              # no "2024, 2024, 2024" axis (#69)
+    # Every event shows its own date, not the year eight times (#69).
+    dates = page.locator("[data-mount='l-time'] text.dot-timeline__date").all_text_contents()
+    assert dates == ["Jan 10", "Feb 20", "Apr 2", "May 15", "Jul 1", "Aug 19", "Oct 8",
+                     "Nov 25"], dates
     # The long name is shortened, never lost: its full text is in a <title>.
     assert page.locator("[data-mount='l-shift'] text title", has_text=LONGNAME).count() >= 1
     # Small multiples: the rule is zero, and North's last point sits below it.

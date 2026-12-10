@@ -5,6 +5,24 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- The drift check reads the words newsrooms use for big moves (#70).
+  "Churn plummeted 30%" against a claim that churn rose 30% used to pass vet,
+  as did "soared", "surged", "crashed", "slashed", "30% higher", "30% fewer",
+  "+30%" and "-30%". Each is now checked for its direction and its size, like
+  "rose" and "fell". So are "2 points lower" and "+2 pp", and "doubling" and
+  "tripling" are read like "doubled" and "tripled". A percent after a verb
+  the vetter has no direction for ("zoomed 30%") is noted.
+- `dot-timeline` shows each event's own date (#69). Eight launches in one year
+  all read "2024": the axis now follows the span ("2024 · April · July"), and
+  each date shows at the data's resolution ("Jan 10", "Jun 2007", "2015").
+  Labels stack in lanes so none overlaps another or runs off the chart; a
+  label wider than the chart is shortened and keeps its full text in a
+  tooltip. An explicit `tick_format` is still used, and neighbouring axis
+  ticks never repeat a label. `dstory vet` fails a recipe chart whose axis
+  prints the same label on neighbouring ticks (a note for custom charts).
+
 ## [0.15.12] - 2026-12-08
 
 ### Fixed
