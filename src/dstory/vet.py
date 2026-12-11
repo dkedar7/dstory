@@ -525,6 +525,7 @@ def check_data_fidelity(html: str, data: dict[str, Any]) -> Dimension:
     claims = data.get("claims", [])
     if not claims:
         r.note("No claims in data.json — skipping cross-check. Add a 'claims' array to enable.")
+        _note_unchecked_prose(r, data, [], set())
         return r
 
     # What the reader sees: the static HTML (scripts stripped, so the inlined
@@ -963,6 +964,58 @@ def _stated_change(m: "re.Match") -> tuple[float, float]:
     return sign * n, tol
 
 
+# Start the notes for prose no claim checks (#71); bundle repeats them.
+UNCHECKED_PROSE_NOTE = "Changes no claim checks:"
+SCENELESS_CLAIMS_NOTE = "Claims tied to no scene:"
+
+
+def stated_changes(prose: str) -> list[str]:
+    """Every change `prose` states with a direction or a multiple, in the
+    order it says them: the wordings the drift check reads ("tripled",
+    "fell 40%", "up 2 points", "a third"). A bare level ("12% of users") is
+    not a change and is left out."""
+    found: list[tuple[int, str]] = []
+    for said, _, _ in _ratio_mentions(prose):
+        found.append((prose.find(said), said))
+    for rx in (_SCENE_PCT_RE, _SCENE_POINTS_RE):
+        for m in rx.finditer(prose):
+            found.append((m.start(), m.group(0).strip()))
+    out: list[str] = []
+    for _, said in sorted(found):
+        if said not in out:
+            out.append(said)
+    return out
+
+
+def _note_unchecked_prose(r: "Dimension", data: dict[str, Any],
+                          claims: list[dict[str, Any]], tied: set[str]) -> None:
+    """A scene that states a change with no claim tied to it is never
+    checked: "Median rent tripled" over a +13% dataset would pass. Note
+    each such scene, and every claim with no `scene` (which ties none),
+    so the author knows what went unchecked (#71)."""
+    for s in data.get("scenes") or []:
+        if not isinstance(s, dict) or not s.get("id") or str(s["id"]) in tied:
+            continue
+        said = stated_changes(_scene_prose(s))
+        if not said:
+            continue
+        sid = str(s["id"])
+        shown = " and ".join(f'"{x}"' for x in said[:3]) + (
+            f" (and {len(said) - 3} more)" if len(said) > 3 else "")
+        r.note(f"{UNCHECKED_PROSE_NOTE} scene {sid!r} says {shown}, but no claim is tied to "
+               f"it, so the data never checks {'them' if len(said) > 1 else 'it'}. Register "
+               f"a claim with scene={sid!r} (compute_claim(..., scene={sid!r})) for each "
+               "change it states.")
+    loose = [str(c.get("id", "?")) for c in claims
+             if isinstance(c, dict) and not c.get("scene") and c.get("value") is not None]
+    if loose and any(isinstance(s, dict) for s in data.get("scenes") or []):
+        ids = ", ".join(repr(x) for x in loose[:5]) + (
+            f" (and {len(loose) - 5} more)" if len(loose) > 5 else "")
+        r.note(f"{SCENELESS_CLAIMS_NOTE} {ids} name no `scene`, so no headline or "
+               "commentary is checked against them. Add scene=\"<scene id>\" to "
+               "compute_claim() for the scene that states each one.")
+
+
 def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
                                       claims: list[dict[str, Any]]) -> None:
     """The prose a reader sees must agree with the claims tied to its scene.
@@ -977,6 +1030,7 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
     for c in claims:
         if isinstance(c, dict) and c.get("scene") and c.get("value") is not None:
             by_scene.setdefault(str(c["scene"]), []).append(c)
+    _note_unchecked_prose(r, data, claims, set(by_scene))
     if not by_scene:
         return
     for s in data.get("scenes", []):
@@ -2157,7 +2211,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        "and scaled down")
                 if sid in recipe_scenes:
                     renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
-                                 "(from 0.15.14 recipes draw at the reader's width).")
+                                 "(from 0.15.13 recipes draw at the reader's width).")
                 else:
                     renders.note(msg + "; size the drawing from the mount's width "
                                  "(mount.getBoundingClientRect().width).")

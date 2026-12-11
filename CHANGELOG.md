@@ -5,6 +5,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- A scene with no claim of its own is no longer silently unchecked (#71).
+  "Median rent tripled, then fell 40%" over a dataset that rose 13% vetted
+  PASS with no note, because the drift check read only scenes a claim names
+  with `scene`. Now `dstory bundle` and `dstory vet` name every scene that
+  states a change ("tripled", "fell 40%", "up 2 points", "+13%") with no
+  claim tied to it, so you know it went unchecked, and say how to register
+  one. It is a note, not a failure, so hand-written stories still build. A
+  claim with no `scene` gets a hint too: it ties no prose to the data. The
+  README's first claim example now passes `scene`.
+- The vetter's hint for a recipe chart drawn too small names the right
+  version (0.15.13).
+
 ## [0.15.13] - 2026-12-10
 
 ### Fixed
