@@ -267,6 +267,7 @@ from dstory.prep import compute_ratio, compute_claim
 ratio = compute_ratio(after=2900, before=1000)        # 2.9
 claim = compute_claim(
     id="c1",
+    scene="scene-signups",                            # the scene that says it
     text_template="Signups {phrase} in Q1",           # → "Signups tripled in Q1"
     value=ratio,
 )
@@ -305,7 +306,9 @@ headline to "quintupled" and forgetting the claim. A bare figure with no
 direction ("12% of users", "made up 47%") is a level or a share, not a change,
 and is left alone. A percent after a verb the vetter has no direction for
 ("zoomed 30%") is noted, so you know it went unchecked. If a scene states a second change, register a claim for it
-too. A registered claim whose text appears in no reader-facing prose is flagged
+too. A scene that states a change with no claim tied to it, and a claim with
+no `scene`, are noted by `bundle` and `vet`: nothing checks that prose against
+the data until you register a claim with that scene's id. A registered claim whose text appears in no reader-facing prose is flagged
 as well.
 
 A claim can also say where its number comes from, so it can't go stale when
