@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.14] - 2026-12-11
+
 ### Fixed
 
 - A scene with no claim of its own is no longer silently unchecked (#71).
