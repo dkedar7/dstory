@@ -805,8 +805,12 @@ _N_WORDS = "|".join(k for k in _NUM_WORDS if k != "twice")
 _NUM_WORDS.update({"double": 2, "triple": 3, "quadruple": 4, "quintuple": 5})
 _MULT_WORDS = "double|triple|quadruple|quintuple|twice"
 # What a change is measured against: "its 2015 level", "what it was" (#72).
-_BASE = (r"(?:(?:its|their|the)\s+(?:[\w'-]+\s+){0,3}?(?:levels?|values?|size|total|"
-         r"amount|figure|number|count|rate)\b|what\s+(?:it|they)\s+(?:was|were|had\s+been)\b)")
+# "Of the total" / "of their total" is a share of a whole, not a base, so
+# "total" is not one; "the" counts only before a year ("the 2015 level").
+_BASE_NOUN = r"(?:levels?|values?|size|amount|figure|number|count|rate)\b"
+_BASE = (rf"(?:(?:its|their)\s+(?:[\w'-]+\s+){{0,3}}?{_BASE_NOUN}"
+         rf"|the\s+(?:[\w'-]+\s+){{0,2}}?(?:19|20)\d\d\s+{_BASE_NOUN}"
+         r"|what\s+(?:it|they)\s+(?:was|were|had\s+been)\b)")
 _SPELLED_UNITS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
                   "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
                   "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,

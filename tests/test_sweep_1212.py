@@ -41,6 +41,7 @@ def _check(commentary, claim):
 @pytest.mark.parametrize("text", [
     "Coal fell ninety percent in a decade.", "Coal fell to a tenth of its 2015 level.",
     "Coal is now 10% of its 2015 level.", "Coal is now ten percent of its 2015 level.",
+    "Coal is now 10% of the 2015 level.",
     "Coal is a third of what it was.", "Coal is two-thirds of its 2015 level.",
     "Coal dropped eighty per cent."])
 def test_the_issue_repro_blocks_against_minus_50(text):
@@ -79,7 +80,9 @@ def test_every_n_times_wording_passes_against_3x(text):
 
 @pytest.mark.parametrize("text", [
     "12% of users switched.", "Coal is at its lowest level.", "Coal made up 47% of power.",
-    "Coal is 12% of the mix.", "Three times a year the plant shuts."])
+    "Coal is 12% of the mix.", "Three times a year the plant shuts.",
+    "North made 47% of the total.", "Coal was 30% of their total output.",
+    "A third of the total came from coal.", "Half the value came from coal."])
 def test_levels_and_shares_are_left_alone(text):
     r = _check(text, HALF)
     assert r.passed, text
