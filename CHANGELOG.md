@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.15] - 2026-12-12
+
 ### Fixed
 
 - The drift check reads three more ways of stating a change (#72). Against a
