@@ -298,7 +298,10 @@ ten", "multiplied by five", "fell by half", "rose by a third", a percent change
 with a direction ("rose 30%", "soared 30%", "plummeted 30%", "down 4%", "a 30%
 drop", "30% higher", "30% fewer", "+30%", "-30%") and a change in points ("up 2
 points", "2 points lower"). Every way of saying "N times" shares one window, so "twofold",
-"2x" and "by a factor of two" mean exactly what "doubled" means. A hedge counts:
+"2x", "by a factor of two", "double its 2015 level" and "two times what it
+was" mean exactly what "doubled" means; "fell to a tenth of its 2015 level"
+and "is now 10% of its 2015 level" are read as a ratio of 0.1, and spelled-out
+figures ("fell ninety percent") like digits. A hedge counts:
 "nearly doubled" fits 1.9, "more than quadrupled" fits 4.8, and "nearly
 doubled" at 2.3 still fails. The direction counts, so "Churn fell 30%"
 against a claim that churn rose 30% stops the build, as does editing the

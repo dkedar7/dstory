@@ -801,6 +801,38 @@ _LEVEL_VERBS = ("reached", "totaled", "totalled", "averaged", "hovered", "remain
 _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
               "eight": 8, "nine": 9, "ten": 10, "twenty": 20, "twice": 2}
 _N_WORDS = "|".join(k for k in _NUM_WORDS if k != "twice")
+# "double its level", "triple what it was" (#72): a multiple, like "two times".
+_NUM_WORDS.update({"double": 2, "triple": 3, "quadruple": 4, "quintuple": 5})
+_MULT_WORDS = "double|triple|quadruple|quintuple|twice"
+# What a change is measured against: "its 2015 level", "what it was" (#72).
+_BASE = (r"(?:(?:its|their|the)\s+(?:[\w'-]+\s+){0,3}?(?:levels?|values?|size|total|"
+         r"amount|figure|number|count|rate)\b|what\s+(?:it|they)\s+(?:was|were|had\s+been)\b)")
+_SPELLED_UNITS = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+                  "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11, "twelve": 12,
+                  "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
+                  "seventeen": 17, "eighteen": 18, "nineteen": 19}
+_SPELLED_TENS = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60,
+                 "seventy": 70, "eighty": 80, "ninety": 90}
+_SPELLED_RE = re.compile(
+    rf"\b(?:(?P<tens>{'|'.join(_SPELLED_TENS)})(?:[- ](?P<unit>{'|'.join(list(_SPELLED_UNITS)[1:10])}))?"
+    rf"|(?P<hundred>(?:a|one)\s+hundred)|(?P<small>{'|'.join(_SPELLED_UNITS)}))"
+    r"(?=\s*(?:per\s?cent\b|percentage[- ]points?\b|points?\b))", re.I)
+
+
+def _digits(text: str) -> str:
+    """Spelled-out percents and points read as digits (#72): "fell ninety
+    percent" -> "fell 90 percent", "up twenty-five per cent" -> "up 25 per
+    cent", "a hundred percent" -> "100 percent". Only before a percent or
+    points unit, so "three times" and "a third" keep their own readers."""
+    def repl(m: "re.Match") -> str:
+        if m.group("hundred"):
+            return "100"
+        if m.group("tens"):
+            return str(_SPELLED_TENS[m.group("tens").lower()]
+                       + (_SPELLED_UNITS[m.group("unit").lower()] if m.group("unit") else 0))
+        return str(_SPELLED_UNITS[m.group("small").lower()])
+    return _SPELLED_RE.sub(repl, text)
+
 _N = rf"(?P<n>{_NUMBER}|{_N_WORDS})"
 # A hedge before a ratio wording (#51): "nearly doubled", "more than 4x".
 _HEDGE = (r"(?:(?P<hedge>nearly|almost|close\s+to|just\s+under|less\s+than|under|"
@@ -831,6 +863,16 @@ _RATIO_PATTERNS: list[tuple[re.Pattern, bool]] = [(re.compile(p, re.I), legacy) 
     (rf"(?:\b(?P<dir>{_ANY_VERB}|up|down)\w*\s+)?(?:\bby\s+)?{_HEDGE}\b(?:a\s+)?factor\s+of\s+"
      rf"{_N}\b", False),
     (rf"\b{_HEDGE}multiplied\s+by\s+{_N}\b", False),
+    # "grew to three times its 2015 level", "is three times what it was",
+    # "is now triple its 2015 level", "rose to double its level" (#72)
+    (rf"\b{_HEDGE}(?P<n>{_N_WORDS})\s+times\s+{_BASE}", False),
+    (rf"\b{_HEDGE}(?P<n>{_MULT_WORDS})\s+{_BASE}", False),
+    # "fell to a tenth of its 2015 level", "is half what it was" (#72)
+    (rf"\b{_HEDGE}(?:(?P<fk>a|one|two|three|four|nine)[- ])?(?P<frac>half|third|quarter|fifth|tenth)s?"
+     rf"\s+(?:of\s+)?{_BASE}",
+     False),
+    # "is now 10% of its 2015 level" (#72); a bare "12% of users" stays a share.
+    (rf"(?<![\w.]){_HEDGE}(?P<pctof>{_NUMBER})\s*{_PCT_UNIT}\s+of\s+{_BASE}", False),
     # "fell by half", "rose by nearly half", "cut in half"
     (rf"\b(?P<dir>{_ANY_VERB})\w*\s+(?:by\s+)?{_HEDGE}(?:a\s+|one\s+)?(?P<verb>half)\b", False),
     (r"\b(?:cut|slash|chop|reduc|slic|split)\w*\s+in\s+(?P<verb>half)\b", False),
@@ -896,7 +938,19 @@ def _ratio_mentions(text: str) -> list[tuple[str, Callable[[float], str], bool]]
         for m in pattern.finditer(text):
             g = m.groupdict()
             hedge = g.get("hedge")
-            if g.get("verb"):
+            if g.get("frac"):
+                k = {"two": 2, "three": 3, "four": 4, "nine": 9}.get((g.get("fk") or "").lower(), 1)
+                n = k / {"half": 2, "third": 3, "quarter": 4, "fifth": 5,
+                         "tenth": 10}[g["frac"].lower()]
+                if not 0 < n < 1:
+                    continue
+                ns = [n]
+            elif g.get("pctof"):
+                n = _num(g["pctof"]) / 100
+                if n <= 0:
+                    continue
+                ns = [n]
+            elif g.get("verb"):
                 v = g["verb"].lower()
                 if v == "half":
                     n = 1.5 if g.get("dir") and _scene_sign(g["dir"]) > 0 else 0.5
@@ -939,6 +993,11 @@ def _ratio_mentions(text: str) -> list[tuple[str, Callable[[float], str], bool]]
     return out
 
 
+# "<something> of its 2015 level" / "<something> times what it was": a
+# change against a base; noted when no ratio pattern reads it (#72).
+_RELATIVE_RE = re.compile(rf"(?:[\w%.-]+\s+){{1,2}}(?:of|times)\s+{_BASE}", re.I)
+
+
 def _scene_sign(word: str) -> int:
     w = (word or "").lower()
     if w == "down" or any(w.startswith(s) for s in _SCENE_DOWN + _NOUN_DOWN):
@@ -974,6 +1033,7 @@ def stated_changes(prose: str) -> list[str]:
     order it says them: the wordings the drift check reads ("tripled",
     "fell 40%", "up 2 points", "a third"). A bare level ("12% of users") is
     not a change and is left out."""
+    prose = _digits(prose)
     found: list[tuple[int, str]] = []
     for said, _, _ in _ratio_mentions(prose):
         found.append((prose.find(said), said))
@@ -1045,7 +1105,7 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
                 if c.get("unit") in ("pct", "ratio")]
         unit_ratios = [_claim_ratio(c) for c in ratio_claims if c.get("unit") in ("pct", "ratio")]
         points = [float(c["value"]) for c in mine if c.get("unit") == "pp"]
-        prose = _scene_prose(s)
+        prose = _digits(_scene_prose(s))
         sid = s["id"]
 
         def drift(said: str, against: list[dict[str, Any]], have: str) -> None:
@@ -1063,7 +1123,15 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
             return (f"have ratio {', '.join(f'{x:.2f}' for x in ratios)}" if ratios
                     else "include no ratio or percent-change claim")
 
-        for said, judge, legacy in _ratio_mentions(prose):
+        mentions = _ratio_mentions(prose)
+        for m in _RELATIVE_RE.finditer(prose):
+            if not any(said in m.group(0) or m.group(0).strip() in said
+                       for said, _, _ in mentions):
+                r.note(f"Scene {sid!r} says \"{m.group(0).strip()}\": a change relative to "
+                       "an earlier level, but dstory cannot read how big, so it is not "
+                       "checked against the claims. \"Fell to a tenth of its 2015 level\" "
+                       "or \"is 10% of its 2015 level\" is.")
+        for said, judge, legacy in mentions:
             against = ratios if legacy else unit_ratios
             if not (against or strict):
                 continue

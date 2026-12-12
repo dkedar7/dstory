@@ -5,6 +5,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- The drift check reads three more ways of stating a change (#72). Against a
+  claim that coal fell 50%, "fell ninety percent", "fell to a tenth of its
+  2015 level" and "is now 10% of its 2015 level" all used to pass vet; so did
+  "grew to three times its 2015 level", "is three times what it was", "is now
+  triple its 2015 level" and "rose to double its 2015 level" against an 8.8x
+  claim. Spelled-out percents and points are now read like digits; "a tenth /
+  a third / two-thirds / half of its ... level" and "N% of its ... level" are
+  read as ratios; and every "N times / double / triple its level" or "what it
+  was" shares the "N times" window. A change against an earlier level that
+  vet cannot size ("a fraction of its 2015 level") is noted as unchecked. A
+  bare share ("12% of users") is still left alone.
+
 ## [0.15.14] - 2026-12-11
 
 ### Fixed
