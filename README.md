@@ -4,6 +4,7 @@
 
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
+**[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, rendered ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -625,6 +626,15 @@ data.json --json` (same exit code as without it).
 5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card), no PII leaks, dual-axis warnings, alt text
 
 A bundled story is "ready to ship" only when all five pass.
+
+**Does it work?** The [vetter benchmark](https://dkedar7.github.io/dstory/evidence/)
+plants one error at a time in correct stories drafted from public data: a
+flipped direction, a swapped digit, a data row changed after the prose was
+written, a placeholder left in, a label that runs off the chart. It records
+whether dstory blocked the story, noted the problem, or missed it, and it
+lists the misses. Rebuild it with `python scripts/build_evidence.py`; a test
+fails when the page no longer matches what the vetter does. Each case is a few
+lines, so adding the mistake you worry about is easy.
 
 ## Project layout
 

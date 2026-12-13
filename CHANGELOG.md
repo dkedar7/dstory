@@ -5,6 +5,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- A public vetter benchmark, the first part of the evidence gallery (#74).
+  `scripts/build_evidence.py` drafts four stories from public data (Our World
+  in Data), plants one error at a time in a copy (a flipped direction, a
+  swapped digit, a wrong multiple, a data row changed after the prose was
+  written, a placeholder left in, script in `meta.lang`, a label that runs off
+  the chart, text too small on a phone), builds and vets each one, and writes
+  `docs/evidence/`: a table of every error, what changed, and what dstory said.
+  Each case is blocked, noted or missed, and the misses are listed at the top
+  of the page. `tests/test_evidence.py` re-runs the cases and fails when a
+  verdict no longer matches the page, or when a case that was caught becomes a
+  miss.
+
 ## [0.15.16] - 2026-12-13
 
 ### Fixed

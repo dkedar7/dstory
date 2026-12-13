@@ -1,0 +1,678 @@
+{
+  "dstory": "0.15.16",
+  "browser": true,
+  "stories": {
+    "electricity": {
+      "csv": "uk-electricity.csv",
+      "title": "Britain quit coal in twelve years",
+      "source": "Our World in Data, from Ember and the Energy Institute",
+      "about": "Share of UK electricity by source, 2000 to 2024",
+      "size_kb": 129.0,
+      "scenes": 3,
+      "claims": 3
+    },
+    "china": {
+      "csv": "china-co2-per-person.csv",
+      "title": "China's emissions per person tripled",
+      "source": "Our World in Data, from the Global Carbon Project",
+      "about": "China's CO2 emissions per person, 2000 to 2023",
+      "size_kb": 101.8,
+      "scenes": 1,
+      "claims": 2
+    },
+    "co2": {
+      "csv": "co2-per-person-2023.csv",
+      "title": "An American emits 29 times what a Nigerian does",
+      "source": "Our World in Data, from the Global Carbon Project",
+      "about": "CO2 emissions per person in eight countries, 2023",
+      "size_kb": 100.4,
+      "scenes": 1,
+      "claims": 2
+    },
+    "life": {
+      "csv": "life-expectancy-g7.csv",
+      "title": "Japan went from last to first",
+      "source": "Our World in Data, from the UN and the Human Mortality Database",
+      "about": "Life expectancy in the G7, 1960 and 2023",
+      "size_kb": 104.1,
+      "scenes": 1,
+      "claims": 2
+    }
+  },
+  "cases": [
+    {
+      "id": "flip-direction",
+      "group": "prose",
+      "base": "electricity",
+      "error": "Direction flipped in a headline",
+      "before": "Gas share fell 8.9 points between 2000 and 2024",
+      "after": "Gas share rose 8.9 points between 2000 and 2024",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"rose 8.9 points\", but its claim(s) 'c-trend', 'c-trend-peak' change by -8.9 points, -15.6 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "transposed-digits",
+      "group": "prose",
+      "base": "electricity",
+      "error": "Two digits swapped in a headline",
+      "before": "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source",
+      "after": "Coal share fell 13 points between 2000 and 2024, the biggest shift of any source",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"fell 13 points\", but its claim(s) 'c-shift' change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "points-as-percent",
+      "group": "prose",
+      "base": "electricity",
+      "error": "Percentage points written as percent",
+      "before": "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source",
+      "after": "Coal share fell 31% between 2000 and 2024, the biggest shift of any source",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"fell 31%\", but its claim(s) 'c-shift' include no percent-change claim. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "wrong-multiple",
+      "group": "prose",
+      "base": "china",
+      "error": "\"Tripled\" edited to \"quintupled\"",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person quintupled between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"quintupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "wrong-fold",
+      "group": "prose",
+      "base": "co2",
+      "error": "Digits swapped in a multiple",
+      "before": "United States's tonnes co2 per person is 29-fold that of Nigeria.",
+      "after": "United States's tonnes co2 per person is 92-fold that of Nigeria.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-rank' says \"92-fold\", but its claim(s) 'c-rank', 'c-rank-low' have ratio 28.60. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "overstated-hedge",
+      "group": "prose",
+      "base": "china",
+      "error": "A hedge that overstates",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person more than quadrupled between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"more than quadrupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "spelled-out",
+      "group": "prose",
+      "base": "life",
+      "error": "A wrong percent, spelled out",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest shift of any country",
+      "after": "Japan rose fifty percent between 1960 and 2023, the biggest shift of any country",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"rose 50 percent\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "second-number",
+      "group": "prose",
+      "base": "china",
+      "error": "The second number in a scene is wrong",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2003, when it rose 71% from 2002.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"rose 71%\", but its claim(s) 'c-trend', 'c-trend-step' change by +200.3%, +17.2%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "double-its-level",
+      "group": "prose",
+      "base": "life",
+      "error": "A false multiple of an earlier level",
+      "before": "United States changed least: it rose 14%.",
+      "after": "United States changed least: it is now double its 1960 level.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"double its 1960 level\", but its claim(s) 'c-shift', 'c-shift-least' have ratio 1.25, 1.14. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "percent-higher",
+      "group": "prose",
+      "base": "life",
+      "error": "A wrong \"N% higher\"",
+      "before": "United States changed least: it rose 14%.",
+      "after": "United States changed least: it is 41% higher.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"41% higher\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "level-find-replace",
+      "group": "prose",
+      "base": "co2",
+      "error": "A level changed by find-and-replace (prose and claim text)",
+      "before": "Nigeria has the lowest tonnes co2 per person, at 0.50.",
+      "after": "Nigeria has the lowest tonnes co2 per person, at 5.0.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-rank-low': prose says \"5.0\", but its value is 0.5. Fix the text, or the value (and the data)."
+      ]
+    },
+    {
+      "id": "claim-text-and-prose",
+      "group": "prose",
+      "base": "electricity",
+      "error": "A change edited by find-and-replace (prose and claim text)",
+      "before": "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source",
+      "after": "Coal share fell 13 points between 2000 and 2024, the biggest shift of any source",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-shift': prose says fell 13 points, value is -31.10 points (tolerance 0.5).",
+        "Scene 'scene-shift' says \"fell 13 points\", but its claim(s) 'c-shift' change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "rounded-too-far",
+      "group": "prose",
+      "base": "china",
+      "error": "A number rounded up past the truth",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2003, when it rose nearly 25% from 2002.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"rose nearly 25%\", but its claim(s) 'c-trend', 'c-trend-step' change by +200.3%, +17.2%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "unclaimed-scene",
+      "group": "prose",
+      "base": "electricity",
+      "error": "A false change added to a scene with no claim",
+      "before": "All panels share one scale, so heights compare directly.",
+      "after": "All panels share one scale, so heights compare directly. Wind's share doubled.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Changes no claim checks: scene 'scene-panels' says \"doubled\", but no claim is tied to it, so the data never checks it. Register a claim with scene='scene-panels' (compute_claim(..., scene='scene-panels')) for each change it states.",
+        "bundle: Changes no claim checks: scene 'scene-panels' says \"doubled\", but no claim is tied to it, so the data never checks it. Register a claim with scene='scene-panels' (compute_claim(..., scene='scene-panels')) for each change it states."
+      ]
+    },
+    {
+      "id": "wrong-entity",
+      "group": "prose",
+      "base": "life",
+      "error": "The right number, pinned on the wrong country",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest shift of any country",
+      "after": "Italy rose 25% between 1960 and 2023, the biggest shift of any country",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-shift' (\"Japan rose 25% between 1960 and 2023, the biggest shift of any country\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+      ]
+    },
+    {
+      "id": "wrong-leader",
+      "group": "prose",
+      "base": "co2",
+      "error": "The wrong country named as the leader",
+      "before": "United States leads on tonnes co2 per person",
+      "after": "China leads on tonnes co2 per person",
+      "needs_browser": false,
+      "verdict": "missed",
+      "where": "built and vetted PASS, with no note",
+      "said": []
+    },
+    {
+      "id": "wrong-lowest",
+      "group": "prose",
+      "base": "co2",
+      "error": "The wrong country named as the lowest (prose and claim text)",
+      "before": "Nigeria has the lowest tonnes co2 per person, at 0.50.",
+      "after": "India has the lowest tonnes co2 per person, at 0.50.",
+      "needs_browser": false,
+      "verdict": "missed",
+      "where": "built and vetted PASS, with no note",
+      "said": []
+    },
+    {
+      "id": "wrong-number-in-title",
+      "group": "prose",
+      "base": "china",
+      "error": "A false multiple in the story's title",
+      "before": "title: China's emissions per person tripled",
+      "after": "title: China's emissions per person quadrupled",
+      "needs_browser": false,
+      "verdict": "missed",
+      "where": "built and vetted PASS, with no note",
+      "said": []
+    },
+    {
+      "id": "wrong-unit",
+      "group": "prose",
+      "base": "co2",
+      "error": "The wrong unit written in a step",
+      "before": "Nigeria has the lowest tonnes co2 per person, at 0.50.",
+      "after": "Nigeria has the lowest kilograms of CO2 per person, at 0.50.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-rank-low' (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+      ]
+    },
+    {
+      "id": "wrong-start-year",
+      "group": "prose",
+      "base": "electricity",
+      "error": "The wrong start year",
+      "before": "Gas share fell 8.9 points between 2000 and 2024",
+      "after": "Gas share fell 8.9 points between 2010 and 2024",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-trend' (\"Gas share fell 8.9 points between 2000 and 2024\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+      ]
+    },
+    {
+      "id": "wrong-peak-year",
+      "group": "prose",
+      "base": "electricity",
+      "error": "The wrong peak year",
+      "before": "It peaked in 2010, then fell 16 points by 2024.",
+      "after": "It peaked in 2016, then fell 16 points by 2024.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-trend-peak' (\"It peaked in 2010, then fell 16 points by 2024.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+      ]
+    },
+    {
+      "id": "wrong-level-in-alt",
+      "group": "prose",
+      "base": "china",
+      "error": "A wrong level in the chart's alt text",
+      "before": "Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 8.7.",
+      "after": "Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 18.7.",
+      "needs_browser": false,
+      "verdict": "missed",
+      "where": "built and vetted PASS, with no note",
+      "said": []
+    },
+    {
+      "id": "data-row-edited",
+      "group": "data",
+      "base": "electricity",
+      "error": "One data value changed",
+      "before": "Coal: end = 0.7",
+      "after": "Coal: end = 7.0",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-shift' (scene 'scene-shift') (\"Coal share fell 31 points between 2000 and 2024, the biggest shift of any source\") no longer matches dataset 'shift': it states -31.1 points, the data now gives -24.8 points. Update the claim and its text, or re-run `dstory draft`."
+      ]
+    },
+    {
+      "id": "superlative-broken",
+      "group": "data",
+      "base": "life",
+      "error": "A data change makes \"the biggest\" false",
+      "before": "Italy: end = 83.7",
+      "after": "Italy: end = 93.7",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-shift' (scene 'scene-shift') (\"Japan rose 25% between 1960 and 2023, the biggest shift of any country\") no longer holds in dataset 'shift': it says Japan ranks first by country, but Italy now does. Update the claim and its text."
+      ]
+    },
+    {
+      "id": "claim-value-edited",
+      "group": "data",
+      "base": "china",
+      "error": "A claim's value edited by hand",
+      "before": "claim c-trend: value = 200.3",
+      "after": "claim c-trend: value = 300.0",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-trend': prose says \"tripled\" but value=300.0 (pct) is a ratio of 4.00. Either rephrase or fix the data.",
+        "Scene 'scene-trend' says \"tripled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 4.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states).",
+        "Claim 'c-trend' (scene 'scene-trend') (\"Tonnes per person tripled between 2000 and 2023\") no longer matches dataset 'trend': it states +300.0%, the data now gives +200.3%. Update the claim and its text, or re-run `dstory draft`."
+      ]
+    },
+    {
+      "id": "row-deleted",
+      "group": "data",
+      "base": "co2",
+      "error": "The row a claim is about is deleted",
+      "before": "8 countries, Nigeria lowest",
+      "after": "the Nigeria row is deleted",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-rank' (scene 'scene-rank') (\"United States's tonnes co2 per person is 29-fold that of Nigeria.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`.",
+        "Claim 'c-rank-low' (scene 'scene-rank') (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`."
+      ]
+    },
+    {
+      "id": "stale-bundle",
+      "group": "data",
+      "base": "china",
+      "error": "data.json edited after the HTML was built",
+      "before": "dist/story.html built from data.json",
+      "after": "data.json edited afterwards (a claim reworded), story.html not rebuilt",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Data fidelity: Claims in story.html differ from data.json. The bundle is stale or --data names another story: re-run `dstory bundle`."
+      ]
+    },
+    {
+      "id": "scaffold-title",
+      "group": "leftover",
+      "base": "china",
+      "error": "The scaffold title is still there",
+      "before": "title: China's emissions per person tripled",
+      "after": "title: Untitled story",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Editorial integrity: meta.title is still the scaffold default 'Untitled story': give the story a real title."
+      ]
+    },
+    {
+      "id": "todo-left",
+      "group": "leftover",
+      "base": "china",
+      "error": "A TODO left in the commentary",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "TODO: write this up.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Editorial integrity: Slop / placeholder phrase found: 'TODO:'"
+      ]
+    },
+    {
+      "id": "lorem-ipsum",
+      "group": "leftover",
+      "base": "co2",
+      "error": "Lorem ipsum left in a step",
+      "before": "Nigeria has the lowest tonnes co2 per person, at 0.50.",
+      "after": "Lorem ipsum dolor sit amet.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Editorial integrity: Slop / placeholder phrase found: 'lorem ipsum'"
+      ]
+    },
+    {
+      "id": "template-slot",
+      "group": "leftover",
+      "base": "life",
+      "error": "Unfilled template slots",
+      "before": "United States changed least: it rose 14%.",
+      "after": "{country} changed least: it rose {pct}%.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Editorial integrity: scene 'scene-shift' commentary still has template text (a {template} slot): '{pct}'. Replace it before publishing, or list it in meta.vet.allow_text if it is real copy."
+      ]
+    },
+    {
+      "id": "no-source",
+      "group": "leftover",
+      "base": "electricity",
+      "error": "No source given anywhere",
+      "before": "source: Our World in Data, from Ember and the Energy Institute",
+      "after": "no source anywhere",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Editorial integrity: data.json meta.sources is empty — add at least one source citation.",
+        "Editorial integrity: Scene scene-trend has no source_line — add one for stories with data."
+      ]
+    },
+    {
+      "id": "no-alt-text",
+      "group": "leftover",
+      "base": "china",
+      "error": "A chart with no alt text",
+      "before": "alt: Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 8.7.",
+      "after": "no alt text",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Accessibility & ethics (static): Scene scene-trend has a chart but no 'alt' text — screen-reader users get a silent <div>. Add scene.alt.",
+        "Accessibility & ethics (static): 1 chart mount(s) have no aria-label — set scene.alt to describe each chart for screen readers."
+      ]
+    },
+    {
+      "id": "script-in-lang",
+      "group": "unsafe",
+      "base": "china",
+      "error": "Script injected through meta.lang",
+      "before": "lang: \"en\"",
+      "after": "lang: \"en\\\"><script>alert(1)</script>\"",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Accessibility & ethics (static): meta.lang 'en\"><script>alert(1)</script>' contains markup; a language tag is letters, digits and hyphens (e.g. 'en', 'pt-BR'). Fix it in data.json."
+      ]
+    },
+    {
+      "id": "javascript-url",
+      "group": "unsafe",
+      "base": "china",
+      "error": "A javascript: link as a source URL",
+      "before": "source url: https://ourworldindata.org",
+      "after": "source url: javascript:alert(document.cookie)",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Accessibility & ethics (static): meta.sources[0].url 'javascript:alert(document.cookie)' is not an http(s) or mailto link. Readers must not be sent to a javascript: or data: URL."
+      ]
+    },
+    {
+      "id": "style-breakout",
+      "group": "unsafe",
+      "base": "china",
+      "error": "extra_css that closes its style block and runs script",
+      "before": "no extra_css",
+      "after": "extra_css: \"</style><script>alert(1)</script>\"",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Accessibility & ethics (static): extra_css contains \"</style\", which would end its style block and run the rest as HTML. Remove it from data.json."
+      ]
+    },
+    {
+      "id": "email-in-story",
+      "group": "unsafe",
+      "base": "co2",
+      "error": "A personal email address in the story",
+      "before": "source line: Source: Our World in Data, from the Global Carbon Project.",
+      "after": "source line: export by jane.doe@example.org",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Accessibility & ethics (static): data.json contains a email address ('jane.doe@example.org' at scenes[0].source_line); verify this isn't sensitive PII."
+      ]
+    },
+    {
+      "id": "script-error",
+      "group": "chart",
+      "base": "china",
+      "error": "The scene script throws",
+      "before": "d3.select(mount)",
+      "after": "d3.selectt(mount)   (a typo in the scene script)",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: console errors — ['error: [dstory] Scene \"scene-trend\" failed to activate: d3.selectt is not a function']",
+        "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered."
+      ]
+    },
+    {
+      "id": "wrong-column",
+      "group": "chart",
+      "base": "china",
+      "error": "The chart is pointed at a column that does not exist",
+      "before": "config y: \"tonnes_per_person\"",
+      "after": "config y: \"tonnes_per_persons\"   (a column that does not exist)",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered.",
+        "Renders correctly: viewport 1440x900: recipe drew no rows — ['[line-reveal] 24 rows in dataset trend, none with a year that parses as %Y-%m-%d and a numeric tonnes_per_persons: e.g. {\"year\":\"2000-01-01\",\"tonnes_per_person\":2.88}']"
+      ]
+    },
+    {
+      "id": "blank-chart",
+      "group": "chart",
+      "base": "china",
+      "error": "The chart never draws",
+      "before": "the scene script draws the chart",
+      "after": "the scene script returns before drawing",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered."
+      ]
+    },
+    {
+      "id": "tiny-text-phone",
+      "group": "chart",
+      "base": "china",
+      "error": "Chart text too small to read on a phone",
+      "before": "the current line-reveal recipe",
+      "after": "a copy from before 0.15.13 (fixed 720-unit drawing)",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 390x844: in scene 'scene-trend', chart text such as \"2000\" is drawn 4.5 px tall, too small to read (under 8 px): the chart is drawn wider than the screen and scaled down. Copy the recipe again with `dstory scene --from` (from 0.15.13 recipes draw at the reader's width)."
+      ]
+    },
+    {
+      "id": "label-off-chart",
+      "group": "chart",
+      "base": "china",
+      "error": "A label runs off the edge of the chart",
+      "before": "the recipe as shipped",
+      "after": "an annotation added at a fixed x past the right edge: \"Record low for coal\"",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: in scene 'scene-trend', the label \"Record low for coal sinc\" runs 232 px outside its chart and is cut off — the label is too long for the space the chart leaves it. Shorten the name in the dataset, or copy the recipe again with `dstory scene --from` (recipes keep their labels inside the chart from 0.15.10, dot-timeline from 0.15.13).",
+        "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Record low for coal sinc\" has contrast 1.21:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
+      ]
+    },
+    {
+      "id": "labels-overlap",
+      "group": "chart",
+      "base": "china",
+      "error": "Two labels printed on top of each other",
+      "before": "the recipe as shipped",
+      "after": "two annotations added at the same spot",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: in scene 'scene-trend', the labels \"Joined the WTO\" and \"Financial crisis\" print over each other, so neither can be read. Copy the recipe again with `dstory scene --from` (fixed in 0.15.10), or shorten the labels.",
+        "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO\" has contrast 1.21:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
+      ]
+    },
+    {
+      "id": "low-contrast",
+      "group": "chart",
+      "base": "electricity",
+      "error": "Chart text nearly invisible against the page",
+      "before": "theme text colour",
+      "after": "extra_css sets chart text to pale beige on a cream page",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Accessibility & ethics (static): scene 'scene-trend': the chart label \"2000\" has contrast 1.19:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme.",
+        "Accessibility & ethics (static): scene 'scene-panels': the chart label \"Coal\" has contrast 1.19:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
+      ]
+    },
+    {
+      "id": "squeezed-chart",
+      "group": "chart",
+      "base": "china",
+      "error": "A chart squeezed into a sliver",
+      "before": "chart at its natural height",
+      "after": "extra_css squeezes every chart to 28px tall",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: in scene 'scene-trend', chart text such as \"2000\" is drawn 0.8 px tall, too small to read (under 8 px): the chart is drawn wider than the screen and scaled down. Copy the recipe again with `dstory scene --from` (from 0.15.13 recipes draw at the reader's width)."
+      ]
+    }
+  ]
+}
