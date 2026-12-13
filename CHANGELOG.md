@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.15.16] - 2026-12-13
+
 ### Fixed
 
 - A claim that states a level is checked against its own text (#73).
