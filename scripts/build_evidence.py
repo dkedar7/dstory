@@ -1,0 +1,680 @@
+"""The vetter benchmark: plant errors in correct stories, see what dstory says.
+
+Four stories are drafted with `dstory.draft()` from small public datasets
+(docs/evidence/data/, from Our World in Data). Each one builds and vets clean.
+Then every case below plants ONE error an author could plausibly make: a
+flipped direction, a transposed digit, a data row changed after the prose was
+written, a placeholder left in, a label that runs off the chart. The case is
+built and vetted like any story, and the verdict is recorded:
+
+  blocked   the build refused, or `dstory vet` failed the story
+  noted     the story built, and dstory told the author about it
+  missed    dstory said nothing
+
+Misses are published, not hidden: they are the to-do list.
+
+Usage:
+  uv run --extra prep python scripts/build_evidence.py            # rebuild docs/evidence/
+  uv run --extra prep python scripts/build_evidence.py --static   # no browser: static cases only, print, write nothing
+  uv run --extra prep python scripts/build_evidence.py --only flip-direction
+
+tests/test_evidence.py re-runs the cases and fails when a verdict no longer
+matches docs/evidence/results.json, so the page cannot go stale.
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import html as html_mod
+import json
+import re
+import shutil
+import sys
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs" / "evidence"
+DATA = DOCS / "data"
+RESULTS = DOCS / "results.json"
+
+OWID = "Our World in Data"
+BASES: dict[str, dict[str, str]] = {
+    "electricity": {
+        "csv": "uk-electricity.csv", "title": "Britain quit coal in twelve years",
+        "source": f"{OWID}, from Ember and the Energy Institute", "theme": "warm-print",
+        "about": "Share of UK electricity by source, 2000 to 2024"},
+    "co2": {
+        "csv": "co2-per-person-2023.csv", "title": "An American emits 29 times what a Nigerian does",
+        "source": f"{OWID}, from the Global Carbon Project", "theme": "minimal-light",
+        "about": "CO2 emissions per person in eight countries, 2023"},
+    "life": {
+        "csv": "life-expectancy-g7.csv", "title": "Japan went from last to first",
+        "source": f"{OWID}, from the UN and the Human Mortality Database", "theme": "editorial-noir",
+        "about": "Life expectancy in the G7, 1960 and 2023"},
+    "china": {
+        "csv": "china-co2-per-person.csv", "title": "China's emissions per person tripled",
+        "source": f"{OWID}, from the Global Carbon Project", "theme": "data-fi",
+        "about": "China's CO2 emissions per person, 2000 to 2023"},
+}
+
+GROUPS = [
+    ("prose", "A number in the prose is wrong",
+     "Someone edits a headline or a sentence in data.json. The data and the registered "
+     "claims are untouched."),
+    ("data", "The data changed after the prose was written",
+     "A refreshed export, a corrected row, a value fixed by hand. The prose still says "
+     "what it said."),
+    ("leftover", "Something is missing or left over",
+     "Scaffold text, placeholders and missing credits that reach the reader."),
+    ("unsafe", "The story data carries something unsafe",
+     "data.json written by someone else: a teammate, an AI agent, a scraped config."),
+    ("chart", "The chart is broken or unreadable",
+     "Errors only a real browser can see, at desktop, tablet and phone widths."),
+]
+
+
+@dataclass
+class Case:
+    id: str
+    group: str
+    base: str
+    error: str                                  # what the author did, in plain words
+    apply: Callable[["Ctx"], None]
+    browser: bool = False                       # only a browser can judge it
+    after_build: Optional[Callable[[Path], None]] = None   # edit the project, then vet again
+
+
+@dataclass
+class Ctx:
+    story: dict[str, Any]
+    scenes: dict[str, str]
+    before: str = ""
+    after: str = ""
+    extra: dict[str, Any] = field(default_factory=dict)
+
+    def scene(self, sid: str) -> dict[str, Any]:
+        return next(s for s in self.story["scenes"] if s["id"] == sid)
+
+    def claim(self, cid: str) -> dict[str, Any]:
+        return next(c for c in self.story["claims"] if c["id"] == cid)
+
+    def dataset(self, name: str) -> list[dict[str, Any]]:
+        return self.story["datasets"][name]
+
+    def show(self, before: str, after: str) -> None:
+        self.before, self.after = before, after
+
+    def edit_prose(self, sid: str, old: str, new: str) -> None:
+        """Change reader-facing text in one scene; claims stay as registered."""
+        s, hit = self.scene(sid), None
+        holders = [s] + list(s.get("steps") or [])
+        for h in holders:
+            for k in ("headline", "commentary", "alt"):
+                if isinstance(h.get(k), str) and old in h[k] and hit is None:
+                    hit = (h, k)
+        if hit is None:
+            raise KeyError(f"{old!r} not in scene {sid!r}")
+        h, k = hit
+        self.show(h[k], h[k].replace(old, new))
+        h[k] = h[k].replace(old, new)
+
+    def replace_everywhere(self, old: str, new: str) -> None:
+        """Find-and-replace across data.json: prose and claim text alike."""
+        seen: list[str] = []
+
+        def walk(o: Any) -> Any:
+            if isinstance(o, dict):
+                return {k: (v if k == "datasets" else walk(v)) for k, v in o.items()}
+            if isinstance(o, list):
+                return [walk(v) for v in o]
+            if isinstance(o, str) and old in o:
+                seen.append(o)
+                return o.replace(old, new)
+            return o
+        self.story.update(walk(self.story))
+        if not seen:
+            raise KeyError(f"{old!r} not in the story")
+        self.show(seen[0], seen[0].replace(old, new))
+
+    def inject_js(self, sid: str, code: str) -> None:
+        """Add code at the end of a scene's draw function."""
+        js = self.scenes[sid]
+        end = js.rindex("});")
+        tail = js.rfind("return null;", 0, end)          # recipes end with `return null;`
+        i = tail if tail != -1 and not js[tail + len("return null;"):end].strip() else end
+        self.scenes[sid] = js[:i] + code + "\n  " + js[i:]
+
+
+# ---------------------------------------------------------------- the cases
+
+def _set_row(ctx: Ctx, dataset: str, where: dict[str, Any], col: str, new: Any) -> None:
+    rows = [r for r in ctx.dataset(dataset) if all(str(r.get(k)) == str(v) for k, v in where.items())]
+    if len(rows) != 1:
+        raise KeyError(f"{where} matches {len(rows)} rows")
+    what = ", ".join(str(v) for v in where.values())
+    ctx.show(f"{what}: {col} = {rows[0][col]}", f"{what}: {col} = {new}")
+    rows[0][col] = new
+
+
+def c_flip(ctx):      ctx.edit_prose("scene-trend", "fell 8.9 points", "rose 8.9 points")
+def c_transposed(ctx): ctx.edit_prose("scene-shift", "fell 31 points", "fell 13 points")
+def c_unit(ctx):      ctx.edit_prose("scene-shift", "fell 31 points", "fell 31%")
+def c_multiple(ctx):  ctx.edit_prose("scene-trend", "tripled", "quintupled")
+def c_fold(ctx):      ctx.edit_prose("scene-rank", "29-fold", "92-fold")
+def c_hedge(ctx):     ctx.edit_prose("scene-trend", "tripled", "more than quadrupled")
+def c_spelled(ctx):   ctx.edit_prose("scene-shift", "rose 25%", "rose fifty percent")
+def c_second(ctx):    ctx.edit_prose("scene-trend", "rose 17% from 2002", "rose 71% from 2002")
+def c_base(ctx):      ctx.edit_prose("scene-shift", "it rose 14%", "it is now double its 1960 level")
+def c_higher(ctx):    ctx.edit_prose("scene-shift", "it rose 14%", "it is 41% higher")
+def c_level(ctx):     ctx.replace_everywhere("at 0.50", "at 5.0")
+def c_claimtext(ctx): ctx.replace_everywhere("fell 31 points", "fell 13 points")
+def c_year(ctx):      ctx.edit_prose("scene-trend", "between 2000 and 2024", "between 2010 and 2024")
+def c_peak(ctx):      ctx.edit_prose("scene-trend", "It peaked in 2010", "It peaked in 2016")
+def c_entity(ctx):    ctx.edit_prose("scene-shift", "Japan rose 25%", "Italy rose 25%")
+def c_leader(ctx):    ctx.edit_prose("scene-rank", "United States leads", "China leads")
+def c_alt(ctx):       ctx.edit_prose("scene-trend", "to 8.7", "to 18.7")
+
+
+def c_rounded(ctx):   ctx.edit_prose("scene-trend", "rose 17% from 2002", "rose nearly 25% from 2002")
+def c_lowest(ctx):    ctx.replace_everywhere("Nigeria has the lowest", "India has the lowest")
+def c_unit_word(ctx): ctx.edit_prose("scene-rank", "lowest tonnes co2 per person", "lowest kilograms of CO2 per person")
+
+
+def c_story_title(ctx):
+    ctx.show(f"title: {ctx.story['meta']['title']}", "title: China's emissions per person quadrupled")
+    ctx.story["meta"]["title"] = "China's emissions per person quadrupled"
+
+
+def c_unclaimed(ctx):
+    s = ctx.scene("scene-panels")
+    ctx.show(s["commentary"], s["commentary"] + " Wind's share doubled.")
+    s["commentary"] += " Wind's share doubled."
+
+
+def c_row(ctx):       _set_row(ctx, "shift", {"source": "Coal"}, "end", 7.0)
+def c_rank(ctx):      _set_row(ctx, "shift", {"country": "Italy"}, "end", 93.7)
+
+
+def c_value(ctx):
+    c = ctx.claim("c-trend")
+    ctx.show(f"claim c-trend: value = {c['value']:.1f}", "claim c-trend: value = 300.0")
+    c["value"] = 300.0
+
+
+def c_row_gone(ctx):
+    rows = ctx.dataset("rank")
+    ctx.show("8 countries, Nigeria lowest", "the Nigeria row is deleted")
+    rows[:] = [r for r in rows if r.get("country") != "Nigeria"]
+
+
+def c_stale_bundle(ctx):
+    ctx.show("dist/story.html built from data.json",
+             "data.json edited afterwards (a claim reworded), story.html not rebuilt")
+
+
+def _stale_edit(project: Path) -> None:
+    p = project / "data.json"
+    d = json.loads(p.read_text(encoding="utf-8"))
+    d["claims"][0]["text"] = d["claims"][0]["text"].replace("tripled", "grew threefold")
+    p.write_text(json.dumps(d, indent=2), encoding="utf-8")
+
+
+def c_title(ctx):
+    ctx.show(f"title: {ctx.story['meta']['title']}", "title: Untitled story")
+    ctx.story["meta"]["title"] = "Untitled story"
+
+
+def c_todo(ctx):
+    s = ctx.scene("scene-trend")
+    ctx.show(s["commentary"], "TODO: write this up.")
+    s["commentary"] = "TODO: write this up."
+
+
+def c_lorem(ctx):
+    st = ctx.scene("scene-rank")["steps"][1]
+    ctx.show(st["commentary"], "Lorem ipsum dolor sit amet.")
+    st["commentary"] = "Lorem ipsum dolor sit amet."
+
+
+def c_slot(ctx):
+    s = ctx.scene("scene-shift")
+    ctx.show(s["commentary"], "{country} changed least: it rose {pct}%.")
+    s["commentary"] = "{country} changed least: it rose {pct}%."
+
+
+def c_nosource(ctx):
+    ctx.show(f"source: {ctx.story['meta']['sources'][0]['name']}", "no source anywhere")
+    ctx.story["meta"]["sources"] = []
+    for s in ctx.story["scenes"]:
+        s.pop("source_line", None)
+
+
+def c_noalt(ctx):
+    s = ctx.scene("scene-trend")
+    ctx.show(f"alt: {s['alt']}", "no alt text")
+    s.pop("alt")
+
+
+def c_lang(ctx):
+    ctx.show('lang: "en"', 'lang: "en\\"><script>alert(1)</script>"')
+    ctx.story["meta"]["lang"] = 'en"><script>alert(1)</script>'
+
+
+def c_jsurl(ctx):
+    ctx.show("source url: https://ourworldindata.org", "source url: javascript:alert(document.cookie)")
+    ctx.story["meta"]["sources"][0]["url"] = "javascript:alert(document.cookie)"
+
+
+def c_css(ctx):
+    ctx.show("no extra_css", 'extra_css: "</style><script>alert(1)</script>"')
+    ctx.story["extra_css"] = "</style><script>alert(1)</script>"
+
+
+def c_email(ctx):
+    s = ctx.scene("scene-rank")
+    ctx.show(f"source line: {s.get('source_line')}", "source line: export by jane.doe@example.org")
+    s["source_line"] = "Export by jane.doe@example.org"
+
+
+def c_throw(ctx):
+    js = ctx.scenes["scene-trend"]
+    ctx.show("d3.select(mount)", "d3.selectt(mount)   (a typo in the scene script)")
+    ctx.scenes["scene-trend"] = js.replace("d3.select(mount)", "d3.selectt(mount)", 1)
+
+
+def c_column(ctx):
+    cfg = ctx.scene("scene-trend").setdefault("config", {})
+    y = cfg.get("y", "value")
+    ctx.show(f'config y: "{y}"', f'config y: "{y}s"   (a column that does not exist)')
+    cfg["y"] = y + "s"
+
+
+def c_tiny(ctx):
+    js = ctx.scenes["scene-trend"]
+    ctx.show("the current line-reveal recipe", "a copy from before 0.15.13 (fixed 720-unit drawing)")
+    ctx.scenes["scene-trend"] = js.replace("fitWidth(720, 260)", "720")
+    assert ctx.scenes["scene-trend"] != js
+
+
+def c_offchart(ctx):
+    ctx.show("the recipe as shipped",
+             'an annotation added at a fixed x past the right edge: "Record low for coal"')
+    ctx.inject_js("scene-trend",
+                  'd3.select(mount).select("svg").append("text").attr("x", 700).attr("y", 60)'
+                  '.attr("font-size", 12).text("Record low for coal since records began");')
+
+
+def c_overlap(ctx):
+    ctx.show("the recipe as shipped", "two annotations added at the same spot")
+    ctx.inject_js("scene-trend",
+                  'const sv = d3.select(mount).select("svg");'
+                  'sv.append("text").attr("x", 200).attr("y", 120).attr("font-size", 12).text("Joined the WTO");'
+                  'sv.append("text").attr("x", 204).attr("y", 122).attr("font-size", 12).text("Financial crisis");')
+
+
+def c_contrast(ctx):
+    ctx.show("theme text colour", "extra_css sets chart text to pale beige on a cream page")
+    ctx.story["extra_css"] = "svg text { fill: #e8e2d6 !important; }"
+
+
+def c_squeeze(ctx):
+    ctx.show("chart at its natural height", "extra_css squeezes every chart to 28px tall")
+    ctx.story["extra_css"] = "[data-mount] svg { height: 28px !important; }"
+
+
+def c_blank(ctx):
+    ctx.show("the scene script draws the chart", "the scene script returns before drawing")
+    js = ctx.scenes["scene-trend"]
+    i = js.index("{", js.index("function draw(")) + 1
+    ctx.scenes["scene-trend"] = js[:i] + "\n  return;\n" + js[i:]
+
+
+CASES: list[Case] = [
+    # --- a number in the prose is wrong
+    Case("flip-direction", "prose", "electricity", "Direction flipped in a headline", c_flip),
+    Case("transposed-digits", "prose", "electricity", "Two digits swapped in a headline", c_transposed),
+    Case("points-as-percent", "prose", "electricity", "Percentage points written as percent", c_unit),
+    Case("wrong-multiple", "prose", "china", "\"Tripled\" edited to \"quintupled\"", c_multiple),
+    Case("wrong-fold", "prose", "co2", "Digits swapped in a multiple", c_fold),
+    Case("overstated-hedge", "prose", "china", "A hedge that overstates", c_hedge),
+    Case("spelled-out", "prose", "life", "A wrong percent, spelled out", c_spelled),
+    Case("second-number", "prose", "china", "The second number in a scene is wrong", c_second),
+    Case("double-its-level", "prose", "life", "A false multiple of an earlier level", c_base),
+    Case("percent-higher", "prose", "life", "A wrong \"N% higher\"", c_higher),
+    Case("level-find-replace", "prose", "co2", "A level changed by find-and-replace (prose and claim text)", c_level),
+    Case("claim-text-and-prose", "prose", "electricity",
+         "A change edited by find-and-replace (prose and claim text)", c_claimtext),
+    Case("rounded-too-far", "prose", "china", "A number rounded up past the truth", c_rounded),
+    Case("unclaimed-scene", "prose", "electricity", "A false change added to a scene with no claim", c_unclaimed),
+    Case("wrong-entity", "prose", "life", "The right number, pinned on the wrong country", c_entity),
+    Case("wrong-leader", "prose", "co2", "The wrong country named as the leader", c_leader),
+    Case("wrong-lowest", "prose", "co2",
+         "The wrong country named as the lowest (prose and claim text)", c_lowest),
+    Case("wrong-number-in-title", "prose", "china", "A false multiple in the story's title", c_story_title),
+    Case("wrong-unit", "prose", "co2", "The wrong unit written in a step", c_unit_word),
+    Case("wrong-start-year", "prose", "electricity", "The wrong start year", c_year),
+    Case("wrong-peak-year", "prose", "electricity", "The wrong peak year", c_peak),
+    Case("wrong-level-in-alt", "prose", "china", "A wrong level in the chart's alt text", c_alt),
+    # --- the data changed under the prose
+    Case("data-row-edited", "data", "electricity", "One data value changed", c_row),
+    Case("superlative-broken", "data", "life", "A data change makes \"the biggest\" false", c_rank),
+    Case("claim-value-edited", "data", "china", "A claim's value edited by hand", c_value),
+    Case("row-deleted", "data", "co2", "The row a claim is about is deleted", c_row_gone),
+    Case("stale-bundle", "data", "china", "data.json edited after the HTML was built", c_stale_bundle,
+         after_build=_stale_edit),
+    # --- missing or left over
+    Case("scaffold-title", "leftover", "china", "The scaffold title is still there", c_title),
+    Case("todo-left", "leftover", "china", "A TODO left in the commentary", c_todo),
+    Case("lorem-ipsum", "leftover", "co2", "Lorem ipsum left in a step", c_lorem),
+    Case("template-slot", "leftover", "life", "Unfilled template slots", c_slot),
+    Case("no-source", "leftover", "electricity", "No source given anywhere", c_nosource),
+    Case("no-alt-text", "leftover", "china", "A chart with no alt text", c_noalt),
+    # --- unsafe content
+    Case("script-in-lang", "unsafe", "china", "Script injected through meta.lang", c_lang),
+    Case("javascript-url", "unsafe", "china", "A javascript: link as a source URL", c_jsurl),
+    Case("style-breakout", "unsafe", "china", "extra_css that closes its style block and runs script", c_css),
+    Case("email-in-story", "unsafe", "co2", "A personal email address in the story", c_email),
+    # --- broken or unreadable charts (browser)
+    Case("script-error", "chart", "china", "The scene script throws", c_throw, browser=True),
+    Case("wrong-column", "chart", "china", "The chart is pointed at a column that does not exist", c_column,
+         browser=True),
+    Case("blank-chart", "chart", "china", "The chart never draws", c_blank, browser=True),
+    Case("tiny-text-phone", "chart", "china", "Chart text too small to read on a phone", c_tiny, browser=True),
+    Case("label-off-chart", "chart", "china", "A label runs off the edge of the chart", c_offchart, browser=True),
+    Case("labels-overlap", "chart", "china", "Two labels printed on top of each other", c_overlap, browser=True),
+    Case("low-contrast", "chart", "electricity", "Chart text nearly invisible against the page",
+         c_contrast, browser=True),
+    Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
+]
+
+
+# ---------------------------------------------------------------- running
+
+_BASE_CACHE: dict[str, tuple[dict[str, Any], dict[str, str]]] = {}
+
+
+def base(name: str) -> tuple[dict[str, Any], dict[str, str]]:
+    """A fresh copy of the drafted story and its scene scripts."""
+    if name not in _BASE_CACHE:
+        import pandas as pd
+
+        import dstory
+        b = BASES[name]
+        d = dstory.draft(pd.read_csv(DATA / b["csv"]), title=b["title"], theme=b["theme"],
+                         source=b["source"])
+        story = copy.deepcopy(d.story)
+        story["meta"]["published"] = "2026-12-13"       # fixed, so the page is reproducible
+        _BASE_CACHE[name] = (story, dict(d.scenes or {}))
+    story, scenes = _BASE_CACHE[name]
+    return copy.deepcopy(story), dict(scenes)
+
+
+def _messages(report: Any, bundle: Any = None) -> tuple[list[str], list[str]]:
+    issues = [f"{d.name}: {i}" for d in report.dimensions for i in d.issues]
+    notes = [f"{d.name}: {n}" for d in report.dimensions if not d.skipped for n in d.notes
+             if not n.startswith("Screenshot saved")]          # bookkeeping, not a finding
+    notes += [f"bundle: {w}" for w in (getattr(bundle, "warnings", None) or [])]
+    return issues, notes
+
+
+_VIEWPORT = re.compile(r"viewport \d+x\d+: ")
+
+
+def _key(msg: str) -> str:
+    return _VIEWPORT.sub("", msg)
+
+
+def _vet_project(project: Path, browser: bool) -> Any:
+    import importlib
+    vet_mod = importlib.import_module("dstory.vet")
+    return vet_mod.vet(project / "dist" / "story.html", data=project / "data.json", browser=browser)
+
+
+def run_base(name: str, tmp: Path, browser: bool) -> tuple[set[str], dict[str, Any]]:
+    """Build the untouched story. It must pass; its notes are the baseline."""
+    import dstory
+    story, scenes = base(name)
+    result = dstory.build(story, tmp / f"base-{name}", scenes=scenes, vet=True, browser=browser)
+    issues, notes = _messages(result.report, result.bundle)
+    if issues:
+        raise RuntimeError(f"base story {name!r} does not vet clean: {issues}")
+    return {_key(n) for n in notes}, {"size_kb": round(result.bundle.size_bytes / 1024, 1),
+                                      "scenes": len(story["scenes"]), "claims": len(story["claims"])}
+
+
+def run_case(case: Case, tmp: Path, baseline: set[str], browser: bool) -> dict[str, Any]:
+    import dstory
+    from dstory.bundle import ClaimDriftError
+    story, scenes = base(case.base)
+    ctx = Ctx(story, scenes)
+    case.apply(ctx)
+    out = {"id": case.id, "group": case.group, "base": case.base, "error": case.error,
+           "before": ctx.before, "after": ctx.after, "needs_browser": case.browser}
+    project = tmp / case.id
+    try:
+        result = dstory.build(ctx.story, project, scenes=ctx.scenes, vet=True, browser=browser)
+    except ClaimDriftError as e:
+        said = [ln.strip()[2:].strip() for ln in str(e).splitlines() if ln.strip().startswith("- ")]
+        return {**out, "verdict": "blocked", "where": "the build refused to write the file",
+                "said": said[:3] or [str(e)]}
+    except Exception as e:                       # schema validation and friends
+        return {**out, "verdict": "blocked", "where": "the build refused to write the file",
+                "said": [f"{type(e).__name__}: {str(e).strip()}"[:600]]}
+    report, bundle = result.report, result.bundle
+    if case.after_build:
+        case.after_build(project)
+        report, bundle = _vet_project(project, browser), None
+    issues, notes = _messages(report, bundle)
+    new_notes = [n for n in notes if _key(n) not in baseline]
+    if issues:
+        seen, said = set(), []
+        for i in issues:                         # one line per finding, not per viewport
+            k = re.sub(r"\d+", "#", _key(i))
+            if k not in seen:
+                seen.add(k)
+                said.append(i)
+        in_browser = any(i.startswith(("Renders", "Visual")) or "viewport" in i or "scene '" in i
+                         for i in issues) and case.browser
+        return {**out, "verdict": "blocked",
+                "where": "dstory vet failed it" + (", in a real browser" if in_browser else ""),
+                "said": said[:2]}
+    if new_notes:
+        return {**out, "verdict": "noted", "where": "built, with a note to the author",
+                "said": new_notes[:2]}
+    return {**out, "verdict": "missed", "where": "built and vetted PASS, with no note", "said": []}
+
+
+def run_all(*, browser: bool, only: Optional[str] = None, tmp: Optional[Path] = None,
+            select: Optional[Callable[[Case], bool]] = None) -> dict[str, Any]:
+    """Run every case this environment can judge. Without a browser, the
+    browser-only cases are left out (their verdict would be meaningless)."""
+    import dstory
+    own_tmp = tmp is None
+    tmp = tmp or Path(tempfile.mkdtemp(prefix="dstory-evidence-"))
+    cases = [c for c in CASES if (browser or not c.browser) and (only in (None, c.id))
+             and (select is None or select(c))]
+    baselines: dict[str, set[str]] = {}
+    stories: dict[str, dict[str, Any]] = {}
+    results = []
+    try:
+        for c in cases:
+            if c.base not in baselines:
+                baselines[c.base], stories[c.base] = run_base(c.base, tmp, browser)
+            r = run_case(c, tmp, baselines[c.base], browser)
+            results.append(r)
+            print(f"  {r['verdict']:8} {c.id}", flush=True)
+    finally:
+        if own_tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+    return {"dstory": dstory.__version__, "browser": browser,
+            "stories": {k: {**{kk: BASES[k][kk] for kk in ("csv", "title", "source", "about")}, **v}
+                        for k, v in stories.items()},
+            "cases": results}
+
+
+def tally(cases: list[dict[str, Any]]) -> dict[str, int]:
+    t = {"blocked": 0, "noted": 0, "missed": 0}
+    for c in cases:
+        t[c["verdict"]] += 1
+    return t
+
+
+# ---------------------------------------------------------------- the page
+
+def write_page(res: dict[str, Any]) -> None:
+    esc = html_mod.escape
+    cases, t = res["cases"], tally(res["cases"])
+    n = len(cases)
+    chip = {"blocked": "Blocked", "noted": "Noted", "missed": "Missed"}
+
+    def rows(group: str) -> str:
+        out = []
+        for c in (c for c in cases if c["group"] == group):
+            said = "".join(f"<p class='said'>{esc(s)}</p>" for s in c["said"]) or \
+                "<p class='said none'>Nothing. The story built and vetted PASS.</p>"
+            out.append(
+                f"<tr id='{esc(c['id'])}'><td><strong>{esc(c['error'])}</strong>"
+                f"<span class='story'>{esc(res['stories'][c['base']]['title'])}</span></td>"
+                f"<td><del>{esc(c['before'])}</del><ins>{esc(c['after'])}</ins></td>"
+                f"<td><span class='chip {c['verdict']}'>{chip[c['verdict']]}</span>"
+                f"<span class='where'>{esc(c['where'])}</span></td><td>{said}</td></tr>")
+        return "\n".join(out)
+
+    sections = []
+    for key, title, blurb in GROUPS:
+        g = [c for c in cases if c["group"] == key]
+        if not g:
+            continue
+        gt = tally(g)
+        sections.append(
+            f"<h2>{esc(title)}</h2><p>{esc(blurb)} <span class='count'>{gt['blocked']} blocked, "
+            f"{gt['noted']} noted, {gt['missed']} missed, of {len(g)}.</span></p>"
+            f"<div class='scroll'><table><thead><tr><th>The error</th><th>What changed</th>"
+            f"<th>Verdict</th><th>What dstory said</th></tr></thead><tbody>\n{rows(key)}\n"
+            f"</tbody></table></div>")
+    stories = "\n".join(
+        f"<li><strong>{esc(s['title'])}</strong> &middot; {esc(s['about'])} &middot; "
+        f"<a href='data/{esc(s['csv'])}'>{esc(s['csv'])}</a> &middot; {s['scenes']} "
+        f"scene{'s' if s['scenes'] != 1 else ''}, {s['claims']} checked claims, "
+        f"{s['size_kb']:.0f} KB as one HTML file &middot; source: {esc(s['source'])}</li>"
+        for s in res["stories"].values())
+    missed = [c for c in cases if c["verdict"] == "missed"]
+    missed_list = "".join(f"<li><a href='#{esc(c['id'])}'>{esc(c['error'])}</a></li>" for c in missed)
+    page = f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory vetter benchmark: {n} planted errors</title>
+<meta name="description" content="{n} errors planted in correct data stories: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed.">
+<style>
+  :root {{ color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }}
+  body {{ margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }}
+  main {{ max-width: 68rem; margin: 0 auto; }}
+  h1 {{ font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 24ch; }}
+  h2 {{ font-size: 1.25rem; margin: 2.75rem 0 0.25rem; }}
+  p {{ color: #333; max-width: 70ch; }}
+  a {{ color: inherit; }}
+  .tally {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 0.75rem;
+           margin: 1.5rem 0 0.5rem; max-width: 40rem; }}
+  .tally div {{ background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0.8rem 1rem; }}
+  .tally b {{ display: block; font-size: 2rem; line-height: 1.1; }}
+  .tally span {{ color: var(--mute); font-size: 0.9rem; }}
+  .count, .story, .where {{ color: var(--mute); font-size: 0.85rem; }}
+  .story, .where {{ display: block; margin-top: 0.2rem; }}
+  .scroll {{ overflow-x: auto; }}
+  table {{ border-collapse: collapse; width: 100%; background: #fff; border: 1px solid var(--line);
+          font-size: 0.9rem; min-width: 46rem; }}
+  th, td {{ text-align: left; vertical-align: top; padding: 0.7rem 0.8rem; border-top: 1px solid var(--line); }}
+  thead th {{ border-top: 0; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em;
+             color: var(--mute); }}
+  td:nth-child(1) {{ width: 22%; }} td:nth-child(2) {{ width: 28%; }} td:nth-child(3) {{ width: 14%; }}
+  del, ins {{ display: block; text-decoration: none; padding: 0.15rem 0.4rem; border-radius: 3px;
+             overflow-wrap: anywhere; }}
+  del {{ background: #f3efe8; color: var(--mute); }}
+  ins {{ background: #fdebd3; margin-top: 0.25rem; }}
+  .chip {{ display: inline-block; padding: 0.1rem 0.55rem; border-radius: 999px; font-weight: 600;
+          font-size: 0.8rem; border: 1px solid; }}
+  .chip.blocked {{ background: #e3f1e6; border-color: #9cc7a5; color: #14532d; }}
+  .chip.noted {{ background: #fdf3d1; border-color: #e0c870; color: #6b4e00; }}
+  .chip.missed {{ background: #fbe3e1; border-color: #e3a29c; color: #7a1c14; }}
+  .said {{ margin: 0 0 0.4rem; font: 0.8rem/1.45 ui-monospace, Consolas, monospace; color: #333;
+          overflow-wrap: anywhere; max-width: none; }}
+  .said.none {{ font-family: inherit; color: var(--mute); }}
+  pre {{ background: #f3efe8; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.82rem; }}
+  footer {{ margin-top: 3rem; color: var(--mute); font-size: 0.85rem; }}
+</style>
+</head>
+<body>
+<main>
+  <h1>We planted {n} errors in correct data stories. Here is what dstory said.</h1>
+  <p>Four stories were drafted by <code>dstory draft</code> from public data. Each one builds and
+     vets clean. Then one error at a time was planted in a copy, the kind an author makes on a
+     deadline: a flipped direction, a swapped digit, a data row changed after the prose was
+     written, a label that runs off the chart. Every copy was built and vetted like any story.</p>
+  <div class="tally">
+    <div><b>{t['blocked']}</b><span>blocked: the build refused, or <code>dstory vet</code> failed the story</span></div>
+    <div><b>{t['noted']}</b><span>noted: it built, and the author was told</span></div>
+    <div><b>{t['missed']}</b><span>missed: dstory said nothing</span></div>
+  </div>
+  <p>The misses are listed like everything else. They are what the vetter cannot do yet:</p>
+  <ul>{missed_list or "<li>None in this run.</li>"}</ul>
+
+  <h2>The stories</h2>
+  <ul>
+{stories}
+  </ul>
+  <p>Data from <a href="https://ourworldindata.org">Our World in Data</a> (CC BY 4.0), trimmed to
+     the rows used here. The CSVs are in <a href="data/">data/</a>.</p>
+{"".join(sections)}
+
+  <h2>Run it yourself</h2>
+  <pre>git clone https://github.com/dkedar7/dstory && cd dstory
+uv run --extra all python scripts/build_evidence.py</pre>
+  <p>The script drafts the four stories, plants each error, and rewrites this page and
+     <a href="results.json">results.json</a>. A test in the repository re-runs the cases and
+     fails when a verdict no longer matches this page, so it cannot quietly go out of date.
+     Every case is a few lines in <code>scripts/build_evidence.py</code>: add one and see.</p>
+  <footer>
+    Last rebuilt with dstory {esc(res['dstory'])} &middot; headless Chromium at 1440, 768 and 390 px &middot;
+    <a href="../index.html">docs</a> &middot; <a href="../drafted/index.html">drafted stories</a> &middot;
+    <a href="https://github.com/dkedar7/dstory">dkedar7/dstory</a>
+  </footer>
+</main>
+</body>
+</html>
+"""
+    DOCS.mkdir(parents=True, exist_ok=True)
+    (DOCS / "index.html").write_text(page, encoding="utf-8")
+    RESULTS.write_text(json.dumps(res, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"  wrote {DOCS / 'index.html'} and {RESULTS.name}")
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--static", action="store_true", help="no browser; print verdicts, write nothing")
+    ap.add_argument("--only", help="run one case by id; write nothing")
+    args = ap.parse_args(argv)
+    if not args.static:
+        import importlib
+        ok, why = importlib.import_module("dstory.vet").browser_available()
+        if not ok:
+            print(f"No browser ({why}). Install it, or pass --static.", file=sys.stderr)
+            return 2
+    res = run_all(browser=not args.static, only=args.only)
+    t = tally(res["cases"])
+    print(f"{len(res['cases'])} cases: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed")
+    if args.only:
+        print(json.dumps(res["cases"], indent=2, ensure_ascii=False))
+    elif not args.static:
+        write_page(res)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
