@@ -553,6 +553,9 @@ def check_data_fidelity(html: str, data: dict[str, Any]) -> Dimension:
         if unit == "pp":
             _check_points_claim(r, cid, text, value)
             continue
+        if _claim_op(c) == "value":
+            _check_level_claim(r, cid, text, value)
+            continue
         if value is None:
             as_ratio = actual_pct = None
         elif unit == "ratio":
@@ -723,7 +726,11 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
         value, op = c.get("value"), spec.get("op")
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             tol = _FROM_TOLERANCE.get(op, 0.005 * max(abs(got), 1e-9))
-            if abs(float(value) - got) > tol + 1e-9 * abs(got):
+            v = float(value)
+            # A share is a 0..1 fraction; 52.5 for 52.5% is read the same (#73).
+            if op == "share" and 1 < v <= 100 and abs(v / 100 - got) <= tol + 1e-9:
+                v /= 100
+            if abs(v - got) > tol + 1e-9 * abs(got):
                 r.fail(f"{where} (\"{c.get('text', '')}\") no longer matches dataset {ds!r}: "
                        f"it states {_fmt_from(op, float(value))}, the data now gives "
                        f"{_fmt_from(op, got)}. Update the claim and its text, or re-run "
@@ -745,9 +752,16 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
                    "(\"turned negative in ...\") and show the whole series.")
 
 
+def _claim_op(c: dict[str, Any]) -> Optional[str]:
+    spec = c.get("from")
+    return spec.get("op") if isinstance(spec, dict) else None
+
+
 def _claim_ratio(c: dict[str, Any]) -> Optional[float]:
     value, unit = c.get("value"), c.get("unit")
-    if value is None or unit == "pp":
+    # A level ("at 300") or a share is not a ratio: a lowest bar of 2 must
+    # not let "doubled" through (#73).
+    if value is None or unit == "pp" or _claim_op(c) in ("value", "share"):
         return None
     if unit == "pct":
         return 1.0 + value / 100.0
@@ -1121,7 +1135,8 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
         # A scene with only unit-carrying claims states no change without one
         # behind it. A legacy unit-less claim may be a share or a ratio, so
         # such scenes are only checked against the claims they have.
-        strict = all(c.get("unit") is not None for c in mine)
+        strict = all(c.get("unit") is not None or _claim_op(c) in ("value", "share")
+                     for c in mine)
 
         def have_ratio() -> str:
             return (f"have ratio {', '.join(f'{x:.2f}' for x in ratios)}" if ratios
@@ -1172,6 +1187,62 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
                     continue
                 if not any(abs(p - stated) <= tol for p in points):
                     drift(m.group(0), mine, have)
+
+
+# A number as prose writes it: "300", "4,200", "$4.2M", "12.5K", "3 million".
+_LEVEL_NUM_RE = re.compile(
+    r"(?<![\w.,])(?P<hedge>(?:about|around|roughly|nearly|almost|some|over|under|"
+    r"more\s+than|less\s+than|close\s+to|just\s+over|just\s+under)\s+)?"
+    r"[-\u2212]?[$\u20ac\u00a3\u00a5]?(?P<int>\d{1,3}(?:,\d{3})+|\d+)(?:\.(?P<dec>\d+))?"
+    r"\s?(?P<suf>[KkMBT]\b|thousand\b|million\b|billion\b|trillion\b|bn\b|mn\b)?"
+    r"(?P<pct>\s?%)?(?![\w])", re.I)
+_LEVEL_SCALE = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mn": 1e6, "million": 1e6,
+                "b": 1e9, "bn": 1e9, "billion": 1e9, "t": 1e12, "trillion": 1e12}
+
+
+def level_mentions(text: str) -> list[tuple[str, Callable[[float], bool]]]:
+    """Every number `text` states, as (the words, a test of a value). A value
+    matches when it rounds to what is written ("4.2K" fits 4,150-4,250),
+    within half a percent, or a tenth after a hedge ("about 4,000"); "$4.2M"
+    also fits a value of 4.2 kept in millions, and "12%" a share of 0.12."""
+    out: list[tuple[str, Callable[[float], bool]]] = []
+    for m in _LEVEL_NUM_RE.finditer(text):
+        mant = float(m.group("int").replace(",", "") + ("." + m.group("dec") if m.group("dec") else ""))
+        if m.group(0).lstrip().startswith(("-", "\u2212")) or "\u2212" in m.group(0):
+            mant = -mant
+        scale = _LEVEL_SCALE.get((m.group("suf") or "").lower(), 1.0)
+        step = 10.0 ** -len(m.group("dec") or "")
+        hedged = bool(m.group("hedge"))
+
+        def fits(v: float, mant=mant, scale=scale, step=step, hedged=hedged,
+                 pct=bool(m.group("pct"))) -> bool:
+            cands = [(mant * scale, step * scale / 2), (mant, step / 2)]
+            if pct:
+                cands.append((mant / 100, step / 200))
+            for stated, half in cands:
+                tol = max(half, 0.005 * abs(v), 0.1 * abs(v) if hedged else 0.0)
+                if abs(v - stated) <= tol + 1e-9:
+                    return True
+            return False
+        out.append((m.group(0).strip(), fits))
+    return out
+
+
+def _check_level_claim(r: "Dimension", cid: str, text: str, value: Any) -> None:
+    """A level claim ("West has the lowest revenue, at 300"; `from` op
+    "value"): some number in its text must be its value, so an edit to
+    "at 3,000" blocks the build like a drifted percent does (#73)."""
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        r.fail(f"Claim {cid!r} states a level but has no numeric value.")
+        return
+    said = level_mentions(text)
+    if not said:
+        r.note(f"Claim {cid!r} (\"{text}\") states a level with no number to check.")
+        return
+    if not any(fits(float(value)) for _, fits in said):
+        shown = ", ".join(f'"{w}"' for w, _ in said[:3])
+        r.fail(f"Claim {cid!r}: prose says {shown}, but its value is {float(value):,.6g}. "
+               "Fix the text, or the value (and the data).")
 
 
 def _check_points_claim(r: "Dimension", cid: str, text: str, value: Optional[float]) -> None:

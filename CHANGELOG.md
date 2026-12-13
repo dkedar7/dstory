@@ -5,6 +5,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- A claim that states a level is checked against its own text (#73).
+  `dstory draft` writes "West has the lowest revenue, at 300." with value 300;
+  editing the text to "at 3,000" used to bundle and vet PASS. Now a claim
+  whose `from` op is `value` must state its value in its text, read as
+  writers write it ("4,214", "4.2K", "$4.2M" for a value kept in millions,
+  "12%" for 0.12, a tenth either way after "about"), or the build stops.
+- A level or a share is no longer read as a ratio (#73). A lowest bar of 300
+  made "300-fold" pass the drift check, and a level of 2 let "doubled"
+  through; the vetter's own message listed the level as "ratio 300.00".
+- A share claim may give its value as a fraction (0.525) or a percent (52.5);
+  the `from` check used to fail 52.5 as "5250.0%".
+
 ## [0.15.15] - 2026-12-12
 
 ### Fixed
