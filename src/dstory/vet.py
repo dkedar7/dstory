@@ -1346,11 +1346,27 @@ def _finite(v: Any) -> Optional[float]:
 
 def _recipe_scene_ids(html: str) -> set[str]:
     """Scene ids drawn by a cookbook recipe (a script with a `// recipe:` header)."""
-    out = set()
+    return set(_scene_recipes(html))
+
+
+def _scene_recipes(html: str) -> dict[str, str]:
+    """{scene id: recipe name} for every scene a cookbook recipe draws."""
+    out: dict[str, str] = {}
     for body in _SCRIPT_BODY.findall(html):
-        if _RECIPE_HEADER.search(body):
-            out.update(_REGISTER.findall(body))
+        m = _RECIPE_HEADER.search(body)
+        if m:
+            for sid in _REGISTER.findall(body):
+                out[sid] = m.group(1)
     return out
+
+
+def recopy_hint(sid: str, recipe: str | None = None) -> str:
+    """The command that copies a scene's recipe again, as a vet hint. It names
+    --force and the backup, because the scene file may hold the author's own
+    edits and `dstory scene` will not replace those in silence (#81)."""
+    return (f"`dstory scene <project> {sid} --from {recipe or '<recipe>'} --force` "
+            "(your current scene file is saved to .dstory-backup/ first; carry over "
+            "any edits you made to it)")
 
 
 def _recipe_categories(recipe: str, scene: dict[str, Any], rows: list) -> list[str]:
@@ -2230,9 +2246,11 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
     visual  = Dimension("Visual quality")
     extras: list[str] = []
     try:
-        recipe_scenes = _recipe_scene_ids(html_abs.read_text(encoding="utf-8", errors="replace"))
+        scene_recipes = _scene_recipes(html_abs.read_text(encoding="utf-8", errors="replace"))
     except OSError:
-        recipe_scenes = set()
+        scene_recipes = {}
+    recipe_scenes = set(scene_recipes)
+    recopy = lambda sid: recopy_hint(sid, scene_recipes.get(sid))
     extra_notes: list[str] = []
 
     try:
@@ -2320,8 +2338,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        "print over each other")
                 if sid in recipe_scenes:
                     renders.fail(msg + ", so neither can be read. Copy the recipe again with "
-                                 "`dstory scene --from` (fixed in 0.15.10), or shorten the "
-                                 "labels.")
+                                 + recopy(sid) + " (fixed in 0.15.10), or shorten the labels.")
                 else:
                     renders.note(msg + "; check the chart reads as intended.")
             try:
@@ -2336,8 +2353,8 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        "prefix for a value below 1 (m = milli), which readers take for "
                        "millions")
                 if sid in recipe_scenes:
-                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
-                                 "(fixed in 0.15.12), or set scene.config.format, e.g. \",.2f\".")
+                    renders.fail(msg + ". Copy the recipe again with " + recopy(sid)
+                                 + " (fixed in 0.15.12), or set scene.config.format, e.g. \",.2f\".")
                 else:
                     renders.note(msg + "; use a fixed format such as d3.format(\",.2f\").")
             try:
@@ -2353,8 +2370,8 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        f"{TEXT_SIZE_FLOOR_PX:g} px): the chart is drawn wider than the screen "
                        "and scaled down")
                 if sid in recipe_scenes:
-                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
-                                 "(from 0.15.13 recipes draw at the reader's width).")
+                    renders.fail(msg + ". Copy the recipe again with " + recopy(sid)
+                                 + " (from 0.15.13 recipes draw at the reader's width).")
                 else:
                     renders.note(msg + "; size the drawing from the mount's width "
                                  "(mount.getBoundingClientRect().width).")
@@ -2370,8 +2387,8 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        "so the reader cannot tell them apart: the tick format is coarser than the "
                        "ticks")
                 if sid in recipe_scenes:
-                    renders.fail(msg + ". Copy the recipe again with `dstory scene --from` "
-                                 "(fixed in 0.15.13), or remove scene.config.tick_format.")
+                    renders.fail(msg + ". Copy the recipe again with " + recopy(sid)
+                                 + " (fixed in 0.15.13), or remove scene.config.tick_format.")
                 else:
                     renders.note(msg + "; let the scale pick the format (x.tickFormat()).")
             try:
@@ -2381,8 +2398,8 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
             for sid, shown, full in shortened:
                 renders.note(f"viewport {w}x{h}: in scene {sid!r}, the label \"{shown}\" is "
                              f"shortened although \"{full}\" fits"
-                             + (" — copy the recipe again with `dstory scene --from` (fixed in "
-                                "0.15.11)." if sid in recipe_scenes else "."))
+                             + (" — copy the recipe again with " + recopy(sid)
+                                + " (fixed in 0.15.11)." if sid in recipe_scenes else "."))
             try:
                 offchart = page.evaluate(OFFCHART_AUDIT_JS)
             except Exception:
@@ -2390,15 +2407,22 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
             for sid, what, px in offchart:
                 msg = (f"viewport {w}x{h}: in scene {sid!r}, {what} runs {px} px outside its "
                        "chart and is cut off")
-                if what.startswith("the label"):
+                if what.startswith("the label") and sid in recipe_scenes:
                     renders.fail(msg + " — the label is too long for the space the chart "
-                                 "leaves it. Shorten the name in the dataset, or copy the recipe "
-                                 "again with `dstory scene --from` (recipes keep their labels inside "
-                                 "the chart from 0.15.10, dot-timeline from 0.15.13).")
-                elif what.startswith("a line"):
+                                 "leaves it. Shorten the name in the dataset, or, if this scene "
+                                 "was copied before 0.15.10 (dot-timeline: 0.15.13), copy the "
+                                 "recipe again with " + recopy(sid) + ": recipes now keep their "
+                                 "labels inside the chart.")
+                elif what.startswith("the label"):
+                    renders.fail(msg + " — the label is too long for the space the chart "
+                                 "leaves it. Shorten it, or move it inside the chart.")
+                elif what.startswith("a line") and sid in recipe_scenes:
                     renders.fail(msg + " — the scale does not cover the data (a y axis pinned "
                                  "at 0 with negative values?). Copy the recipe again with "
-                                 "`dstory scene --from` or widen the domain.")
+                                 + recopy(sid) + ", or widen the domain.")
+                elif what.startswith("a line"):
+                    renders.fail(msg + " — the scale does not cover the data (a y axis pinned "
+                                 "at 0 with negative values?). Widen the scale's domain.")
                 else:
                     renders.note(msg + ". If it is decoration, ignore this.")
             try:

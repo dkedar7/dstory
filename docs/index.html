@@ -363,7 +363,7 @@ without them become fully self-contained, and the bundler tells you either way.<
 <h2 id="cli-ref">CLI reference</h2>
 <table>
   <tr><td><code>dstory init</code></td><td>Scaffold a project — <code>--theme</code> (preset or TOML path), <code>--audience</code>, <code>--mode</code>, <code>--title</code>.</td></tr>
-  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically.</td></tr>
+  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
   <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks.</td></tr>

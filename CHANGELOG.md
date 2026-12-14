@@ -19,6 +19,19 @@ All notable changes to `dstory` are documented here. This project adheres to
   verdict no longer matches the page, or when a case that was caught becomes a
   miss.
 
+### Fixed
+
+- `dstory scene` no longer replaces an existing scene file in silence (#81).
+  When `scenes/SCENE_ID.js` is already there and differs from what the command
+  would write (you edited it, or it is another recipe), the command stops,
+  changes nothing, and prints the command to run. `--force` replaces the file
+  after saving your copy to `.dstory-backup/scenes/`. An untouched blank stub
+  is still replaced freely, and writing the same recipe again is a no-op.
+  The vetter's "copy the recipe again" hints now give the full command with
+  the scene id, the recipe name and `--force`, and say where the old file
+  goes. `write_scene()` in Python still replaces, as documented, and gains
+  `backup=True`.
+
 ## [0.15.16] - 2026-12-13
 
 ### Fixed
