@@ -256,7 +256,7 @@ wheels = [
 
 [[package]]
 name = "dstory"
-version = "0.15.16"
+version = "0.16.0"
 source = { editable = "." }
 dependencies = [
     { name = "click" },

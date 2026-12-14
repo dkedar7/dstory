@@ -6,6 +6,7 @@ version of the project runtime files dstory has shipped."""
 KNOWN = {
     'story.js': frozenset({
         '062db9277ea9ef37',
+        '08ae875049e14143',
         '72f319d7a70beb88',
         '85e0457ade706918',
         'a725fe8d28295773',
@@ -14,6 +15,7 @@ KNOWN = {
         'f2bfd18ce7f34587',
     }),
     'story.css': frozenset({
+        '075b19990ea33ed3',
         '86ed725ee0dd8e11',
         '93d67da336a7930f',
         'a57550a3a974da87',

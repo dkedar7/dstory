@@ -122,7 +122,10 @@ body.story-mode--slides .progress-rail { display: none; }
   gap: 1rem;
   align-items: center;
 }
-.hero__byline > * + *::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
+/* The dot sits between an author and a date. With only one of them (a
+   zero-config draft has a date and no author) there is nothing to separate. */
+.hero__byline > :empty { display: none; }
+.hero__byline > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
 .hero__scrollcue {
   position: absolute;
   bottom: 2rem; left: 1.5rem;

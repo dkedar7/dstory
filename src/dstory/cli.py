@@ -14,7 +14,8 @@ from rich.table import Table
 from .brand import Brand, list_presets
 from .bundle import bundle as bundle_story
 from .cookbook import list_recipes, recipe_js, recipe_kind
-from .scaffold import init as scaffold_init, starter_scene_js, write_scene
+from .scaffold import (backup_file, init as scaffold_init, scene_file_state,
+                       starter_scene_js, write_scene)
 from .vet import vet as vet_story
 from . import __version__
 
@@ -299,13 +300,19 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
 @click.option("--from", "-f", "recipe",
               help="Start from a cookbook recipe instead of a blank stub "
                    "(see `dstory recipes`). Overrides --kind.")
-def scene(slug: str, scene_id: str, kind: str, recipe: str | None) -> None:
+@click.option("--force", is_flag=True,
+              help="Replace a scene file that is already there and differs (edited, or "
+                   "another recipe). It is saved to .dstory-backup/ first.")
+def scene(slug: str, scene_id: str, kind: str, recipe: str | None, force: bool) -> None:
     """Write a scene script at SLUG/scenes/SCENE_ID.js and wire it.
 
     By default writes a blank stub with the correct renderer contract for
     --kind (scrolly returns onStep, pinned returns onProgress, ...). With
     --from, copies a complete cookbook recipe — a finished, themed chart you
     then own and edit.
+
+    A scene file you have edited is never replaced unless you pass --force,
+    and then your copy is saved to SLUG/.dstory-backup/scenes/ first.
     """
     if kind == "vizzu" and not recipe:
         # Vizzu scenes are declarative: a JS file would override (and blank)
@@ -328,12 +335,36 @@ def scene(slug: str, scene_id: str, kind: str, recipe: str | None) -> None:
             js, kind = recipe_js(recipe, scene_id), recipe_kind(recipe)
         else:
             js = starter_scene_js(scene_id, kind)
+        # A scene file is the author's own code (#81): never replace an edited
+        # one in silence. An untouched blank stub, or the same text, is safe.
+        existing = Path(slug) / "scenes" / f"{scene_id}.js"
+        state = scene_file_state(slug, scene_id, js)
+        if state == "different" and not force:
+            again = f"dstory scene {slug} {scene_id}" + (f" --from {recipe}" if recipe else
+                                                        f" --kind {kind}") + " --force"
+            console.print(
+                f"[red]{CROSS}[/red] {escape(existing.as_posix())} is already there and is not "
+                "what this would write (you edited it, or it is another recipe). "
+                "Nothing was changed.", highlight=False)
+            console.print(
+                f"  To replace it: [bold]{escape(again)}[/bold]\n"
+                f"  Your current file is saved to {escape((Path(slug) / '.dstory-backup' / 'scenes').as_posix())}/ "
+                "first, so you can carry your edits over.", highlight=False)
+            sys.exit(1)
+        saved = backup_file(slug, existing) if state == "different" else None
         target = write_scene(slug, scene_id, js)
     except (FileNotFoundError, KeyError, ValueError) as e:
         console.print(f"[red]{CROSS}[/red] {escape(str(e))}")
         sys.exit(1)
     src_desc = f"recipe={recipe}, kind={kind}" if recipe else f"kind={kind}"
+    if state == "same":
+        console.print(f"[green]{CHECK}[/green] [bold]{target}[/bold] already holds this "
+                      f"({src_desc}); nothing to change.")
+        return
     console.print(f"[green]{CHECK}[/green] Wrote [bold]{target}[/bold] ({src_desc}) and wired it in index.html")
+    if saved:
+        console.print(f"  The file it replaced is saved at {escape(saved.as_posix())}.",
+                      highlight=False)
     console.print(f'[dim]Next:[/dim] add {{"id": "{scene_id}", "kind": "{kind}", ...}} to scenes[] in {slug}/data.json')
     if recipe:
         console.print(f"[dim]The recipe header in {target} documents its dataset columns and config options.[/dim]")

@@ -189,6 +189,21 @@ def c_story_title(ctx):
     ctx.story["meta"]["title"] = "China's emissions per person quadrupled"
 
 
+def _add_sentence(ctx, sid: str, sentence: str) -> None:
+    s = ctx.scene(sid)
+    before = s.get("commentary") or ""
+    ctx.show(before or "(no commentary)", (before + " " + sentence).strip())
+    s["commentary"] = (before + " " + sentence).strip()
+
+
+# Numbers with no change word near them: only the closed-world check (#75) sees these.
+def c_unsourced(ctx): _add_sentence(ctx, "scene-trend", "Some 2,700 coal plants opened in that time.")
+def c_alt_level(ctx): ctx.edit_prose("scene-rank", "highest at 14.3", "highest at 41.3")
+def c_period(ctx):    ctx.edit_prose("scene-trend", "from 2000 to 2023", "from 1990 to 2023")
+def c_count(ctx):     _add_sentence(ctx, "scene-shift", "All 9 countries gained.")
+def c_stretch(ctx):   _add_sentence(ctx, "scene-trend", "It took 40 years.")
+
+
 def c_unclaimed(ctx):
     s = ctx.scene("scene-panels")
     ctx.show(s["commentary"], s["commentary"] + " Wind's share doubled.")
@@ -359,6 +374,12 @@ CASES: list[Case] = [
     Case("wrong-start-year", "prose", "electricity", "The wrong start year", c_year),
     Case("wrong-peak-year", "prose", "electricity", "The wrong peak year", c_peak),
     Case("wrong-level-in-alt", "prose", "china", "A wrong level in the chart's alt text", c_alt),
+    Case("unsourced-number", "prose", "china", "A figure from nowhere added to the commentary", c_unsourced),
+    Case("wrong-level-no-change-word", "prose", "co2",
+         "Two digits swapped in a level, with no \"rose\" or \"fell\" near it", c_alt_level),
+    Case("wrong-period", "prose", "china", "The alt text gives a period the data does not cover", c_period),
+    Case("wrong-count", "prose", "life", "The wrong number of countries", c_count),
+    Case("wrong-stretch", "prose", "china", "A stretch of time longer than the data", c_stretch),
     # --- the data changed under the prose
     Case("data-row-edited", "data", "electricity", "One data value changed", c_row),
     Case("superlative-broken", "data", "life", "A data change makes \"the biggest\" false", c_rank),
@@ -417,7 +438,8 @@ def _messages(report: Any, bundle: Any = None) -> tuple[list[str], list[str]]:
     issues = [f"{d.name}: {i}" for d in report.dimensions for i in d.issues]
     notes = [f"{d.name}: {n}" for d in report.dimensions if not d.skipped for n in d.notes
              if not n.startswith("Screenshot saved")]          # bookkeeping, not a finding
-    notes += [f"bundle: {w}" for w in (getattr(bundle, "warnings", None) or [])]
+    notes += [f"bundle: {w}" for w in (getattr(bundle, "warnings", None) or [])
+              if not any(n.endswith(w) for n in notes)]      # vet already said it
     return issues, notes
 
 
@@ -622,6 +644,9 @@ def write_page(res: dict[str, Any]) -> None:
     <div><b>{t['noted']}</b><span>noted: it built, and the author was told</span></div>
     <div><b>{t['missed']}</b><span>missed: dstory said nothing</span></div>
   </div>
+  <p>That is {t['blocked'] + t['noted']} of {n} caught
+     ({round(100 * (t['blocked'] + t['noted']) / n)}%). A note is weaker than a block: the story
+     still builds, and the author has to read the note.</p>
   <p>The misses are listed like everything else. They are what the vetter cannot do yet:</p>
   <ul>{missed_list or "<li>None in this run.</li>"}</ul>
 

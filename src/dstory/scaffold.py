@@ -128,16 +128,58 @@ def wire_scenes(slug: str | Path, scene_ids: list[str]) -> None:
     index.write_text(new_html, encoding="utf-8")
 
 
-def write_scene(slug: str | Path, scene_id: str, js_source: str, *, wire: bool = True) -> Path:
+def backup_file(project: str | Path, path: str | Path) -> Path:
+    """Copy `path` (a file inside `project`) into <project>/.dstory-backup/,
+    keeping its folder and adding a timestamp. Returns the copy's path."""
+    import time
+    project, path = Path(project), Path(path)
+    try:
+        rel = path.resolve().relative_to(project.resolve())
+    except ValueError:
+        rel = Path(path.name)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup = project / ".dstory-backup" / rel.parent / f"{rel.name}.{stamp}"
+    n = 1
+    while backup.exists():                      # two replacements in one second
+        n += 1
+        backup = backup.with_name(f"{rel.name}.{stamp}-{n}")
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(path, backup)
+    return backup
+
+
+def scene_file_state(slug: str | Path, scene_id: str, js_source: str) -> str:
+    """What writing `js_source` to <slug>/scenes/<scene_id>.js would do to the
+    file that is there now: "new" (no file), "same" (identical), "stub" (an
+    untouched blank stub from `dstory scene`, safe to replace) or "different"
+    (anything else: an edited file, or another recipe)."""
+    target = Path(slug) / "scenes" / f"{scene_id}.js"
+    if not target.is_file():
+        return "new"
+    old = target.read_text(encoding="utf-8", errors="replace")
+    norm = lambda t: t.replace("\r\n", "\n").strip()
+    if norm(old) == norm(js_source):
+        return "same"
+    if any(norm(old) == norm(t.format(id=scene_id)) for t in _STARTERS.values()):
+        return "stub"
+    return "different"
+
+
+def write_scene(slug: str | Path, scene_id: str, js_source: str, *, wire: bool = True,
+                backup: bool = False) -> Path:
     """Write a scene JS file to <slug>/scenes/<scene_id>.js and (by default) wire it.
 
     The wire step is idempotent — re-calling write_scene with the same id replaces
-    the file but doesn't duplicate the script tag in index.html.
+    the file but doesn't duplicate the script tag in index.html. With `backup`,
+    a file that is already there and differs is first copied to
+    <slug>/.dstory-backup/scenes/ (the `dstory scene --force` behaviour).
     """
     project = Path(slug)
     scenes_dir = project / "scenes"
     scenes_dir.mkdir(parents=True, exist_ok=True)
     target = scenes_dir / f"{scene_id}.js"
+    if backup and scene_file_state(project, scene_id, js_source) == "different":
+        backup_file(project, target)
     target.write_text(js_source, encoding="utf-8")
 
     if wire:
@@ -414,9 +456,7 @@ def upgrade_runtime(project: str | Path, *, force: bool = False,
         if state in ("edited", "stale") and name == "story.css":
             new += _split_brand_extras(path.read_text(encoding="utf-8"))[1]
         if state == "edited":
-            backup = project / ".dstory-backup" / f"{name}.{time.strftime('%Y%m%d-%H%M%S')}"
-            backup.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, backup)
+            backup = backup_file(project, path)
             notes.append(f"Replaced edited {name}; your copy is in "
                          f"{backup.relative_to(project).as_posix()}.")
         elif state == "stale":

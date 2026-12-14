@@ -854,3 +854,45 @@ def test_every_recipe_is_readable_on_a_phone(pw, tmp_path_factory, mode, extras)
     page.close()
     assert seen == set(ids), seen
     assert not problems, problems
+
+
+# --- byline: author x date x mode -------------------------------------------
+# A zero-config draft has a date and no author. The hero and the credits used
+# to print a "·" with nothing on one side of it (dogfood 2026-12-14).
+
+BYLINE_JS = r"""() => {
+  const seen = el => {
+    if (!el) return "";
+    const pseudo = [...el.children].filter(c => getComputedStyle(c).display !== "none")
+      .map(c => getComputedStyle(c, "::before").content).filter(c => c && c !== "none" && c !== "normal");
+    return (el.innerText || "").trim() + (pseudo.length ? " [" + pseudo.join("") + "]" : "");
+  };
+  const credits = document.querySelector(".outro__credits");
+  return {
+    hero: seen(document.querySelector(".hero__byline")),
+    credits: credits && getComputedStyle(credits).display !== "none"
+      ? credits.textContent.replace(/\s+/g, " ").trim() : "",
+  };
+}"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("author, published, hero, credits", [
+    ("", "2026-12-14", "2026-12-14", "2026-12-14"),                 # what `dstory draft` writes
+    ("A. Writer", "", "A. Writer", "A. Writer"),
+    ("A. Writer", "2026-12-14", 'A. Writer\n2026-12-14 ["·"]', "A. Writer · 2026-12-14"),
+    ("", "", "", ""),
+])
+def test_the_byline_has_a_dot_only_between_two_things(pw, tmp_path, mode, author, published,
+                                                      hero, credits):
+    meta = {"title": "Byline", "mode": mode, "sources": [{"name": "Test data"}],
+            "author": author, "published": published}
+    story = {"meta": meta, "scenes": [SCENES[5]], "datasets": {}}
+    html = build(story, tmp_path / "p", scenes={"s-custom": JS["s-custom"]}, vendor=True,
+                 check_claims=False).html
+    page, errors = _open(pw, html)
+    got = page.evaluate(BYLINE_JS)
+    page.close()
+    assert not errors, errors
+    assert got["hero"].replace(" \n", "\n") == hero
+    assert got["credits"] == credits
