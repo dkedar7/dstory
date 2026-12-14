@@ -31,7 +31,7 @@ REBUILD = "the page is out of date: run `python scripts/build_evidence.py` and c
 
 # What the vetter cannot catch yet. A case may leave this set (fix the vetter,
 # rebuild the page, delete it here); nothing may join it without a decision.
-KNOWN_MISSES = {"wrong-leader", "wrong-lowest", "wrong-number-in-title", "wrong-level-in-alt"}
+KNOWN_MISSES = {"wrong-leader", "wrong-lowest"}
 
 
 def test_the_page_covers_every_case():

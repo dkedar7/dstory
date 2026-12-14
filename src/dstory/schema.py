@@ -39,6 +39,10 @@ class VetOptions(BaseModel):
     # Real copy the template-text check must leave alone, e.g. "Super Bowl XXX"
     # or "TBD" in a source note (#37). Matched case-insensitively.
     allow_text: list[str] = Field(default_factory=list)
+    # Numbers that are not statistics, so the number check leaves them alone
+    # in every scene (#75): a phrase ("Section 230", "the 1.5C target") or a
+    # bare number (230).
+    plain_numbers: list[Union[str, int, float]] = Field(default_factory=list)
 
 
 class Meta(BaseModel):
@@ -172,6 +176,11 @@ class Scene(BaseModel):
     # years, IDs and codes) or "number". Default: integer columns named like
     # year/id/code/fips/zip, or holding only values 1000-2999, are raw.
     table_format: Optional[dict[str, Literal["raw", "number"]]] = None
+
+    # Numbers in this scene's text that are not statistics (#75): the number
+    # check holds every number a reader sees against the scene's claims and
+    # data, and leaves these alone. A phrase ("Section 230") or a bare number.
+    plain_numbers: Optional[list[Union[str, int, float]]] = None
 
     @field_validator("id")
     @classmethod

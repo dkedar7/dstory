@@ -353,6 +353,49 @@ drafted before 0.14.3) still builds, with a note from `bundle` and `vet` naming
 it: edits to data.json are not checked against it until you re-run
 `dstory draft` or add `from`.
 
+### Every number accounted for
+
+A check that reads wording only catches the wordings it knows. So dstory also
+asks the question the other way round. In a story with claims, every number a
+reader sees (headline, commentary, steps, annotation, alt text, title and
+deck) has to be accounted for by one of:
+
+- **a claim** tied to its scene, however the value is stated: a `+200%` claim
+  accounts for "200%" and for "3 times";
+- **the scene's data**: a cell ("from 2.9 to 8.7"), a number inside a text cell
+  or a column name ("65+", a `2023` column), a column's total, mean or median,
+  a row's share of the total, the same per category, the number of rows or of
+  different values ("across 5 sources"), and a stretch of time the data
+  covers ("in 24 years");
+- **you**: `"plain_numbers": ["Microsoft 365", "the 1.5 degree target"]` on a
+  scene, or `meta.vet.plain_numbers` for the whole story. A bare `230` marks
+  every 230.
+
+Labels are left alone: dates ("in 2015", "March 3"), list and section numbers
+("Step 2", "Section 230", "No. 1"), names ("COVID-19", "S&P 500"), clock
+times and age groups. A period is the exception, because it describes the
+data: "between 1990 and 2024" over data that starts in 2000 is reported.
+
+Numbers are matched as written: "8.7" fits 8.716, "about 4,000" fits 4,150,
+"4.2 million" fits 4,200,000, and "43%" fits a share of 0.43.
+
+Whatever is left comes back as one note from `dstory bundle`, `build()` and
+`dstory vet`, whatever the wording around it:
+
+```text
+Numbers nothing accounts for: the title says "quadrupled"; scene 'scene-trend'
+says "18.7", "Some 2,700". No claim tied to that text and no value in its data
+gives them, so nothing checked them. Fix the text; or register a claim on the
+scene that states the number; or, when a number is not a statistic, list it
+in the scene's "plain_numbers".
+```
+
+It is a note, never a failure: a story that builds today still builds. A
+scene with claims is held to its own claims and dataset; a scene with a
+dataset and no claims, to its dataset; the title, the deck and text-only
+scenes, to every claim and dataset in the story. A story with no claims is
+not checked. Everything `dstory draft` writes passes with no note.
+
 ## How is this different from…?
 
 | | dstory |
@@ -625,7 +668,7 @@ data.json --json` (same exit code as without it).
 `dstory vet` (or `dstory.vet()`) grades the bundled HTML on five dimensions:
 
 1. **Renders correctly** — headless browser at 1440/768/390 (a phone), no console errors, charts paint and stay readable (chart text is at least 8 px tall as the reader sees it; cookbook recipes draw at the reader's width, so their 11 px labels stay 11 px on a phone), no axis repeats a tick label, and no line or label is cut off by its chart
-2. **Data fidelity** — every numeric claim cross-checked against `data.json` (catches "tripled" vs `value=2.4`), and the datasets, scenes and claims inlined in the HTML compared with `data.json`, so a stale bundle (data.json edited, `dstory bundle` not re-run) is blocked
+2. **Data fidelity** — every numeric claim cross-checked against `data.json` (catches "tripled" vs `value=2.4`), a note for every number a reader sees that no claim and no data value accounts for, and the datasets, scenes and claims inlined in the HTML compared with `data.json`, so a stale bundle (data.json edited, `dstory bundle` not re-run) is blocked
 3. **Editorial integrity** — no slop phrases, no leftover template text (the "Untitled Story" title, `{{…}}`, `[Insert …]`, "Headline goes here", FIXME, a field that is just "TBD", each failure naming the field; a marker that can be real copy, like "Super Bowl XXX", is only a note, and `meta.vet.allow_text: ["…"]` silences it), sources present, headlines are insights
 4. **Visual quality** — full-page screenshots saved at all viewports for manual review
 5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card), no PII leaks, dual-axis warnings, alt text

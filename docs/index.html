@@ -324,6 +324,24 @@ claim = compute_claim(
     value=ratio,
 )</code></pre>
 
+<h3 id="accounting">Every number accounted for</h3>
+<p><em>New in 0.16.</em> A check that reads wording only catches the wordings it knows. So
+dstory also asks the question the other way round. In a story with claims, every number a
+reader sees (headline, commentary, steps, alt text, title, deck) must be accounted for by:</p>
+<table>
+  <tr><td>A claim</td><td>Tied to the scene, however its value is stated: a <code>+200%</code> claim accounts for &ldquo;200%&rdquo; and for &ldquo;3 times&rdquo;.</td></tr>
+  <tr><td>The data</td><td>A cell of the scene&rsquo;s dataset, a column total, mean or median, a row&rsquo;s share of the total, the number of rows or categories, a stretch of time the data covers.</td></tr>
+  <tr><td>You</td><td><code>"plain_numbers": ["Microsoft 365"]</code> on a scene, or <code>meta.vet.plain_numbers</code> for the whole story.</td></tr>
+</table>
+<p>Dates, list numbers and names (&ldquo;in 2015&rdquo;, &ldquo;Step 2&rdquo;, &ldquo;Section 230&rdquo;,
+&ldquo;COVID-19&rdquo;) are left alone. Whatever is left comes back as one note from
+<code>dstory bundle</code> and <code>dstory vet</code>, whatever the wording around it:</p>
+<pre><code>Numbers nothing accounts for: the title says "quadrupled"; scene 'scene-trend'
+says "18.7". No claim tied to that text and no value in its data gives them.</code></pre>
+<p>It is a note, never a failure, and everything <code>dstory draft</code> writes passes with no
+note. The <a href="evidence/index.html">vetter benchmark</a> shows which planted errors it
+catches.</p>
+
 <h2 id="agents">Use dstory from an AI assistant</h2>
 <p><em>New in 0.14.</em></p>
 <p><code>dstory mcp</code> serves dstory to Claude Code, Claude Desktop, Cursor or

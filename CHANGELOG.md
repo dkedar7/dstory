@@ -7,6 +7,24 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- A closed-world number check (#75, milestone 1). In a story with claims,
+  every number a reader sees (headline, commentary, steps, annotation, alt
+  text, title, deck) must be accounted for by a claim tied to its scene, by a
+  value in the scene's dataset (a cell, a total, a mean or median, a row's
+  share, a count of rows or categories, a stretch of time the data covers), or
+  by the author. Dates, list and section numbers and names with a number in
+  them are left alone. Whatever is left is listed in one note from `bundle`,
+  `build()` and `vet`, so a wording the drift check does not know no longer
+  passes in silence: "it goes from 2.9 to 18.7" over data that ends at 8.7, a
+  title that says "quadrupled" over a claim that says tripled, "between 1990
+  and 2024" over data that starts in 2000, "all 9 countries" over 7 rows. It
+  is a note, never a failure, so nothing that builds today stops building.
+- `plain_numbers`, the escape hatch for that check: a scene key, and
+  `meta.vet.plain_numbers` for the whole story. List a phrase
+  (`"Microsoft 365"`) or a bare number (`230`) that is not a statistic.
+- `from dstory.vet import unaccounted_numbers`: `unaccounted_numbers(story)`
+  returns what the check found, as
+  `[(where, [what it says, ...]), ...]`.
 - A public vetter benchmark, the first part of the evidence gallery (#74).
   `scripts/build_evidence.py` drafts four stories from public data (Our World
   in Data), plants one error at a time in a copy (a flipped direction, a
@@ -19,8 +37,19 @@ All notable changes to `dstory` are documented here. This project adheres to
   verdict no longer matches the page, or when a case that was caught becomes a
   miss.
 
+### Changed
+
+- `dstory draft` marks its own "the 11 largest of 15 values" chart notes with
+  `plain_numbers`, so a trimmed chart passes the number check with no note.
+- The docs demo story lists "Microsoft 365" under `plain_numbers`.
+
 ### Fixed
 
+- A story with a date and no author (what `dstory draft` writes) no longer
+  shows a stray "·" in its hero byline and in the credits line. The dot now
+  appears only between an author and a date, and the credits line is hidden
+  when the story has neither. Found by the nightly dogfood run. `dstory
+  bundle` brings an untouched `story.js` / `story.css` up to date as usual.
 - `dstory scene` no longer replaces an existing scene file in silence (#81).
   When `scenes/SCENE_ID.js` is already there and differs from what the command
   would write (you edited it, or it is another recipe), the command stops,

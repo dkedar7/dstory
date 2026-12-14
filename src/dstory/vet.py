@@ -424,8 +424,8 @@ def _story_prose(data: dict[str, Any]) -> str:
     return ". ".join(parts)
 
 
-def _scene_prose(s: dict[str, Any]) -> str:
-    """Everything a reader can see or hear for one scene."""
+def _scene_texts(s: dict[str, Any]) -> list[str]:
+    """Each piece of text a reader can see or hear for one scene."""
     keys = ("headline", "commentary", "alt") if _scene_text_shown(s) else ("alt",)
     parts = [str(s[k]) for k in keys if s.get(k)]
     for step in (s.get("steps") or []) + (s.get("frames") or []):
@@ -434,7 +434,12 @@ def _scene_prose(s: dict[str, Any]) -> str:
     ann = s.get("annotation")
     if isinstance(ann, dict) and ann.get("text"):
         parts.append(str(ann["text"]))
-    return ". ".join(parts)
+    return parts
+
+
+def _scene_prose(s: dict[str, Any]) -> str:
+    """Everything a reader can see or hear for one scene."""
+    return ". ".join(_scene_texts(s))
 
 
 def _reader_prose(data: dict[str, Any]) -> str:
@@ -608,8 +613,9 @@ def check_data_fidelity(html: str, data: dict[str, Any]) -> Dimension:
                        f"{actual_pct:+.2f}% (tolerance {PCT_TOLERANCE_PP}pp).")
 
 
-    _check_scene_prose_against_claims(r, data, claims)
+    failed = _check_scene_prose_against_claims(r, data, claims)
     _check_claim_provenance(r, data, claims)
+    _note_unaccounted_numbers(r, data, failed)
     return r
 
 
@@ -1095,7 +1101,7 @@ def _note_unchecked_prose(r: "Dimension", data: dict[str, Any],
 
 
 def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
-                                      claims: list[dict[str, Any]]) -> None:
+                                      claims: list[dict[str, Any]]) -> dict[str, list[str]]:
     """The prose a reader sees must agree with the claims tied to its scene.
 
     A claim registered with compute_claim() can be right while the headline
@@ -1109,8 +1115,9 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
         if isinstance(c, dict) and c.get("scene") and c.get("value") is not None:
             by_scene.setdefault(str(c["scene"]), []).append(c)
     _note_unchecked_prose(r, data, claims, set(by_scene))
+    failed: dict[str, list[str]] = {}
     if not by_scene:
-        return
+        return failed
     for s in data.get("scenes", []):
         if not isinstance(s, dict) or s.get("id") not in by_scene:
             continue
@@ -1127,6 +1134,7 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
         sid = s["id"]
 
         def drift(said: str, against: list[dict[str, Any]], have: str) -> None:
+            failed.setdefault(str(sid), []).append(said.strip())
             ids = ", ".join(repr(c.get("id", "?")) for c in against)
             r.fail(f"Scene {sid!r} says \"{said.strip()}\", but its claim(s) {ids} "
                    f"{have}. The prose has drifted from the data: fix the text, or the "
@@ -1182,11 +1190,13 @@ def _check_scene_prose_against_claims(r: "Dimension", data: dict[str, Any],
             for m in _SCENE_POINTS_RE.finditer(prose):
                 stated, tol = _stated_change(m)
                 if stated == 0:
+                    failed.setdefault(str(sid), []).append(m.group(0).strip())
                     r.fail(f"Scene {sid!r} says \"{m.group(0).strip()}\", a direction with no "
                            "change (#53). Write \"held steady\".")
                     continue
                 if not any(abs(p - stated) <= tol for p in points):
                     drift(m.group(0), mine, have)
+    return failed
 
 
 # A number as prose writes it: "300", "4,200", "$4.2M", "12.5K", "3 million".
@@ -1268,6 +1278,500 @@ def _check_points_claim(r: "Dimension", cid: str, text: str, value: Optional[flo
     if abs(got - _signed(direction, stated)) > PCT_TOLERANCE_PP:
         r.fail(f"Claim {cid!r}: prose says {m.group(0).strip()}, value is "
                f"{value:+.2f} points (tolerance {PCT_TOLERANCE_PP}).")
+
+
+# ---------- closed-world number accounting (#75) ----------
+#
+# The drift check reads English with patterns, so a wording it does not know
+# passes in silence (#70-#73). This check asks the question the other way
+# round: every number a reader sees must be accounted for by a claim, by the
+# data, or by the author (`plain_numbers`), or be an ordinary label (a date,
+# "Section 230", "Step 2"). Whatever is left is reported, however it is worded.
+
+UNACCOUNTED_NOTE = "Numbers nothing accounts for:"
+
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
+          r"Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
+# Nouns that turn the number after them into a label: "Section 230", "Step 2",
+# "Type 2 diabetes", "rank 1", "Fortune 500". Capitalised, any of the first
+# list; in lower case only the few that never take a quantity ("each day 40
+# people" is a quantity, "step 2" is not).
+_LABEL_NOUN_CAP = (
+    r"(?:Section|Article|Chapter|Figure|Fig|Table|Chart|Exhibit|Panel|Scene|Slide|Step|Phase|"
+    r"Stage|Part|Type|Tier|Level|Grade|Class|Group|Round|Rank|Option|Scenario|Rule|Item|"
+    r"Version|Act|Title|Scope|Goal|Category|Zone|Area|Route|Highway|Interstate|Channel|"
+    r"Flight|Room|Gate|Apollo|Fortune|Formula|Proposition|Prop|Week|Day|Month|Quarter|Year|"
+    r"Page|Pages|Volume|Issue|Season|Episode|Series|Model|Number|Web|Industry|Agenda|Vision|"
+    r"Appendix|Annex|Clause|Paragraph|Footnote|Question|Lesson|Module|Wave|SDG|Generation|"
+    r"Gen|District|Ward|Exit|Platform|Terminal|Floor|Suite|Apartment|Apt|Unit|Building|"
+    r"Line|Form|Bill|Schedule|Resolution|Regulation|Directive|Amendment)")
+_LABEL_NOUN_LOWER = (
+    r"(?:step|phase|stage|figure|fig|table|chart|section|chapter|article|page|pages|rank|"
+    r"type|tier|grade|round|version|option|scenario|panel|slide|scene|footnote|appendix)")
+_LABEL_BEFORE_RE = re.compile(
+    rf"(?<![\w-])(?:(?:{_LABEL_NOUN_CAP}|{_LABEL_NOUN_LOWER})\.?\s+|(?:[Nn]os?\.\s*))$")
+_MONTH_BEFORE_RE = re.compile(rf"(?<![\w-]){_MONTH}\s+(?:the\s+)?$")
+_MONTH_AFTER_RE = re.compile(rf"^(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}(?![\w-])")
+_ADDRESS_AFTER_RE = re.compile(
+    r"^\s+(?:[A-Z][\w.'-]*\s+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Drive|"
+    r"Way|Place|Square|Court|Plaza|Parkway|Terrace|Row|Close)\b")
+_AGE_AFTER_RE = re.compile(r"^(?:\s*-\s*|\s+)(?:years?[\s-]olds?|years?\s+old|year-olds?)\b"
+                           r"|^\s+and\s+(?:over|under|older|younger)\b", re.I)
+_AGE_RANGE_AFTER_RE = re.compile(
+    r"^\s*(?:-|\u2013|to)\s*\d+(?:\s*-\s*|\s+)(?:years?[\s-]olds?|year-olds?)\b", re.I)
+_CLOCK_AFTER_RE = re.compile(r"^\s?(?:a\.m\.?|p\.m\.?|am\b|pm\b|o'clock\b)", re.I)
+_PCT_WORD_AFTER_RE = re.compile(r"^\s*(?:percent\b|per\s?cent\b|pct\b)", re.I)
+_DURATION_AFTER_RE = re.compile(
+    r"^(?:\s*-\s*|\s+)(?P<u>years?|yrs?|decades?|centur(?:y|ies)|months?|quarters?|weeks?|days?)"
+    r"(?![\w])", re.I)
+_DURATION_YEARS = {"year": 1.0, "yr": 1.0, "decade": 10.0, "century": 100.0, "centurie": 100.0,
+                   "month": 1 / 12, "quarter": 0.25, "week": 7 / 365.25, "day": 1 / 365.25}
+_ISO_DATE_RE = re.compile(r"^\s*(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?(?:[T\s].*)?$")
+_TIME_COL_RE = re.compile(r"(?:^|[^a-z])(?:year|yr|date|period)s?(?:$|[^a-z])", re.I)
+_CELL_NUM_RE = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
+
+
+@dataclass
+class _World:
+    """What can account for a number: the values (absolute, sorted) a claim or
+    a dataset gives, and the stretch of time the data covers."""
+    values: list[float] = field(default_factory=list)
+    years: Optional[tuple[int, int]] = None      # first and last year in the data
+    span: float = 0.0                            # the same stretch, in years
+
+    def has(self, lo: float, hi: float) -> list[float]:
+        import bisect
+        return self.values[bisect.bisect_left(self.values, lo):bisect.bisect_right(self.values, hi)]
+
+
+def _dataset_world(rows: Any) -> tuple[set[float], list[float]]:
+    """(numbers a dataset can account for, its points in time as years).
+
+    A dataset accounts for every cell, every number inside a text cell or a
+    column name ("65+", "Q3 2024", a wide "2023" column), its row count, how
+    many different values each column holds, each numeric column's total,
+    mean and median, each row's share of that total, and the same totals,
+    means and shares per category."""
+    import math
+    import statistics
+    vals: set[float] = set()
+    times: list[float] = []
+    rows = [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+    if not rows:
+        return vals, times
+    vals.add(float(len(rows)))
+    cols: dict[str, list[Any]] = {}
+    for r in rows:
+        for k, v in r.items():
+            cols.setdefault(str(k), []).append(v)
+    numeric: dict[str, list[float]] = {}
+    for k, col in cols.items():
+        vals.update(float(m.group().replace(",", "")) for m in _CELL_NUM_RE.finditer(k))
+        present = [v for v in col if v is not None and v != ""]
+        nums = [float(v) for v in present
+                if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)]
+        vals.update(abs(x) for x in nums)
+        for v in present:
+            if not isinstance(v, str):
+                continue
+            d = _ISO_DATE_RE.match(v)
+            if d and 1000 <= int(d.group(1)) <= 2200:
+                times.append(int(d.group(1)) + (int(d.group(2) or 1) - 1) / 12
+                             + (int(d.group(3) or 1) - 1) / 365.25)
+                vals.add(float(d.group(1)))    # the year; "01-01" accounts for nothing
+                continue
+            vals.update(float(m.group().replace(",", "")) for m in _CELL_NUM_RE.finditer(v))
+        vals.add(float(len({json.dumps(v, sort_keys=True, default=str) for v in present})))
+        if nums and len(nums) == len(present):
+            if all(x == int(x) and 1000 <= x <= 2200 for x in nums) and (
+                    len(set(nums)) >= 2 or _TIME_COL_RE.search(k)):
+                times += nums                  # a column of years: dates, not a measure
+            else:
+                numeric[k] = nums
+    wide_years = [float(k) for k in cols if re.fullmatch(r"\s*(?:1\d|2[01])\d\d\s*", k)]
+    if len(wide_years) >= 2:
+        times += wide_years
+
+    def summarise(nums: list[float]) -> None:
+        total = math.fsum(nums)
+        vals.update((abs(total), abs(total / len(nums)), abs(statistics.median(nums))))
+
+    for k, nums in numeric.items():
+        summarise(nums)
+        total = math.fsum(nums)
+        if total > 0 and len(nums) <= 500 and all(x >= 0 for x in nums):
+            vals.update(x / total * 100 for x in nums)
+    if len(rows) <= 5000:
+        for ck, col in cols.items():
+            if ck in numeric:
+                continue
+            keys = {json.dumps(v, sort_keys=True, default=str) for v in col}
+            if not 1 < len(keys) <= 200 or len(keys) == len(rows):
+                continue                       # one row per category: the cells are the totals
+            for nk in numeric:
+                groups: dict[str, list[float]] = {}
+                for r in rows:
+                    v = r.get(nk)
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+                        groups.setdefault(json.dumps(r.get(ck), sort_keys=True, default=str),
+                                          []).append(float(v))
+                totals = []
+                for g in groups.values():
+                    summarise(g)
+                    vals.add(float(len(g)))
+                    totals.append(math.fsum(g))
+                whole = math.fsum(totals)
+                if whole > 0 and all(x >= 0 for x in totals):
+                    vals.update(x / whole * 100 for x in totals)
+    return vals, times
+
+
+def _claim_numbers(c: dict[str, Any]) -> list[float]:
+    """Every way prose may state a claim's value: a +200% change is also
+    "3 times" and a ratio of 0.25 "a 75% fall"; a share of 0.43 is "43%"."""
+    v = c.get("value")
+    if not isinstance(v, (int, float)) or isinstance(v, bool):
+        return []
+    v, unit, op = float(v), c.get("unit"), _claim_op(c)
+    out = [v]
+    if op == "value" or unit == "pp":
+        return out
+    if op == "share" or unit is None:
+        out.append(v * 100 if abs(v) <= 1 else v / 100)
+    if unit == "pct" or (unit is None and op == "pct"):
+        ratio = 1 + v / 100
+        out.append(ratio)
+        if 0 < ratio < 1:
+            out.append(1 / ratio)
+    elif unit == "ratio" or (unit is None and op is None and v > 1):
+        out += [(v - 1) * 100, v * 100]
+        if 0 < v < 1:
+            out.append(1 / v)
+    return out
+
+
+def _number_parts(m: "re.Match", text: str) -> tuple[float, float, float, bool, bool]:
+    """(the number, its scale word, the last place written, hedged, percent)
+    for a _LEVEL_NUM_RE match."""
+    mant = float(m.group("int").replace(",", "") + ("." + m.group("dec") if m.group("dec") else ""))
+    scale = _LEVEL_SCALE.get((m.group("suf") or "").lower(), 1.0)
+    step = 10.0 ** -len(m.group("dec") or "")
+    pct = bool(m.group("pct")) or bool(_PCT_WORD_AFTER_RE.match(text[m.end():]))
+    return mant, scale, step, bool(m.group("hedge")), pct
+
+
+def _number_fits(parts: tuple[float, float, float, bool, bool], v: float) -> bool:
+    """Whether a value rounds to the number as written: "4.2K" fits
+    4,150-4,250, anything within half a percent, or a tenth after a hedge
+    ("about 4,000"); "$4.2M" also fits 4.2 kept in millions, "12%" 0.12."""
+    mant, scale, step, hedged, pct = parts
+    cands = [(mant * scale, step * scale / 2), (mant, step / 2)]
+    if pct:
+        cands.append((mant / 100, step / 200))
+    for stated, half in cands:
+        tol = max(half, 0.005 * abs(v), 0.1 * abs(v) if hedged else 0.0)
+        if abs(v - stated) <= tol + 1e-9:
+            return True
+    return False
+
+
+def _world_accounts(world: _World, parts: tuple[float, float, float, bool, bool]) -> bool:
+    mant, scale, step, hedged, pct = parts
+    slack = 0.1 if hedged else 0.005
+    cands = [(mant * scale, step * scale / 2), (mant, step / 2)]
+    if pct:
+        cands.append((mant / 100, step / 200))
+    for stated, half in cands:
+        lo = min(stated - half, stated / (1 + slack)) - 1e-9
+        hi = max(stated + half, stated / (1 - slack)) + 1e-9
+        if any(_number_fits(parts, v) for v in world.has(lo, hi)):
+            return True
+    return False
+
+
+def _year_of(m: "re.Match") -> Optional[int]:
+    """The year a number stands for, when it is written like one: four
+    digits, no comma, decimals, sign, currency, unit or hedge."""
+    if (m.group("dec") or m.group("suf") or m.group("pct") or m.group("hedge")
+            or not re.fullmatch(r"\d{4}", m.group("int"))
+            or m.group(0).strip() != m.group("int")):
+        return None
+    y = int(m.group("int"))
+    return y if 1000 <= y <= 2100 else None
+
+
+_YEAR = r"(?:1\d|20)\d\d"
+_PERIOD_FIRST_RE = re.compile(rf"^\s*(?:[-\u2013\u2014]\s*|\s(?:to|and|versus|vs\.?|through)\s+){_YEAR}(?!\d)", re.I)
+_PERIOD_SECOND_RE = re.compile(rf"(?<!\d){_YEAR}\s*(?:[-\u2013\u2014]\s*|\s(?:to|versus|vs\.?|through)\s+)$", re.I)
+_PERIOD_BETWEEN_RE = re.compile(rf"\bbetween\s+{_YEAR}\s+and\s+$", re.I)
+
+
+def _in_period(text: str, m: "re.Match") -> bool:
+    """Whether a year is one end of a stated period: "between 2000 and 2024",
+    "from 2000 to 2024", "2000-2024", "2000 versus 2024"."""
+    before, after = text[:m.start("int")], text[m.end("int"):]
+    first = _PERIOD_FIRST_RE.match(after)
+    if first and " and " in first.group(0).lower():
+        first = re.search(r"\bbetween\s+$", before, re.I)
+    return bool(first or _PERIOD_SECOND_RE.search(before) or _PERIOD_BETWEEN_RE.search(before))
+
+
+def _label_number(text: str, m: "re.Match") -> bool:
+    """Whether the number is a label and not a quantity: part of a name
+    ("COVID-19", "mid-2010"), a time or a date ("9:30", "9/11", "March 3"),
+    a list or section number ("#1", "No. 10", "Step 2", "Section 230", "[3]"),
+    an address, a clock time, or an age group ("aged 65 and over")."""
+    start = m.start("int")
+    while start > m.start() and text[start - 1] in "-\u2212$\u20ac\u00a3\u00a5":
+        start -= 1
+    before, after = text[:start], text[m.end():]
+    bare = not (m.group("suf") or m.group("pct") or m.group("hedge") or start != m.start("int"))
+    if re.search(r"[A-Za-z][-\u2013]$", before) and bare:
+        return True                                    # COVID-19, F-16, mid-2010, top-10
+    if re.search(r"\d[:/]$", before) or re.match(r"[:/]\d", after):
+        return True                                    # 9:30, 9/11, 24/7, 12/25/2024
+    if re.search(r"(?:19|20)\d\d[-\u2013/]$", before) and re.fullmatch(r"\d\d", m.group("int")) and bare:
+        return True                                    # 2023-24
+    if not bare:
+        return False
+    if before.endswith("#") or (before.endswith("[") and after.startswith("]")):
+        return True
+    small = not m.group("dec") and len(m.group("int")) <= 2
+    if small and re.search(r"(?:^|\n|[.!?]\s)\s*\(?$", before) and re.match(r"[.)]\s", after):
+        return True                                    # "1. First..." / "(2) ..."
+    if _LABEL_BEFORE_RE.search(before) and not m.group("dec"):
+        return True
+    if re.search(r"(?<![\w-])(?:S&P|FTSE|Nasdaq|NASDAQ|Nikkei|CAC|DAX|Stoxx|STOXX|Dow)\s+$", before):
+        return True                                    # S&P 500, FTSE 100
+    if small and int(m.group("int")) <= 31 and (
+            _MONTH_BEFORE_RE.search(before) or _MONTH_AFTER_RE.match(after)):
+        return True                                    # March 3, 3 March
+    if _ADDRESS_AFTER_RE.match(after) or _CLOCK_AFTER_RE.match(after):
+        return True
+    if _AGE_AFTER_RE.match(after) or _AGE_RANGE_AFTER_RE.match(after):
+        return True
+    if re.search(r"\b(?:aged|ages)\s+(?:\d+\s*(?:-|\u2013|to|and)\s*)?$", before, re.I):
+        return True                                    # "aged 65"; "average age 34.2" is a statistic
+    return False
+
+
+def _plain_spans(text: str, plain: list[Any]) -> tuple[list[tuple[int, int]], list[float]]:
+    """Where the author's `plain_numbers` phrases sit in `text`, and the bare
+    numbers they listed (230 or "230" marks every 230)."""
+    spans: list[tuple[int, int]] = []
+    bare: list[float] = []
+    low = text.lower()
+    for p in plain or []:
+        if isinstance(p, bool) or p is None:
+            continue
+        s = str(p).strip()
+        if not s:
+            continue
+        if isinstance(p, (int, float)) or re.fullmatch(r"\d[\d,]*(?:\.\d+)?", s):
+            try:
+                bare.append(float(s.replace(",", "")))
+            except ValueError:
+                pass
+            continue
+        i = low.find(s.lower())
+        while i != -1:
+            spans.append((i, i + len(s)))
+            i = low.find(s.lower(), i + 1)
+    return spans, bare
+
+
+def _overlaps(spans: list[tuple[int, int]], a: int, b: int) -> bool:
+    return any(a < e and s < b for s, e in spans)
+
+
+def _unaccounted_in(text: str, world: _World, plain: list[Any],
+                    handled: list[str]) -> list[str]:
+    """The numbers in `text` that `world` does not account for, as written.
+    `handled` are stretches another check has already judged."""
+    text = _digits(text)
+    spans, bare = _plain_spans(text, plain)
+    for said in handled:
+        i = text.find(said)
+        while said and i != -1:
+            spans.append((i, i + len(said)))
+            i = text.find(said, i + 1)
+    out: list[str] = []
+    for m in _LEVEL_NUM_RE.finditer(text):
+        if _overlaps(spans, m.start("int"), m.end("int")):
+            continue
+        parts = _number_parts(m, text)
+        if any(abs(parts[0] - b) < 1e-9 for b in bare) or _label_number(text, m):
+            continue
+        said = m.group(0).strip()
+        if _PCT_WORD_AFTER_RE.match(text[m.end():]):
+            said += " percent"
+        year = _year_of(m)
+        if year is not None:
+            # A year is a date, and dates are left alone ("called it a cancer
+            # in 2001"). The exception is a period ("between 1990 and 2024",
+            # "2000-2024"): that describes the data, so it must lie inside it.
+            if (world.years is None or world.years[0] <= year <= world.years[1]
+                    or not _in_period(text, m)):
+                continue
+            if not world.has(year - 0.25, year + 0.25):    # a year is exact, not rounded
+                lo, hi = world.years
+                span = f"{lo} to {hi}" if lo != hi else str(lo)
+                item = f'"{said}" (the data runs {span})'
+                if item not in out:
+                    out.append(item)
+            continue
+        d = _DURATION_AFTER_RE.match(text[m.end():])
+        if d and world.span > 0 and not (m.group("suf") or m.group("pct")):
+            unit = _DURATION_YEARS[d.group("u").lower().rstrip("s")]
+            if 0 < parts[0] * unit <= world.span * 1.05 + unit:
+                continue                               # a stretch of the time the data covers
+        if _world_accounts(world, parts):
+            continue
+        if f'"{said}"' not in out:
+            out.append(f'"{said}"')
+    return out
+
+
+def _unfit_changes(text: str, claims: list[dict[str, Any]],
+                   plain: list[Any]) -> tuple[list[str], list[str]]:
+    """(changes `text` states that no claim fits, every change it states).
+    For text that belongs to no scene (the title, the deck), judged against
+    every claim in the story by the readers the drift check uses."""
+    text = _digits(text)
+    spans, _ = _plain_spans(text, plain)
+    ratio_claims = [c for c in claims if _claim_ratio(c) is not None]
+    ratios = [_claim_ratio(c) for c in ratio_claims]
+    unit_ratios = [_claim_ratio(c) for c in ratio_claims if c.get("unit") in ("pct", "ratio")]
+    pcts = [(x - 1.0) * 100.0 for x in unit_ratios]
+    points = [float(c["value"]) for c in claims if c.get("unit") == "pp"]
+    unfit: list[str] = []
+    stated: list[str] = []
+
+    def judged(said: str, ok: bool) -> None:
+        i = text.find(said)
+        if i != -1 and _overlaps(spans, i, i + len(said)):
+            return
+        stated.append(said)
+        if not ok and said not in unfit:
+            unfit.append(said)
+
+    for said, judge, legacy in _ratio_mentions(text):
+        judged(said, any(judge(x) in ("ok", "weak") for x in (ratios if legacy else unit_ratios)))
+    for rx, have in ((_SCENE_PCT_RE, pcts), (_SCENE_POINTS_RE, points)):
+        for m in rx.finditer(text):
+            want, tol = _stated_change(m)
+            judged(m.group(0).strip(), any(abs(p - want) <= tol for p in have))
+    return unfit, stated
+
+
+def unaccounted_numbers(data: dict[str, Any],
+                        failed: Optional[dict[str, list[str]]] = None,
+                        ) -> list[tuple[str, list[str]]]:
+    """[(where, [what it says, ...]), ...]: every number a reader sees that
+    no claim, no data value and no `plain_numbers` entry accounts for.
+
+    A scene's numbers are held against the claims tied to it and its own
+    dataset; the title, deck and scenes with neither are held against every
+    claim and dataset in the story. Dates, list numbers and names with a
+    number in them are left alone. Empty for a story with no claims: its
+    author has not asked for numbers to be checked. `failed` maps a scene id
+    to wordings the drift check has already failed, so they are not said twice."""
+    claims = [c for c in data.get("claims") or []
+              if isinstance(c, dict) and isinstance(c.get("value"), (int, float))
+              and not isinstance(c.get("value"), bool)]
+    if not claims:
+        return []
+    failed = failed or {}
+    datasets = data.get("datasets") if isinstance(data.get("datasets"), dict) else {}
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    vet_opts = meta.get("vet") if isinstance(meta.get("vet"), dict) else {}
+    story_plain = vet_opts.get("plain_numbers") if isinstance(vet_opts.get("plain_numbers"), list) else []
+    cache: dict[str, tuple[set[float], list[float]]] = {}
+
+    def world_of(names: list[str], mine: list[dict[str, Any]]) -> _World:
+        vals: set[float] = set()
+        times: list[float] = []
+        for name in dict.fromkeys(names):
+            if name not in cache:
+                cache[name] = _dataset_world(datasets.get(name))
+            vals |= cache[name][0]
+            times += cache[name][1]
+        for c in mine:
+            vals.update(abs(x) for x in _claim_numbers(c))
+        w = _World(sorted(vals))
+        if times:
+            w.years = (int(min(times)), int(max(times)))
+            w.span = max(times) - min(times)
+        return w
+
+    by_scene: dict[str, list[dict[str, Any]]] = {}
+    for c in claims:
+        if c.get("scene"):
+            by_scene.setdefault(str(c["scene"]), []).append(c)
+    out: list[tuple[str, list[str]]] = []
+
+    everything: Optional[_World] = None
+
+    def whole_story() -> _World:
+        nonlocal everything
+        if everything is None:
+            everything = world_of([str(k) for k in datasets], claims)
+        return everything
+
+    labels = {"title": "the title", "subtitle": "the subtitle", "deck": "the deck",
+              "description": "the description"}
+    for key, label in labels.items():
+        text = meta.get(key)
+        if not isinstance(text, str) or not text.strip():
+            continue
+        unfit, stated = _unfit_changes(text, claims, story_plain)
+        said = [f'"{x}"' for x in unfit]
+        said += [x for x in _unaccounted_in(text, whole_story(), story_plain, stated)
+                 if x not in said]
+        if said:
+            out.append((label, said))
+
+    for s in data.get("scenes") or []:
+        if not isinstance(s, dict) or not s.get("id"):
+            continue
+        sid = str(s["id"])
+        texts = [t for t in _scene_texts(s) if t.strip()]
+        if not texts:
+            continue
+        mine = by_scene.get(sid, [])
+        names = [str(s["dataset"])] if s.get("dataset") in datasets else []
+        names += [str(c["from"]["dataset"]) for c in mine
+                  if isinstance(c.get("from"), dict) and c["from"].get("dataset") in datasets]
+        plain = list(story_plain) + (s["plain_numbers"] if isinstance(s.get("plain_numbers"), list) else [])
+        # A change stated in a scene with no claims has its own note (#71).
+        handled = list(failed.get(sid, [])) if mine else stated_changes(_scene_prose(s))
+        world = world_of(names, mine) if (names or mine) else whole_story()
+        said: list[str] = []
+        for text in texts:                 # one field at a time: a list or a date never
+            said += [x for x in _unaccounted_in(text, world, plain, handled)   # spans two
+                     if x not in said]
+        if said:
+            out.append((f"scene {sid!r}", said))
+    return out
+
+
+def _note_unaccounted_numbers(r: "Dimension", data: dict[str, Any],
+                              failed: Optional[dict[str, list[str]]] = None) -> None:
+    found = unaccounted_numbers(data, failed)
+    if not found:
+        return
+    parts = []
+    for where, said in found[:6]:
+        parts.append(f"{where} says " + ", ".join(said[:4])
+                     + (f" (and {len(said) - 4} more)" if len(said) > 4 else ""))
+    more = f"; and {len(found) - 6} more place(s)" if len(found) > 6 else ""
+    one = sum(len(said) for _, said in found) == 1
+    r.note(f"{UNACCOUNTED_NOTE} {'; '.join(parts)}{more}. No claim tied to that text and no "
+           f"value in its data gives {'it' if one else 'them'}, so nothing checked "
+           f"{'it' if one else 'them'}. Fix the text; or register a claim on the scene that "
+           "states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number "
+           "is not a statistic, list it in the scene's \"plain_numbers\" "
+           "(meta.vet.plain_numbers for the whole story).")
 
 
 _OVERDRAW_GEOMETRIES = (None, "rectangle", "area")

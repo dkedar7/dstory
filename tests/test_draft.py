@@ -127,6 +127,15 @@ def test_claims_pass_static_fidelity(name):
     assert check_data_fidelity("", d.story).passed
 
 
+@pytest.mark.parametrize("name", FIXTURES)
+def test_a_draft_accounts_for_every_number_it_writes(name):
+    # The closed-world number check (#75) has nothing to say about a draft.
+    from dstory.vet import UNACCOUNTED_NOTE, unaccounted_numbers
+    d = draft(FIXTURES[name](), title="A drafted story")
+    assert unaccounted_numbers(d.story) == []
+    assert not any(n.startswith(UNACCOUNTED_NOTE) for n in check_data_fidelity("", d.story).notes)
+
+
 def test_mutating_a_claim_value_fails_static_vet(tmp_path):
     result = build(_timeseries_long(), tmp_path / "grid", vet=True, browser=False)
     assert result.passed is True

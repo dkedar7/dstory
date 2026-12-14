@@ -929,6 +929,7 @@ class _Drafter:
         by_label = {lab: (s, e) for lab, s, e in rows}
         focus = highlight or [rows[0][0]]
         trimmed, shown_note = "", ""
+        plain: list[str] = []
         if len(rows) > MAX_RANGE_CATEGORIES:
             # Show the largest in the last period, but never drop a category
             # the text names; tell the reader the chart is a subset.
@@ -945,6 +946,9 @@ class _Drafter:
                 f"text compares every {cname}.")
             shown_note = (f" It shows {len(rows)} of {n_all} {cname} values: the largest in "
                           f"{t1}{plus}.")
+            # How many values the full data has is not in the trimmed dataset,
+            # so the number check (#75) could not account for it: say it is ours.
+            plain = [f"{len(rows)} of {n_all} {cname} values"]
             trimmed = (f"; the chart keeps {len(rows)}: the largest in {t1}{plus}, while the "
                        f"text compares all {n_all}")
             rows_present = n_all
@@ -961,6 +965,7 @@ class _Drafter:
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt,
             "config": {"label": C, "start": "start", "end": "end", "start_label": t0,
                        "end_label": t1, "highlight": highlight, "format": _d3_format(values)},
+            **({"plain_numbers": plain} if plain else {}),
         }, [{C: lab, "start": s, "end": e} for lab, s, e in rows])
         self.reasons.append(
             f"scene-shift: {recipe} of {C}, {t0} vs {t1} -- category x first/last period "
@@ -1152,11 +1157,15 @@ class _Drafter:
         # chart keeps the largest plus the true lowest, and says so.
         (top, vt), (bottom, vb) = rows[0], rows[-1]
         n_all, shown_note, trimmed = len(rows), "", ""
+        plain: list[str] = []
         if n_all > MAX_BAR_ROWS:
             rows = rows[:MAX_BAR_ROWS - 1] + [rows[-1]]
             things = f"{_humanize(L)} values"
             shown_note = (f" The chart shows the {MAX_BAR_ROWS - 1} largest of {n_all} "
                           f"{things}, plus {bottom}; the text compares all {n_all}.")
+            # Counts of the full data, which the trimmed dataset cannot account
+            # for in the number check (#75): say they are ours.
+            plain = [f"{MAX_BAR_ROWS - 1} largest of {n_all} {things}", f"compares all {n_all}"]
             trimmed = (f" (chart keeps the {MAX_BAR_ROWS - 1} largest of {n_all} plus the "
                        f"lowest, {bottom})")
         mname = _humanize(M)
@@ -1188,6 +1197,7 @@ class _Drafter:
             "id": sid, "kind": "scrolly", "headline": _sentence_case(f"{top} leads on {mname}"),
             "alt": alt, "steps": steps,
             "config": {"label": L, "y": M, "format": _d3_format([v for _, v in rows])},
+            **({"plain_numbers": plain} if plain else {}),
         }, [{L: lab, M: v} for lab, v in rows])
         self.reasons.append(f"scene-rank: bar-steps of {M} by {L}{trimmed} -- {why}")
 
