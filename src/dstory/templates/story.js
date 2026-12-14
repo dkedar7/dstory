@@ -103,6 +103,12 @@ function renderSources(sources = [], meta = {}) {
   const pub = document.getElementById("credits-published");
   if (author) author.textContent = meta.author || "";
   if (pub) pub.textContent = meta.published || "";
+  // index.html puts a "·" between the two. Keep it only when both are there,
+  // and drop the whole line when neither is.
+  const sep = author && author.nextSibling;
+  if (sep && sep.nodeType === 3) sep.textContent = meta.author && meta.published ? " · " : " ";
+  const line = (author || pub) && (author || pub).closest(".outro__credits");
+  if (line) line.style.display = meta.author || meta.published ? "" : "none";
 }
 
 function buildScene(scene) {
