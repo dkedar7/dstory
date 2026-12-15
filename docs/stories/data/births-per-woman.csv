@@ -1,0 +1,85 @@
+year,country,births_per_woman
+1960,France,2.74
+1960,Italy,2.38
+1960,Japan,1.98
+1960,Nigeria,6.36
+1960,South Korea,5.99
+1960,United States,3.73
+1965,France,2.83
+1965,Italy,2.62
+1965,Japan,2.09
+1965,Nigeria,6.37
+1965,South Korea,4.89
+1965,United States,2.98
+1970,France,2.48
+1970,Italy,2.4
+1970,Japan,2.04
+1970,Nigeria,6.47
+1970,South Korea,4.46
+1970,United States,2.52
+1975,France,1.94
+1975,Italy,2.18
+1975,Japan,1.92
+1975,Nigeria,6.77
+1975,South Korea,3.31
+1975,United States,1.82
+1980,France,1.95
+1980,Italy,1.65
+1980,Japan,1.74
+1980,Nigeria,6.85
+1980,South Korea,2.73
+1980,United States,1.86
+1985,France,1.82
+1985,Italy,1.42
+1985,Japan,1.74
+1985,Nigeria,6.62
+1985,South Korea,1.7
+1985,United States,1.85
+1990,France,1.78
+1990,Italy,1.33
+1990,Japan,1.51
+1990,Nigeria,6.46
+1990,South Korea,1.6
+1990,United States,2.07
+1995,France,1.72
+1995,Italy,1.19
+1995,Japan,1.41
+1995,Nigeria,6.27
+1995,South Korea,1.65
+1995,United States,1.96
+2000,France,1.88
+2000,Italy,1.25
+2000,Japan,1.35
+2000,Nigeria,6.12
+2000,South Korea,1.47
+2000,United States,2.03
+2005,France,1.92
+2005,Italy,1.33
+2005,Japan,1.25
+2005,Nigeria,6.06
+2005,South Korea,1.12
+2005,United States,2.04
+2010,France,2.02
+2010,Italy,1.44
+2010,Japan,1.36
+2010,Nigeria,5.95
+2010,South Korea,1.23
+2010,United States,1.92
+2015,France,1.93
+2015,Italy,1.34
+2015,Japan,1.42
+2015,Nigeria,5.5
+2015,South Korea,1.2
+2015,United States,1.83
+2020,France,1.78
+2020,Italy,1.24
+2020,Japan,1.3
+2020,Nigeria,4.7
+2020,South Korea,0.81
+2020,United States,1.62
+2023,France,1.64
+2023,Italy,1.2
+2023,Japan,1.21
+2023,Nigeria,4.48
+2023,South Korea,0.72
+2023,United States,1.62

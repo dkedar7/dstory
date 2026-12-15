@@ -5,6 +5,36 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **Live stories on public data** (#74, milestone 2):
+  [dkedar7.github.io/dstory/stories](https://dkedar7.github.io/dstory/stories/).
+  Eight stories, each the output of one `dstory draft` command on a small
+  public CSV (Our World in Data, Wikipedia): UK electricity, solar module
+  prices, G7 inflation, births per woman, renewable electricity, the marathon
+  record, CO2 per person and life expectancy. The page shows each story live
+  in a frame (with a switch to a phone width) next to its command, its CSV,
+  its file size, the time the draft took and its vet report. Nothing is
+  edited by hand. `scripts/build_stories.py` rebuilds the page and refuses a
+  story that does not vet clean in a browser; `tests/test_stories.py` runs
+  every command again and fails when the output no longer matches the
+  committed file. `scripts/fetch_story_data.py` downloads the data again.
+- **The cookbook gallery is live.** Each recipe on
+  [the gallery page](https://dkedar7.github.io/dstory/gallery/) is now the
+  real story in a frame, not a screenshot: scroll it, hover the chart, tab
+  into it. `tests/test_gallery.py` fails when a recipe changes and its page
+  was not rebuilt.
+- The docs home page has a section on `dstory draft`. It had none.
+
+### Fixed
+
+- The docs home page no longer scrolls sideways on a phone: a call signature
+  in the Python API table was kept on one line, 493 px wide on a 390 px screen.
+- The bundled `dist/story.html` is the same bytes on every system. On
+  Windows it was written with CRLF line ends, about 2.5% larger than the
+  same story built on Linux or macOS, so the size `dstory bundle` reported
+  depended on where it ran.
+
 ## [0.16.1] - 2026-12-15
 
 ### Fixed

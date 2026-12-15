@@ -392,3 +392,17 @@ def test_values_that_look_like_years_are_not_dates():
     assert world([{"jahr": 2000, "v": 1}, {"jahr": 2024, "v": 2}])[1] == [2000.0, 2024.0]
     assert world([{"t": 1990, "v": 1}, {"t": 1995, "v": 2}, {"t": 2000, "v": 3}])[1] == [
         1990.0, 1995.0, 2000.0]
+
+
+# ---- the bundle is the same bytes on every system ---------------------------
+
+def test_the_bundle_is_written_with_lf_line_ends(tmp_path):
+    """On Windows the file was written with CRLF: 2.5% larger than the same
+    story built on Linux, and a different size in the build report."""
+    res = dstory.build(story(None, "B reached 77."), tmp_path / "p", vet=False,
+                       scenes={"s1": "STORY.register('s1', function (m) {\n  m.textContent = 'ok';\n});\n"})
+    raw = Path(res.html).read_bytes()
+    assert b"\r" not in raw and raw.count(b"\n") > 100
+    assert res.bundle.size_bytes == len(raw)
+    # nothing else changed: the page reads back as the same text
+    assert "STORY.register('s1', function (m) {\n  m.textContent = 'ok';\n});" in raw.decode("utf-8")

@@ -94,6 +94,10 @@
     .layout { grid-template-columns: 1fr; gap: 0; }
     nav.side { position: static; height: auto; padding-bottom: 0; }
     nav.side .toc { display: none; }
+    /* A long first cell (a call signature) must wrap on a phone: kept on
+       one line it made the whole page scroll sideways. */
+    td:first-child { white-space: normal; min-width: 9rem; }
+    td code { overflow-wrap: anywhere; }
   }
 </style>
 </head>
@@ -104,6 +108,7 @@
   <a class="brand" href="#top">dstory</a>
   <div class="toc">
     <a class="item" href="#install">Install</a>
+    <a class="item" href="#draft">One command: draft</a>
     <a class="item" href="#quickstart">Quickstart: notebook, zero JS</a>
     <a class="item" href="#cli">Quickstart: CLI</a>
     <div class="group">Authoring</div>
@@ -124,6 +129,7 @@
     <a class="item" href="#compare">vs. other tools</a>
     <div class="group">Examples</div>
     <a class="item" href="demo/index.html">▶ Demo story</a>
+    <a class="item" href="stories/index.html">▶ Live stories</a>
     <a class="item" href="morphs/index.html">▶ Morph showcase</a>
     <a class="item" href="evidence/index.html">▶ Vetter benchmark</a>
     <a class="item" href="gallery/index.html">▶ Cookbook gallery</a>
@@ -146,6 +152,7 @@
   <div class="cta">
     <a class="primary" href="#install">pip install dstory</a>
     <a href="demo/index.html">See the demo story</a>
+    <a href="stories/index.html">8 live stories on public data</a>
     <a href="gallery/index.html">Browse the cookbook</a>
   </div>
 </section>
@@ -158,6 +165,24 @@ pip install "dstory[all]"              <span class="c-com"># everything</span>
 
 <span class="c-com"># After installing the [vet] extra, install Chromium:</span>
 playwright install chromium</code></pre>
+
+<h2 id="draft">One command: a story from a CSV</h2>
+<pre><code>pip install "dstory[all]" &amp;&amp; playwright install chromium
+dstory draft sales.csv            <span class="c-com"># → sales/dist/story.html</span></code></pre>
+<p><code>dstory draft</code> reads the CSV, picks the charts and writes the headlines from the
+numbers. Every number in the prose is checked against the data before the file is written.
+Each chart ships with a data table, a CSV download, a keyboard explorer for screen readers and
+a Listen button. Add <code>--theme</code> for a look, <code>--mode slides</code> for a deck and
+<code>--vendor</code> for a file that opens with no network. In a notebook the same thing is
+<code>dstory.build(pd.read_csv("sales.csv"), "sales")</code>. To make the story yours, edit
+<code>sales/data.json</code> and run <code>dstory bundle sales</code>.</p>
+<p><strong>What does it write?</strong> The <a href="stories/index.html">live stories page</a>
+runs that command on eight small public datasets (UK electricity, solar prices, G7 inflation,
+births per woman, renewable electricity, the marathon record, CO2 per person, life expectancy)
+and shows each story live next to its command, its data, its file size and its vet report.
+Nothing is edited by hand, and a test runs every command again so the page cannot go stale.</p>
+<p class="more">→ <a href="stories/index.html">8 stories on public data, one command each</a> ·
+<a href="drafted/index.html">one CSV in two themes</a></p>
 
 <h2 id="quickstart">Quickstart: notebook, zero JavaScript</h2>
 <p>One cell, DataFrame to shippable HTML. <code>kind: "vizzu"</code> scenes are fully
@@ -230,7 +255,7 @@ API and never will be: recipes are starting points, not abstractions.</p>
   <figure style="margin:0"><a href="gallery/index.html"><img src="gallery/waffle.png" alt="waffle recipe"><figcaption>waffle</figcaption></a></figure>
   <figure style="margin:0"><a href="gallery/index.html"><img src="gallery/range-dots.png" alt="range-dots recipe"><figcaption>range-dots</figcaption></a></figure>
 </div>
-<p class="more">→ <a href="gallery/index.html">All 10 recipes, rendered</a></p>
+<p class="more">→ <a href="gallery/index.html">All 10 recipes, live: each one is a real story you can scroll</a></p>
 <pre><code>dstory recipes                                        <span class="c-com"># list them</span>
 dstory scene my-story scene-growth --from line-reveal <span class="c-com"># copy one in, wired and ready</span></code></pre>
 
@@ -414,7 +439,8 @@ without them become fully self-contained, and the bundler tells you either way.<
 
 <footer class="site">
   MIT licensed · <a href="https://github.com/dkedar7/dstory">github.com/dkedar7/dstory</a> ·
-  <a href="demo/index.html">demo</a> · <a href="gallery/index.html">gallery</a> ·
+  <a href="demo/index.html">demo</a> · <a href="stories/index.html">stories</a> ·
+  <a href="gallery/index.html">gallery</a> ·
   <a href="themes/index.html">themes</a> ·
   built with <span style="color:var(--accent)">dstory</span>'s own design language
 </footer>

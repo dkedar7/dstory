@@ -307,7 +307,9 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     # Write output
     out = project / "dist" / "story.html"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(html, encoding="utf-8")
+    # LF line ends on every system: the same story is the same bytes (and
+    # the same size) wherever it is built. Windows would write CRLF.
+    out.write_text(html, encoding="utf-8", newline="\n")
 
     size = out.stat().st_size
     size_target_kb = 1500 if vendor else 500

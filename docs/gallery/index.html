@@ -12,11 +12,11 @@
   h1 { font-size: 2.2rem; margin: 0 0 0.5rem; }
   header p { color: #555; max-width: 52ch; }
   .grid { max-width: 72rem; margin: 0 auto; display: grid; gap: 2rem;
-          grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); }
   .card { margin: 0; background: #fff; border: 1px solid #e4ded4; border-radius: 6px;
           overflow: hidden; }
-  .card img { width: 100%; height: 240px; object-fit: contain; display: block;
-              background: #14110f; padding: 0.75rem; box-sizing: border-box; }
+  .card iframe { width: 100%; height: 520px; border: 0; display: block; background: #14110f; }
+  .open { margin: 0.6rem 0 0 !important; font-size: 0.85rem; }
   figcaption { padding: 1rem 1.25rem 1.25rem; }
   h2 { font-size: 1.05rem; margin: 0 0 0.35rem; }
   .kind { font-size: 0.75rem; font-weight: 400; color: #777; border: 1px solid #ddd;
@@ -33,87 +33,100 @@
   <h1>dstory cookbook</h1>
   <p>Complete, themed scene renderers you copy into your project and own.
      Each recipe documents its dataset columns and config options in the
-     file header. Rendered here with the <em>editorial-noir</em> theme.</p>
+     file header. Every frame below is the real story, live, in the
+     <em>editorial-noir</em> theme: scroll inside it, hover the chart, or tab
+     into it and use the arrow keys. The data is made up for the demo; for
+     real data see the <a href="../stories/index.html">live stories</a>.</p>
 </header>
 <div class="grid">
-    <figure class="card">
-      <a href="annotated-scatter.png"><img src="annotated-scatter.png" alt="An x/y scatter where the points that matter are named and the rest fade back." loading="lazy"></a>
+    <figure class="card" id="annotated-scatter">
+      <iframe src="annotated-scatter.html" loading="lazy" title="annotated-scatter: the recipe, live"></iframe>
       <figcaption>
         <h2>annotated-scatter <span class="kind">simple</span></h2>
         <p>An x/y scatter where the points that matter are named and the rest fade back.</p>
         <code>dstory scene my-story scene-x --from annotated-scatter</code>
+        <p class="open"><a href="annotated-scatter.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="bar-steps.png"><img src="bar-steps.png" alt="A sticky bar chart where each scroll step spotlights a different bar." loading="lazy"></a>
+    <figure class="card" id="bar-steps">
+      <iframe src="bar-steps.html" loading="lazy" title="bar-steps: the recipe, live"></iframe>
       <figcaption>
         <h2>bar-steps <span class="kind">scrolly</span></h2>
         <p>A sticky bar chart where each scroll step spotlights a different bar.</p>
         <code>dstory scene my-story scene-x --from bar-steps</code>
+        <p class="open"><a href="bar-steps.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="beeswarm.png"><img src="beeswarm.png" alt="Every data point visible — a distribution along one axis, optionally colored by group." loading="lazy"></a>
+    <figure class="card" id="beeswarm">
+      <iframe src="beeswarm.html" loading="lazy" title="beeswarm: the recipe, live"></iframe>
       <figcaption>
         <h2>beeswarm <span class="kind">simple</span></h2>
         <p>Every data point visible — a distribution along one axis, optionally colored by group.</p>
         <code>dstory scene my-story scene-x --from beeswarm</code>
+        <p class="open"><a href="beeswarm.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="bump-chart.png"><img src="bump-chart.png" alt="Rank over time — who overtook whom, with end labels and a highlight set." loading="lazy"></a>
+    <figure class="card" id="bump-chart">
+      <iframe src="bump-chart.html" loading="lazy" title="bump-chart: the recipe, live"></iframe>
       <figcaption>
         <h2>bump-chart <span class="kind">simple</span></h2>
         <p>Rank over time — who overtook whom, with end labels and a highlight set.</p>
         <code>dstory scene my-story scene-x --from bump-chart</code>
+        <p class="open"><a href="bump-chart.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="dot-timeline.png"><img src="dot-timeline.png" alt="Events on a time axis with alternating stems — the shape of a history at a glance." loading="lazy"></a>
+    <figure class="card" id="dot-timeline">
+      <iframe src="dot-timeline.html" loading="lazy" title="dot-timeline: the recipe, live"></iframe>
       <figcaption>
         <h2>dot-timeline <span class="kind">simple</span></h2>
         <p>Events on a time axis with alternating stems — the shape of a history at a glance.</p>
         <code>dstory scene my-story scene-x --from dot-timeline</code>
+        <p class="open"><a href="dot-timeline.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="line-reveal.png"><img src="line-reveal.png" alt="A line chart that draws itself in, with direct end-labeling and an optional annotation." loading="lazy"></a>
+    <figure class="card" id="line-reveal">
+      <iframe src="line-reveal.html" loading="lazy" title="line-reveal: the recipe, live"></iframe>
       <figcaption>
         <h2>line-reveal <span class="kind">simple</span></h2>
         <p>A line chart that draws itself in, with direct end-labeling and an optional annotation.</p>
         <code>dstory scene my-story scene-x --from line-reveal</code>
+        <p class="open"><a href="line-reveal.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="range-dots.png"><img src="range-dots.png" alt="Dumbbell rows — a before→after range per category, sorted by change." loading="lazy"></a>
+    <figure class="card" id="range-dots">
+      <iframe src="range-dots.html" loading="lazy" title="range-dots: the recipe, live"></iframe>
       <figcaption>
         <h2>range-dots <span class="kind">simple</span></h2>
         <p>Dumbbell rows — a before→after range per category, sorted by change.</p>
         <code>dstory scene my-story scene-x --from range-dots</code>
+        <p class="open"><a href="range-dots.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="slope-chart.png"><img src="slope-chart.png" alt="Two-period comparison — what rose, what fell, and by how much, with direct labels." loading="lazy"></a>
+    <figure class="card" id="slope-chart">
+      <iframe src="slope-chart.html" loading="lazy" title="slope-chart: the recipe, live"></iframe>
       <figcaption>
         <h2>slope-chart <span class="kind">simple</span></h2>
         <p>Two-period comparison — what rose, what fell, and by how much, with direct labels.</p>
         <code>dstory scene my-story scene-x --from slope-chart</code>
+        <p class="open"><a href="slope-chart.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="small-multiples.png"><img src="small-multiples.png" alt="One mini line chart per series, shared scales — comparison without spaghetti." loading="lazy"></a>
+    <figure class="card" id="small-multiples">
+      <iframe src="small-multiples.html" loading="lazy" title="small-multiples: the recipe, live"></iframe>
       <figcaption>
         <h2>small-multiples <span class="kind">simple</span></h2>
         <p>One mini line chart per series, shared scales — comparison without spaghetti.</p>
         <code>dstory scene my-story scene-x --from small-multiples</code>
+        <p class="open"><a href="small-multiples.html">Open full page</a></p>
       </figcaption>
     </figure>
-    <figure class="card">
-      <a href="waffle.png"><img src="waffle.png" alt="Part-of-whole as a 10×10 grid — percentages people can count." loading="lazy"></a>
+    <figure class="card" id="waffle">
+      <iframe src="waffle.html" loading="lazy" title="waffle: the recipe, live"></iframe>
       <figcaption>
         <h2>waffle <span class="kind">simple</span></h2>
         <p>Part-of-whole as a 10×10 grid — percentages people can count.</p>
         <code>dstory scene my-story scene-x --from waffle</code>
+        <p class="open"><a href="waffle.html">Open full page</a></p>
       </figcaption>
     </figure>
 </div>

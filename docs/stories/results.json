@@ -1,0 +1,478 @@
+{
+  "dstory": "0.16.1",
+  "browser": true,
+  "stories": [
+    {
+      "slug": "britain-quit-coal",
+      "topic": "Energy",
+      "csv": "evidence/data/uk-electricity.csv",
+      "title": "Britain quit coal in twelve years",
+      "theme": "warm-print",
+      "mode": "scroll",
+      "source": "Our World in Data, from Ember and the Energy Institute",
+      "about": "Share of UK electricity by source, 2000 to 2024",
+      "command": "dstory draft uk-electricity.csv --title \"Britain quit coal in twelve years\" --source \"Our World in Data, from Ember and the Energy Institute\" --theme warm-print",
+      "offline": false,
+      "rows": 125,
+      "columns": 3,
+      "scenes": 3,
+      "claims": 3,
+      "charts": [
+        "line-reveal",
+        "small-multiples",
+        "slope-chart"
+      ],
+      "headlines": [
+        "Gas share fell 8.9 points between 2000 and 2024",
+        "Share by source from 2000 to 2024, one panel each",
+        "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
+      ],
+      "size_kb": 128.2,
+      "draft_seconds": 0.3,
+      "vet_seconds": 10.1,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "solar-got-cheap",
+      "topic": "Prices",
+      "csv": "stories/data/solar-module-prices.csv",
+      "title": "Solar power got cheap",
+      "theme": "data-fi",
+      "mode": "scroll",
+      "source": "Our World in Data, from IRENA and others",
+      "about": "Average price of solar modules in 2025 US dollars per watt, 1975 to 2025",
+      "command": "dstory draft solar-module-prices.csv --title \"Solar power got cheap\" --source \"Our World in Data, from IRENA and others\" --theme data-fi",
+      "offline": false,
+      "rows": 51,
+      "columns": 2,
+      "scenes": 1,
+      "claims": 2,
+      "charts": [
+        "line-reveal"
+      ],
+      "headlines": [
+        "Dollars per watt fell 99.9% between 1975 and 2025"
+      ],
+      "size_kb": 101.8,
+      "draft_seconds": 0.2,
+      "vet_seconds": 9.3,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "inflation-came-and-went",
+      "topic": "Prices",
+      "csv": "stories/data/g7-inflation.csv",
+      "title": "Inflation came and went",
+      "theme": "scientific-bright",
+      "mode": "slides",
+      "source": "Our World in Data, from the IMF via the World Bank",
+      "about": "Consumer price inflation in the G7, percent a year, 2019 to 2024",
+      "command": "dstory draft g7-inflation.csv --title \"Inflation came and went\" --source \"Our World in Data, from the IMF via the World Bank\" --theme scientific-bright --mode slides",
+      "offline": false,
+      "rows": 42,
+      "columns": 3,
+      "scenes": 4,
+      "claims": 4,
+      "charts": [
+        "line-reveal",
+        "small-multiples",
+        "slope-chart",
+        "bump-chart"
+      ],
+      "headlines": [
+        "Italy inflation rose 0.4 points between 2019 and 2024",
+        "Every country but Japan peaked in 2022",
+        "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
+        "United Kingdom overtook Canada to rank first by 2024"
+      ],
+      "size_kb": 137.0,
+      "draft_seconds": 0.3,
+      "vet_seconds": 15.9,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "births-per-woman",
+      "topic": "Population",
+      "csv": "stories/data/births-per-woman.csv",
+      "title": "South Korea's birth rate fell furthest",
+      "theme": "minimal-light",
+      "mode": "scroll",
+      "source": "Our World in Data, from the UN and the Human Fertility Database",
+      "about": "Births per woman in six countries, 1960 to 2023",
+      "command": "dstory draft births-per-woman.csv --title \"South Korea's birth rate fell furthest\" --source \"Our World in Data, from the UN and the Human Fertility Database\" --theme minimal-light",
+      "offline": false,
+      "rows": 84,
+      "columns": 3,
+      "scenes": 3,
+      "claims": 4,
+      "charts": [
+        "line-reveal",
+        "small-multiples",
+        "slope-chart"
+      ],
+      "headlines": [
+        "Nigeria births per woman fell 30% between 1960 and 2023",
+        "Every country fell between 1960 and 2023",
+        "South Korea fell 88% between 1960 and 2023, the biggest shift of any country"
+      ],
+      "size_kb": 126.9,
+      "draft_seconds": 0.3,
+      "vet_seconds": 10.2,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "renewable-electricity",
+      "topic": "Energy",
+      "csv": "stories/data/renewable-electricity.csv",
+      "title": "Denmark's electricity went renewable",
+      "theme": "tech-glow",
+      "mode": "scroll",
+      "source": "Our World in Data, from Ember and others",
+      "about": "Share of electricity from renewables in eight countries, 2000 and 2024",
+      "command": "dstory draft renewable-electricity.csv --title \"Denmark's electricity went renewable\" --source \"Our World in Data, from Ember and others\" --theme tech-glow --compare points",
+      "offline": false,
+      "rows": 8,
+      "columns": 3,
+      "scenes": 1,
+      "claims": 2,
+      "charts": [
+        "range-dots"
+      ],
+      "headlines": [
+        "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
+      ],
+      "size_kb": 100.9,
+      "draft_seconds": 0.2,
+      "vet_seconds": 8.2,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "marathon-record",
+      "topic": "Sport",
+      "csv": "stories/data/marathon-record.csv",
+      "title": "The marathon record fell below two hours",
+      "theme": "brutalist",
+      "mode": "slides",
+      "source": "Wikipedia, Marathon world record progression",
+      "about": "The men's marathon world record in minutes, 1908 to 2026",
+      "command": "dstory draft marathon-record.csv --title \"The marathon record fell below two hours\" --source \"Wikipedia, Marathon world record progression\" --theme brutalist --mode slides --vendor",
+      "offline": true,
+      "rows": 34,
+      "columns": 2,
+      "scenes": 1,
+      "claims": 2,
+      "charts": [
+        "line-reveal"
+      ],
+      "headlines": [
+        "Record minutes fell 32% between 1908 and 2026"
+      ],
+      "size_kb": 409.4,
+      "draft_seconds": 1.0,
+      "vet_seconds": 15.5,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "co2-per-person",
+      "topic": "Climate",
+      "csv": "evidence/data/co2-per-person-2023.csv",
+      "title": "An American emits 29 times what a Nigerian does",
+      "theme": "playful-pastel",
+      "mode": "scroll",
+      "source": "Our World in Data, from the Global Carbon Project",
+      "about": "CO2 emissions per person in eight countries, 2023",
+      "command": "dstory draft co2-per-person-2023.csv --title \"An American emits 29 times what a Nigerian does\" --source \"Our World in Data, from the Global Carbon Project\" --theme playful-pastel --vendor",
+      "offline": true,
+      "rows": 8,
+      "columns": 2,
+      "scenes": 1,
+      "claims": 2,
+      "charts": [
+        "bar-steps"
+      ],
+      "headlines": [
+        "United States leads on tonnes co2 per person"
+      ],
+      "size_kb": 407.7,
+      "draft_seconds": 0.9,
+      "vet_seconds": 8.2,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": [
+            "viewport 768x1024: in scene 'scene-rank', the label \"Germa…\" is shortened although \"Germany\" fits — copy the recipe again with `dstory scene <project> scene-rank --from bar-steps --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (fixed in 0.15.11)."
+          ]
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "life-expectancy-g7",
+      "topic": "Health",
+      "csv": "evidence/data/life-expectancy-g7.csv",
+      "title": "Japan went from last to first",
+      "theme": "editorial-noir",
+      "mode": "scroll",
+      "source": "Our World in Data, from the UN and the Human Mortality Database",
+      "about": "Life expectancy in the G7, 1960 and 2023",
+      "command": "dstory draft life-expectancy-g7.csv --title \"Japan went from last to first\" --source \"Our World in Data, from the UN and the Human Mortality Database\" --theme editorial-noir",
+      "offline": false,
+      "rows": 7,
+      "columns": 3,
+      "scenes": 1,
+      "claims": 2,
+      "charts": [
+        "slope-chart"
+      ],
+      "headlines": [
+        "Japan rose 25% between 1960 and 2023, the biggest shift of any country"
+      ],
+      "size_kb": 102.8,
+      "draft_seconds": 0.2,
+      "vet_seconds": 9.5,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    }
+  ]
+}
