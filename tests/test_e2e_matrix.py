@@ -896,3 +896,63 @@ def test_the_byline_has_a_dot_only_between_two_things(pw, tmp_path, mode, author
     assert not errors, errors
     assert got["hero"].replace(" \n", "\n") == hero
     assert got["credits"] == credits
+
+
+# ---- the hero's scroll cue sits in the hero's corner, clear of the text ----
+#
+# The cue was placed against the hero's text block, not the hero. With a deck
+# or a byline it landed in the gap above them by luck; with a title only it
+# was printed over the title's last line (found on 2026-12-15, building the
+# live cookbook gallery).
+
+CUE_JS = r"""() => {
+  const box = e => e.getBoundingClientRect();
+  const cue = document.querySelector(".hero__scrollcue");
+  const hero = box(document.querySelector(".hero"));
+  const shown = getComputedStyle(cue).display !== "none";
+  const c = box(cue);
+  const texts = [...document.querySelectorAll(".hero__eyebrow, .hero__headline, .hero__deck, .hero__byline")]
+    .filter(e => e.textContent.trim());
+  const over = texts.filter(e => { const t = box(e);
+    return c.left < t.right && t.left < c.right && c.top < t.bottom && t.top < c.bottom; })
+    .map(e => e.className);
+  const h = box(document.querySelector(".hero__headline"));
+  const top = document.elementFromPoint((h.left + h.right) / 2, (h.top + h.bottom) / 2);
+  return { shown, over, fromBottom: Math.round(hero.bottom - c.bottom), fromLeft: Math.round(c.left - hero.left),
+           inside: c.top >= hero.top && c.bottom <= hero.bottom + 1,
+           headlineOnTop: !!top && top.classList.contains("hero__headline") };
+}"""
+
+
+@pytest.mark.parametrize("width, height", [(1280, 900), (390, 800), (844, 390)])
+@pytest.mark.parametrize("extras", [
+    {},                                                     # a title and nothing else
+    {"published": "2026-12-15"},                            # what `dstory draft` writes
+    {"deck": "A deck that runs to a second line on a phone, as decks do.",
+     "author": "A. Writer", "published": "2026-12-15", "subtitle": "An eyebrow"},
+])
+def test_the_scroll_cue_never_sits_on_the_hero_text(pw, tmp_path, extras, width, height):
+    meta = {"title": "A title that is long enough to wrap onto a second line", "mode": "scroll",
+            "sources": [{"name": "Test data"}], **extras}
+    story = {"meta": meta, "scenes": [SCENES[5]], "datasets": {}}
+    html = build(story, tmp_path / "p", scenes={"s-custom": JS["s-custom"]}, vendor=True,
+                 check_claims=False).html
+    page, errors = _open(pw, html)
+    page.set_viewport_size({"width": width, "height": height})
+    page.evaluate("window.scrollTo(0, 0)")
+    # let the hero's entrance settle: its lines slide up into place
+    page.evaluate("Promise.all([...document.querySelectorAll('.hero__inner > *')]"
+                  ".flatMap(e => e.getAnimations()).filter(a => a.effect && "
+                  "a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished))")
+    page.wait_for_timeout(1200)
+    got = page.evaluate(CUE_JS)
+    got["boxes"] = page.evaluate(
+        "[...document.querySelectorAll('.hero, .hero__inner, .hero__byline, .hero__scrollcue')]"
+        ".map(e => [e.className, Math.round(e.getBoundingClientRect().top), "
+        "Math.round(e.getBoundingClientRect().bottom)])")
+    page.close()
+    assert not errors, errors
+    assert got["shown"] and got["inside"], got
+    assert got["over"] == [], got                       # never printed over the text
+    assert 8 <= got["fromBottom"] <= 40 and got["fromLeft"] <= 40, got   # the hero's corner
+    assert got["headlineOnTop"], got                    # the text still paints above the background

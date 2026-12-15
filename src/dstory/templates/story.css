@@ -86,7 +86,11 @@ body.story-mode--slides .progress-rail { display: none; }
     color-mix(in srgb, var(--bg) 80%, transparent));
 }
 .hero__inner {
-  position: relative;
+  /* Not positioned, so the scroll cue inside it is placed against the hero
+     and sits in its bottom corner. z-index (it is a grid item) keeps the
+     text above the hero background. */
+  position: static;
+  z-index: 1;
   max-width: 50rem;
   text-align: left;
 }
@@ -374,6 +378,7 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   .scene--scrolly .step { min-height: 70vh; padding: 6vh 0; }
   .hero__headline { font-size: var(--step-3); }
   .hero { padding: 3rem 1.25rem; }
+  .hero__scrollcue { bottom: 1.25rem; left: 1.25rem; }
 }
 
 /* ---------- slides mode (meta.mode === "slides") ---------- */

@@ -17,6 +17,7 @@ KNOWN = {
     }),
     'story.css': frozenset({
         '075b19990ea33ed3',
+        '32bcaf218f23139d',
         '86ed725ee0dd8e11',
         '93d67da336a7930f',
         'a57550a3a974da87',

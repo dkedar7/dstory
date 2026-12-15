@@ -37,6 +37,10 @@ All notable changes to `dstory` are documented here. This project adheres to
   is dates when its name says so (year, date, period, and now Jahr, année,
   año, anno, jaar) or when it holds three or more years no more than 25
   apart; a column named for a year ("2023") never is.
+- The hero's "Scroll" cue sits in the bottom corner of the hero. It was
+  placed against the text block, so a story with a title and no deck, author
+  or date had the cue printed over the last line of its title. Stories with
+  a byline were spared by luck: the cue landed in the gap above it.
 - A source written as a plain string no longer stops the build with a bare
   pydantic error (#83). `"sources": ["IEA World Energy Outlook 2024"]` is
   read as `{"name": ...}`, and a bare web address becomes the name and the
