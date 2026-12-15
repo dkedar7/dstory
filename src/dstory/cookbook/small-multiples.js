@@ -51,7 +51,8 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
     return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
   };
-  const gapX = 24, gapY = 36, cellH = 120, MIN_CELL = 120;
+  const gapX = 24, MIN_CELL = 120;
+  let gapY = 36, cellH = 120;
   let cols = cfg.columns || Math.min(4, Math.ceil(Math.sqrt(names.length)));
   let cellW = 170;
   const natural = cols * cellW + (cols - 1) * gapX + 16;
@@ -62,6 +63,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     cellW = Math.floor((W - 16 - (cols - 1) * gapX) / cols);
   }
   const rowsN = Math.ceil(names.length / cols);
+  // In slides mode the chart card gets the height the text leaves, and the
+  // SVG is fitted into it. Seven panels on a phone are four rows, taller
+  // than the card, so the fit shrank the labels to 6.7 px. Draw the rows
+  // short enough to fit instead: the labels keep their size.
+  const card = mount.closest(".scene__graphic");
+  if (card && document.body.classList.contains("story-mode--slides")) {
+    const cs = getComputedStyle(card);
+    let room = card.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    for (const el of card.children) if (el !== mount && !el.contains(mount)) room -= el.offsetHeight;
+    if (room > 0 && rowsN * cellH + (rowsN - 1) * gapY + 24 > room) {
+      gapY = 28;
+      cellH = Math.max(64, Math.floor((room - 24 - (rowsN - 1) * gapY) / rowsN));
+    }
+  }
   const H = rowsN * cellH + (rowsN - 1) * gapY + 24;
 
   const svg = d3.select(mount).append("svg")

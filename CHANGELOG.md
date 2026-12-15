@@ -37,6 +37,13 @@ All notable changes to `dstory` are documented here. This project adheres to
   is dates when its name says so (year, date, period, and now Jahr, année,
   año, anno, jaar) or when it holds three or more years no more than 25
   apart; a column named for a year ("2023") never is.
+- Small multiples keep their text size in slides mode on a phone. Seven
+  panels on a 390 px screen are four rows, taller than the slide's chart
+  card, so the chart was shrunk to fit and its labels printed 6.7 px tall:
+  `dstory draft --mode slides` wrote a story that failed its own vet. The
+  `small-multiples` recipe now draws rows short enough to fit the card. To
+  get it in an existing project: `dstory scene <project> <scene> --from
+  small-multiples --force`.
 - The hero's "Scroll" cue sits in the bottom corner of the hero. It was
   placed against the text block, so a story with a title and no deck, author
   or date had the cue printed over the last line of its title. Stories with

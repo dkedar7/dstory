@@ -956,3 +956,60 @@ def test_the_scroll_cue_never_sits_on_the_hero_text(pw, tmp_path, extras, width,
     assert got["over"] == [], got                       # never printed over the text
     assert 8 <= got["fromBottom"] <= 40 and got["fromLeft"] <= 40, got   # the hero's corner
     assert got["headlineOnTop"], got                    # the text still paints above the background
+
+
+# ---- small multiples in slides mode, on a phone ----------------------------
+#
+# Seven panels on a 390 px screen are four rows. In slides mode the chart card
+# has only the height the text leaves, so the SVG was fitted into it and its
+# labels printed 6.7 px tall: `dstory draft --mode slides` wrote a story that
+# failed its own vet (found on 2026-12-15, drafting G7 inflation).
+
+PANELS_JS = r"""() => {
+  const svg = document.querySelector('[data-mount="scene-panels"] svg');
+  const box = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const scale = Math.min(box.width / vb.width, box.height / vb.height);
+  const sizes = [...svg.querySelectorAll("text")].filter(t => t.textContent.trim())
+    .map(t => parseFloat(getComputedStyle(t).fontSize) * scale);
+  const card = svg.closest(".scene__graphic").getBoundingClientRect();
+  return { scale: +scale.toFixed(3), smallest: +Math.min(...sizes).toFixed(1), texts: sizes.length,
+           panels: svg.querySelectorAll("path").length,
+           inCard: box.bottom <= card.bottom + 1 && box.top >= card.top - 1,
+           onScreen: card.bottom <= innerHeight + 1 };
+}"""
+
+
+@pytest.mark.parametrize("mode", ["slides", "scroll"])
+@pytest.mark.parametrize("panels", [4, 7, 9])
+@pytest.mark.parametrize("width, height", [(390, 844), (1280, 800)])
+def test_small_multiples_keep_their_text_size(pw, tmp_path, mode, panels, width, height):
+    names = ["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States",
+             "Spain", "Australia"][:panels]
+    rows = [{"year": 2019 + i, "country": c, "rate": round(1 + ((i * 7 + k * 3) % 9) - k * 0.3, 1)}
+            for k, c in enumerate(names) for i in range(6)]
+    story = {"meta": {"title": "Panels", "mode": mode, "sources": [{"name": "Test data"}]},
+             "datasets": {"d": rows},
+             "scenes": [{"id": "scene-panels", "kind": "simple", "dataset": "d",
+                         "headline": "Every country but Japan peaked in 2022",
+                         "commentary": "All panels share one scale; the darker rule in each panel is zero.",
+                         "alt": "Small multiples of a rate by country.",
+                         "config": {"x": "year", "series": "country", "y": "rate"}}]}
+    html = build(story, tmp_path / "p", vendor=True, check_claims=False,
+                 scenes={"scene-panels": recipe_js("small-multiples", "scene-panels")}).html
+    page = pw.new_page(viewport={"width": width, "height": height})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    page.goto(html.as_uri() + ("#slide-2" if mode == "slides" else ""), wait_until="load")
+    page.wait_for_selector('[data-mount="scene-panels"] svg', state="attached", timeout=15000)
+    if mode == "scroll":
+        page.evaluate("document.querySelector('[data-mount=\"scene-panels\"]').scrollIntoView()")
+    page.wait_for_timeout(900)
+    got = page.evaluate(PANELS_JS)
+    page.close()
+    assert not errors, errors
+    assert got["panels"] >= panels and got["texts"] >= panels, got
+    assert got["smallest"] >= 9, got                    # the vetter fails under 8 px
+    if mode == "slides":
+        assert got["inCard"] and got["onScreen"], got   # the whole chart is on the slide
