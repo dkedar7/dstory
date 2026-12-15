@@ -242,7 +242,7 @@ dstory init my-story --theme editorial-noir --audience general-public
 
 # 2. Add scenes: from the cookbook, a blank stub, or by hand
 dstory scene my-story scene-trend --from line-reveal
-#    ...then edit my-story/data.json (datasets, headlines, claims)
+#    ...then edit my-story/data.json (datasets, headlines, claims, sources)
 
 # 3. Preview while authoring
 dstory preview my-story
@@ -253,6 +253,16 @@ dstory bundle my-story --vendor
 
 # 5. Vet before delivery
 dstory vet my-story/dist/story.html --data my-story/data.json
+```
+
+Sources go in `meta.sources`. Each one is a name, with a link and a date if
+you have them; a plain string is read as the name:
+
+```json
+"sources": [
+  {"name": "IEA World Energy Outlook 2024", "url": "https://www.iea.org/reports/world-energy-outlook-2024", "accessed": "2026-12-01"},
+  "Ember, Global Electricity Review 2025"
+]
 ```
 
 Other commands: `dstory draft data.csv` (a vetted story from a data file, zero config), `dstory themes` (the 8 brand presets), `dstory theme my-story warm-print` (re-theme a project), `dstory upgrade my-story` (bring a project's runtime up to date), `dstory recipes` (the cookbook), `dstory --help`.
@@ -378,6 +388,15 @@ data: "between 1990 and 2024" over data that starts in 2000 is reported.
 
 Numbers are matched as written: "8.7" fits 8.716, "about 4,000" fits 4,150,
 "4.2 million" fits 4,200,000, and "43%" fits a share of 0.43.
+
+`meta.lang` decides how a number is read, as it decides how the data table
+prints one. In a German, French or Spanish story (any language that writes a
+decimal comma), "7,7" is 7.7 and "38.000" or "38 000" is 38,000; the note
+quotes the number as the reader sees it. The check also knows these
+languages' dates ("3. Oktober", "15.12.2024"), and for German, French,
+Spanish, Italian, Dutch and Portuguese their scale words ("3,2 Millionen",
+"12 mil") and hedges ("rund", "environ"). Section labels ("Kapitel 3") are
+only known in English, so list those in `plain_numbers`.
 
 Whatever is left comes back as one note from `dstory bundle`, `build()` and
 `dstory vet`, whatever the wording around it:

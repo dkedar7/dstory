@@ -5,6 +5,7 @@ schema drift at author time rather than at vet time.
 from __future__ import annotations
 
 import difflib
+import re
 from typing import Any, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -17,10 +18,25 @@ Width     = Literal["narrow", "default", "wide", "full"]
 
 
 class Source(BaseModel):
+    """One entry in meta.sources: {"name": "IEA", "url": "https://...",
+    "accessed": "2026-12-01"}. Only the name is required, and a plain string
+    is read as the name (#83)."""
     model_config = ConfigDict(extra="forbid")
     name: str
     url: Optional[str] = None
     accessed: Optional[str] = None
+
+
+def source_dict(src: Any) -> Any:
+    """A source as a dict: a plain string is its name ("IEA World Energy
+    Outlook 2024"), and a bare web address is both the name and the link.
+    Anything else is returned as it is."""
+    if not isinstance(src, str):
+        return src
+    s = src.strip()
+    if re.fullmatch(r"https?://\S+", s, re.I):
+        return {"name": s, "url": s}
+    return {"name": s}
 
 
 class A11yOptions(BaseModel):
@@ -56,6 +72,13 @@ class Meta(BaseModel):
     audience: Audience = "general-public"
     mode: Mode = "scroll"
     sources: list[Source] = Field(default_factory=list)
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _plain_string_sources(cls, v: Any) -> Any:
+        if isinstance(v, str):                 # "sources": "IEA"
+            v = [v]
+        return [source_dict(x) for x in v] if isinstance(v, list) else v
 
     # Language / direction — set on <html lang dir> at bundle time and runtime.
     # lang reaches screen readers and hyphenation; dir="rtl" flips the layout.

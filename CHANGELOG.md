@@ -5,6 +5,29 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- The number check reads numbers the way the story's language writes them
+  (#82). It used to read every number the English way, so in a German or
+  French story a wrong "7,7" (the data says 77) passed in silence, because it
+  was read as two sevens, and a correct "38.000" was reported, because it was
+  read as 38. Now `meta.lang` decides: where a language writes a decimal
+  comma, "7,7" is 7.7 and "38.000", "38 000" or "38'000" is 38,000. The
+  note quotes the number as the reader sees it. `de-CH`, `es-MX` and the
+  other regions that write a decimal point are read that way. The check also
+  knows dates written with dots ("15.12.2024", "3. Oktober") and, for German,
+  French, Spanish, Italian, Dutch and Portuguese, month names, scale words
+  ("3,2 Millionen", "12 mil"), hedges ("rund", "environ"), percent words and
+  spans of time ("in 24 Jahren"). `plain_numbers` entries are read the same
+  way. English stories are read as before, with one addition: a thin or
+  no-break space or an apostrophe between groups ("38 000", "38'000") is
+  read as a thousands mark in every language.
+- A source written as a plain string no longer stops the build with a bare
+  pydantic error (#83). `"sources": ["IEA World Energy Outlook 2024"]` is
+  read as `{"name": ...}`, and a bare web address becomes the name and the
+  link. The README now shows the full shape once, and the vetter's "no
+  sources" note gives an example.
+
 ## [0.16.0] - 2026-12-14
 
 ### Added

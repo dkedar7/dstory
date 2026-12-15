@@ -274,7 +274,10 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     if isinstance(lang, str) and lang.strip() and not LANG_TAG_RE.fullmatch(lang.strip()):
         warnings.append(f"meta.lang {lang.strip()[:40]!r} is not a language tag (e.g. 'en', "
                         "'pt-BR'), so screen readers can't use it. It was escaped as written.")
-    for i, src in enumerate(meta.get("sources") or []):
+    from .schema import source_dict
+    raw_sources = meta.get("sources") or []
+    for i, src in enumerate(raw_sources if isinstance(raw_sources, list) else [raw_sources]):
+        src = source_dict(src)
         url = src.get("url") if isinstance(src, dict) else None
         if isinstance(url, str) and url.strip() and not safe_url(url):
             warnings.append(f"meta.sources[{i}].url {url[:40]!r} is not an http(s) or mailto "
