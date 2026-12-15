@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-15
+
 ### Fixed
 
 - The number check reads numbers the way the story's language writes them
