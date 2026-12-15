@@ -85,7 +85,13 @@ function renderHero(meta) {
 function renderSources(sources = [], meta = {}) {
   const ul = document.getElementById("sources");
   if (!ul) return;
-  ul.replaceChildren(...sources.map(s => {
+  // A source may be a plain string: it is the name, and a bare web address
+  // is the link as well (#83).
+  const list = (Array.isArray(sources) ? sources : [sources]).filter(s => s != null && s !== "");
+  ul.replaceChildren(...list.map(src => {
+    const s = typeof src === "string"
+      ? (/^https?:\/\/\S+$/i.test(src.trim()) ? { name: src.trim(), url: src.trim() } : { name: src.trim() })
+      : src;
     const li = el("li");
     // Only http(s), mailto or a relative link: never javascript: or data: (#44).
     // Browsers drop tabs/newlines anywhere and leading controls, as here.

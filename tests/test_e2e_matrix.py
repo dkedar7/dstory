@@ -896,3 +896,120 @@ def test_the_byline_has_a_dot_only_between_two_things(pw, tmp_path, mode, author
     assert not errors, errors
     assert got["hero"].replace(" \n", "\n") == hero
     assert got["credits"] == credits
+
+
+# ---- the hero's scroll cue sits in the hero's corner, clear of the text ----
+#
+# The cue was placed against the hero's text block, not the hero. With a deck
+# or a byline it landed in the gap above them by luck; with a title only it
+# was printed over the title's last line (found on 2026-12-15, building the
+# live cookbook gallery).
+
+CUE_JS = r"""() => {
+  const box = e => e.getBoundingClientRect();
+  const cue = document.querySelector(".hero__scrollcue");
+  const hero = box(document.querySelector(".hero"));
+  const shown = getComputedStyle(cue).display !== "none";
+  const c = box(cue);
+  const texts = [...document.querySelectorAll(".hero__eyebrow, .hero__headline, .hero__deck, .hero__byline")]
+    .filter(e => e.textContent.trim());
+  const over = texts.filter(e => { const t = box(e);
+    return c.left < t.right && t.left < c.right && c.top < t.bottom && t.top < c.bottom; })
+    .map(e => e.className);
+  const h = box(document.querySelector(".hero__headline"));
+  const top = document.elementFromPoint((h.left + h.right) / 2, (h.top + h.bottom) / 2);
+  return { shown, over, fromBottom: Math.round(hero.bottom - c.bottom), fromLeft: Math.round(c.left - hero.left),
+           inside: c.top >= hero.top && c.bottom <= hero.bottom + 1,
+           headlineOnTop: !!top && top.classList.contains("hero__headline") };
+}"""
+
+
+@pytest.mark.parametrize("width, height", [(1280, 900), (390, 800), (844, 390)])
+@pytest.mark.parametrize("extras", [
+    {},                                                     # a title and nothing else
+    {"published": "2026-12-15"},                            # what `dstory draft` writes
+    {"deck": "A deck that runs to a second line on a phone, as decks do.",
+     "author": "A. Writer", "published": "2026-12-15", "subtitle": "An eyebrow"},
+])
+def test_the_scroll_cue_never_sits_on_the_hero_text(pw, tmp_path, extras, width, height):
+    meta = {"title": "A title that is long enough to wrap onto a second line", "mode": "scroll",
+            "sources": [{"name": "Test data"}], **extras}
+    story = {"meta": meta, "scenes": [SCENES[5]], "datasets": {}}
+    html = build(story, tmp_path / "p", scenes={"s-custom": JS["s-custom"]}, vendor=True,
+                 check_claims=False).html
+    page, errors = _open(pw, html)
+    page.set_viewport_size({"width": width, "height": height})
+    page.evaluate("window.scrollTo(0, 0)")
+    # let the hero's entrance settle: its lines slide up into place
+    page.evaluate("Promise.all([...document.querySelectorAll('.hero__inner > *')]"
+                  ".flatMap(e => e.getAnimations()).filter(a => a.effect && "
+                  "a.effect.getComputedTiming().iterations !== Infinity).map(a => a.finished))")
+    page.wait_for_timeout(1200)
+    got = page.evaluate(CUE_JS)
+    got["boxes"] = page.evaluate(
+        "[...document.querySelectorAll('.hero, .hero__inner, .hero__byline, .hero__scrollcue')]"
+        ".map(e => [e.className, Math.round(e.getBoundingClientRect().top), "
+        "Math.round(e.getBoundingClientRect().bottom)])")
+    page.close()
+    assert not errors, errors
+    assert got["shown"] and got["inside"], got
+    assert got["over"] == [], got                       # never printed over the text
+    assert 8 <= got["fromBottom"] <= 40 and got["fromLeft"] <= 40, got   # the hero's corner
+    assert got["headlineOnTop"], got                    # the text still paints above the background
+
+
+# ---- small multiples in slides mode, on a phone ----------------------------
+#
+# Seven panels on a 390 px screen are four rows. In slides mode the chart card
+# has only the height the text leaves, so the SVG was fitted into it and its
+# labels printed 6.7 px tall: `dstory draft --mode slides` wrote a story that
+# failed its own vet (found on 2026-12-15, drafting G7 inflation).
+
+PANELS_JS = r"""() => {
+  const svg = document.querySelector('[data-mount="scene-panels"] svg');
+  const box = svg.getBoundingClientRect();
+  const vb = svg.viewBox.baseVal;
+  const scale = Math.min(box.width / vb.width, box.height / vb.height);
+  const sizes = [...svg.querySelectorAll("text")].filter(t => t.textContent.trim())
+    .map(t => parseFloat(getComputedStyle(t).fontSize) * scale);
+  const card = svg.closest(".scene__graphic").getBoundingClientRect();
+  return { scale: +scale.toFixed(3), smallest: +Math.min(...sizes).toFixed(1), texts: sizes.length,
+           panels: svg.querySelectorAll("path").length,
+           inCard: box.bottom <= card.bottom + 1 && box.top >= card.top - 1,
+           onScreen: card.bottom <= innerHeight + 1 };
+}"""
+
+
+@pytest.mark.parametrize("mode", ["slides", "scroll"])
+@pytest.mark.parametrize("panels", [4, 7, 9])
+@pytest.mark.parametrize("width, height", [(390, 844), (1280, 800)])
+def test_small_multiples_keep_their_text_size(pw, tmp_path, mode, panels, width, height):
+    names = ["Canada", "France", "Germany", "Italy", "Japan", "United Kingdom", "United States",
+             "Spain", "Australia"][:panels]
+    rows = [{"year": 2019 + i, "country": c, "rate": round(1 + ((i * 7 + k * 3) % 9) - k * 0.3, 1)}
+            for k, c in enumerate(names) for i in range(6)]
+    story = {"meta": {"title": "Panels", "mode": mode, "sources": [{"name": "Test data"}]},
+             "datasets": {"d": rows},
+             "scenes": [{"id": "scene-panels", "kind": "simple", "dataset": "d",
+                         "headline": "Every country but Japan peaked in 2022",
+                         "commentary": "All panels share one scale; the darker rule in each panel is zero.",
+                         "alt": "Small multiples of a rate by country.",
+                         "config": {"x": "year", "series": "country", "y": "rate"}}]}
+    html = build(story, tmp_path / "p", vendor=True, check_claims=False,
+                 scenes={"scene-panels": recipe_js("small-multiples", "scene-panels")}).html
+    page = pw.new_page(viewport={"width": width, "height": height})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    page.goto(html.as_uri() + ("#slide-2" if mode == "slides" else ""), wait_until="load")
+    page.wait_for_selector('[data-mount="scene-panels"] svg', state="attached", timeout=15000)
+    if mode == "scroll":
+        page.evaluate("document.querySelector('[data-mount=\"scene-panels\"]').scrollIntoView()")
+    page.wait_for_timeout(900)
+    got = page.evaluate(PANELS_JS)
+    page.close()
+    assert not errors, errors
+    assert got["panels"] >= panels and got["texts"] >= panels, got
+    assert got["smallest"] >= 9, got                    # the vetter fails under 8 px
+    if mode == "slides":
+        assert got["inCard"] and got["onScreen"], got   # the whole chart is on the slide

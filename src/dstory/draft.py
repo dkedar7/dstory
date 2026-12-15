@@ -265,6 +265,10 @@ def _pct_str(p: float) -> str:
     """Magnitude of a percentage, rounded but always within the vetter's
     0.5pp tolerance of the true value."""
     mag = abs(p)
+    if 99.5 <= mag < 100:
+        # Never round up to 100: "fell 100%" says nothing is left, and a
+        # price that fell 99.91% is still a price. Cut, do not round.
+        return f"{int(mag * 10) / 10:.1f}"
     if mag >= 10:
         s = f"{mag:.0f}"
         if abs(float(s) - mag) <= 0.45:
@@ -833,7 +837,11 @@ class _Drafter:
                             f"line per {C} -- {why}")
         return True
 
-    def _slope_scene(self, C, M, wide, periods, label, share_scale: Optional[float]) -> bool:
+    def _slope_scene(self, C, M, wide, periods, label, share_scale: Optional[float],
+                     is_share: bool = True) -> bool:
+        """`share_scale` says the change is worded in percentage points;
+        `is_share` says the measure is a share of a whole (its parts sum to
+        100), which a rate such as inflation is not."""
         sid = "scene-shift"
         p0, p1 = periods[0], periods[-1]
         t0, t1 = label(p0), label(p1)
@@ -861,7 +869,14 @@ class _Drafter:
         cname = _humanize(C)
 
         def subj(lab: str) -> str:
-            return f"{lab} share" if share_scale else lab
+            if not share_scale:
+                return lab
+            if is_share:
+                return f"{lab} share"
+            # A rate, compared in points: name it ("Japan inflation rose 2.2
+            # points"), as the trend scene does. It is not a share of anything.
+            name = _humanize(M)
+            return lab if self.series_melt or name.lower() in ("value", "values") else f"{lab} {name}"
 
         def src(lab: str, rank: Optional[int] = None) -> dict[str, Any]:
             spec: dict[str, Any] = {"op": "pp" if share_scale else "pct",
@@ -1314,7 +1329,8 @@ class _Drafter:
                     planned += self._panels_scene(T.name, C, M, wide, periods, iso, label)
                 # 3. category x first/last period
                 if room() and len(periods) >= 2:
-                    planned += self._slope_scene(C, M, wide.T, periods, label, point_scale)
+                    planned += self._slope_scene(C, M, wide.T, periods, label, point_scale,
+                                                 is_share=shares)
                 # 4. a change at the top of the ranking
                 if room() and not self.series_melt:
                     planned += self._bump_scene(T.name, C, M, wide, periods, label)

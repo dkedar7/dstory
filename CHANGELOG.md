@@ -5,6 +5,55 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Fixed
+
+- The number check reads numbers the way the story's language writes them
+  (#82). It used to read every number the English way, so in a German or
+  French story a wrong "7,7" (the data says 77) passed in silence, because it
+  was read as two sevens, and a correct "38.000" was reported, because it was
+  read as 38. Now `meta.lang` decides: where a language writes a decimal
+  comma, "7,7" is 7.7 and "38.000", "38 000" or "38'000" is 38,000. The
+  note quotes the number as the reader sees it. `de-CH`, `es-MX` and the
+  other regions that write a decimal point are read that way. The check also
+  knows dates written with dots ("15.12.2024", "3. Oktober") and, for German,
+  French, Spanish, Italian, Dutch and Portuguese, month names, scale words
+  ("3,2 Millionen", "12 mil"), hedges ("rund", "environ"), percent words and
+  spans of time ("in 24 Jahren"). `plain_numbers` entries are read the same
+  way. English stories are read as before, with one addition: a thin or
+  no-break space or an apostrophe between groups ("38 000", "38'000") is
+  read as a thousands mark in every language.
+- `dstory draft` never rounds a fall up to 100%. A price that fell 99.91%
+  was written as "fell 100%", which says nothing is left; it now reads "fell
+  99.9%". `compute_claim` phrases ("decreased by 99.9%") follow the same rule.
+  Found by drafting real solar-price data for the gallery (#74).
+- `dstory draft` no longer calls a rate a share. Inflation in seven countries
+  was drafted as "Japan share rose 2.2 points"; it now reads "Japan inflation
+  rose 2.2 points". A measure is called a share when its parts sum to 100 or
+  its column says so (`share_pct`).
+- The number check no longer takes a measure for a column of years. A
+  population of 1,438 million sits in the range of years, so the check read
+  the column as dates and reported the chart's own period ("1950 (the data
+  runs 1423 to 1438)") in a story `dstory draft` had just written. A column
+  is dates when its name says so (year, date, period, and now Jahr, année,
+  año, anno, jaar) or when it holds three or more years no more than 25
+  apart; a column named for a year ("2023") never is.
+- Small multiples keep their text size in slides mode on a phone. Seven
+  panels on a 390 px screen are four rows, taller than the slide's chart
+  card, so the chart was shrunk to fit and its labels printed 6.7 px tall:
+  `dstory draft --mode slides` wrote a story that failed its own vet. The
+  `small-multiples` recipe now draws rows short enough to fit the card. To
+  get it in an existing project: `dstory scene <project> <scene> --from
+  small-multiples --force`.
+- The hero's "Scroll" cue sits in the bottom corner of the hero. It was
+  placed against the text block, so a story with a title and no deck, author
+  or date had the cue printed over the last line of its title. Stories with
+  a byline were spared by luck: the cue landed in the gap above it.
+- A source written as a plain string no longer stops the build with a bare
+  pydantic error (#83). `"sources": ["IEA World Energy Outlook 2024"]` is
+  read as `{"name": ...}`, and a bare web address becomes the name and the
+  link. The README now shows the full shape once, and the vetter's "no
+  sources" note gives an example.
+
 ## [0.16.0] - 2026-12-14
 
 ### Added

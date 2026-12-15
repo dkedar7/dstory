@@ -15,6 +15,8 @@ Misses are published, not hidden: they are the to-do list.
 
 Usage:
   uv run --extra prep python scripts/build_evidence.py            # rebuild docs/evidence/
+  uv run --extra prep python scripts/build_evidence.py --refresh  # no browser: re-run the static cases, keep the
+                                                                  # chart cases as the last full run recorded them
   uv run --extra prep python scripts/build_evidence.py --static   # no browser: static cases only, print, write nothing
   uv run --extra prep python scripts/build_evidence.py --only flip-direction
 
@@ -204,6 +206,12 @@ def c_count(ctx):     _add_sentence(ctx, "scene-shift", "All 9 countries gained.
 def c_stretch(ctx):   _add_sentence(ctx, "scene-trend", "It took 40 years.")
 
 
+# The same check in a story that is not in English (#82): "18,7" is one number.
+def c_decimal_comma(ctx):
+    ctx.story["meta"]["lang"] = "de"
+    _add_sentence(ctx, "scene-trend", "Der Wert stieg von 2,9 auf 18,7 Tonnen pro Kopf.")
+
+
 def c_unclaimed(ctx):
     s = ctx.scene("scene-panels")
     ctx.show(s["commentary"], s["commentary"] + " Wind's share doubled.")
@@ -380,6 +388,8 @@ CASES: list[Case] = [
     Case("wrong-period", "prose", "china", "The alt text gives a period the data does not cover", c_period),
     Case("wrong-count", "prose", "life", "The wrong number of countries", c_count),
     Case("wrong-stretch", "prose", "china", "A stretch of time longer than the data", c_stretch),
+    Case("wrong-decimal-comma", "prose", "china",
+         "A wrong level in a German story, written with a decimal comma", c_decimal_comma),
     # --- the data changed under the prose
     Case("data-row-edited", "data", "electricity", "One data value changed", c_row),
     Case("superlative-broken", "data", "life", "A data change makes \"the biggest\" false", c_rank),
@@ -538,6 +548,32 @@ def run_all(*, browser: bool, only: Optional[str] = None, tmp: Optional[Path] = 
             "cases": results}
 
 
+def refresh() -> dict[str, Any]:
+    """The results of the last full run, with every case that needs no
+    browser run again. For a machine that cannot hold the full run in memory,
+    and for a change that only touches static checks. A chart case that has
+    never been run needs the full run. CI re-runs every case against the
+    page either way (tests/test_evidence.py)."""
+    old = json.loads(RESULTS.read_text(encoding="utf-8"))
+    recorded = {c["id"]: c for c in old["cases"]}
+    new = run_all(browser=False)
+    fresh = {c["id"]: c for c in new["cases"]}
+    cases = []
+    for case in CASES:
+        r, was = fresh.get(case.id), recorded.get(case.id)
+        if r is None:
+            if was is None:
+                raise SystemExit(f"{case.id} needs a browser and has never been run: "
+                                 "run the full rebuild once.")
+            cases.append(was)
+        elif was and was["verdict"] == r["verdict"] and len(was["said"]) > len(r["said"]):
+            cases.append({**r, "said": was["said"]})     # the browser run said more
+        else:
+            cases.append(r)
+    return {"dstory": new["dstory"], "browser": True,
+            "stories": {**new["stories"], **old.get("stories", {})}, "cases": cases}
+
+
 def tally(cases: list[dict[str, Any]]) -> dict[str, int]:
     t = {"blocked": 0, "noted": 0, "missed": 0}
     for c in cases:
@@ -684,7 +720,15 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--static", action="store_true", help="no browser; print verdicts, write nothing")
     ap.add_argument("--only", help="run one case by id; write nothing")
+    ap.add_argument("--refresh", action="store_true",
+                    help="no browser; re-run the static cases, keep the recorded chart cases, write the page")
     args = ap.parse_args(argv)
+    if args.refresh:
+        res = refresh()
+        t = tally(res["cases"])
+        print(f"{len(res['cases'])} cases: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed")
+        write_page(res)
+        return 0
     if not args.static:
         import importlib
         ok, why = importlib.import_module("dstory.vet").browser_available()

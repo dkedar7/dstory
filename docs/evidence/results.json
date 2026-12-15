@@ -1,5 +1,5 @@
 {
-  "dstory": "0.16.0",
+  "dstory": "0.16.1",
   "browser": true,
   "stories": {
     "electricity": {
@@ -416,6 +416,20 @@
       ]
     },
     {
+      "id": "wrong-decimal-comma",
+      "group": "prose",
+      "base": "china",
+      "error": "A wrong level in a German story, written with a decimal comma",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2003, when it rose 17% from 2002. Der Wert stieg von 2,9 auf 18,7 Tonnen pro Kopf.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"18,7\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
+      ]
+    },
+    {
       "id": "data-row-edited",
       "group": "data",
       "base": "electricity",
@@ -555,7 +569,7 @@
       "verdict": "noted",
       "where": "built, with a note to the author",
       "said": [
-        "Editorial integrity: data.json meta.sources is empty — add at least one source citation.",
+        "Editorial integrity: data.json meta.sources is empty — add at least one source citation, e.g. \"sources\": [{\"name\": \"IEA World Energy Outlook 2024\", \"url\": \"https://...\"}] (a plain string works too).",
         "Editorial integrity: Scene scene-trend has no source_line — add one for stories with data."
       ]
     },

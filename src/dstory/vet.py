@@ -250,7 +250,7 @@ def _reader_fields(data: dict[str, Any]) -> Iterator[tuple[str, str]]:
     for k in ("title", "subtitle", "deck", "description", "author", "credits"):
         if isinstance(meta.get(k), str):
             yield f"meta.{k}", meta[k]
-    for i, src in enumerate(meta.get("sources") or []):
+    for i, src in enumerate(_sources(meta)):
         if isinstance(src, dict):
             for k in ("name", "note"):
                 if isinstance(src.get(k), str):
@@ -389,7 +389,7 @@ def _visible_text(data: dict[str, Any]) -> str:
     for k in ("author", "credits", "published"):
         if meta.get(k):
             parts.append(str(meta[k]))
-    for src in meta.get("sources") or []:
+    for src in _sources(meta):
         if isinstance(src, dict):
             parts += [str(src[k]) for k in ("name", "note") if src.get(k)]
     for sc in data.get("scenes", []):
@@ -422,6 +422,14 @@ def _story_prose(data: dict[str, Any]) -> str:
     # Join with ". " so unpunctuated headlines count as their own sentences
     # instead of fusing into one run-on (which would tank the score).
     return ". ".join(parts)
+
+
+def _sources(meta: dict[str, Any]) -> list[Any]:
+    """meta.sources with a plain-string source read as its name (#83)."""
+    from .schema import source_dict
+    src = meta.get("sources") or []
+    return [source_dict(x) for x in ([src] if isinstance(src, str) else src)
+            ] if isinstance(src, (list, str)) else []
 
 
 def _scene_texts(s: dict[str, Any]) -> list[str]:
@@ -1320,15 +1328,133 @@ _AGE_AFTER_RE = re.compile(r"^(?:\s*-\s*|\s+)(?:years?[\s-]olds?|years?\s+old|ye
 _AGE_RANGE_AFTER_RE = re.compile(
     r"^\s*(?:-|\u2013|to)\s*\d+(?:\s*-\s*|\s+)(?:years?[\s-]olds?|year-olds?)\b", re.I)
 _CLOCK_AFTER_RE = re.compile(r"^\s?(?:a\.m\.?|p\.m\.?|am\b|pm\b|o'clock\b)", re.I)
-_PCT_WORD_AFTER_RE = re.compile(r"^\s*(?:percent\b|per\s?cent\b|pct\b)", re.I)
+_PCT_WORD_AFTER_RE = re.compile(
+    r"^\s*(?:percent|per\s?cent|pct|prozent|pour\s?cent|por\s+cient[oa]s?|per\s?cento|"
+    r"procent|por\s+cento)(?![\w])", re.I)
 _DURATION_AFTER_RE = re.compile(
     r"^(?:\s*-\s*|\s+)(?P<u>years?|yrs?|decades?|centur(?:y|ies)|months?|quarters?|weeks?|days?)"
     r"(?![\w])", re.I)
 _DURATION_YEARS = {"year": 1.0, "yr": 1.0, "decade": 10.0, "century": 100.0, "centurie": 100.0,
                    "month": 1 / 12, "quarter": 0.25, "week": 7 / 365.25, "day": 1 / 365.25}
 _ISO_DATE_RE = re.compile(r"^\s*(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?(?:[T\s].*)?$")
-_TIME_COL_RE = re.compile(r"(?:^|[^a-z])(?:year|yr|date|period)s?(?:$|[^a-z])", re.I)
+_TIME_COL_RE = re.compile(
+    r"(?:^|[^a-z])(?:years?|yrs?|dates?|periods?|jahre?|datum|ann[e\u00e9]es?|a\u00f1os?|anos?|"
+    r"ann[oi]|jaar|jaren|fecha|p[e\u00e9]riodes?|per[i\u00ed]odos?|zeitraum)(?:$|[^a-z])", re.I)
 _CELL_NUM_RE = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
+
+
+# ---- numbers as other languages write them (#82) ----
+#
+# `meta.lang` decides how a number is read, as it decides how the data table
+# prints one: German "7,7" is seven and seven tenths and "38.000" thirty-eight
+# thousand. The story's text is rewritten to the English form character for
+# character, so every position stays put and a note can quote the number the
+# way the reader sees it.
+
+# Languages that write a decimal comma (CLDR), and the regions that do not.
+_COMMA_LANGS = frozenset(
+    "af az be bg bs ca cs da de el es et eu fi fo fr gl hr hu hy id is it ka kk lt lv mk "
+    "nb nl nn no pl pt ro ru sk sl sq sr sv tr uk uz vi".split())
+_POINT_REGIONS = {"de": {"ch", "li"}, "it": {"ch"},
+                  "es": {"mx", "us", "419", "gt", "hn", "ni", "pa", "pe", "pr", "sv", "do", "cu"}}
+_COMMA_REGIONS = {"en": {"za", "at", "be", "de", "dk", "fi", "nl", "se", "si"}}
+_THIN = "\u00a0\u202f\u2009"                  # no-break, narrow no-break and thin space
+_GROUP_MARKS = _THIN + "'\u2019"               # 38 000 and the Swiss 38'000, in any language
+_ANY_GROUPED_RE = re.compile(rf"(?<![\w.,])[1-9]\d{{0,2}}(?:[{_GROUP_MARKS}]\d{{3}})+(?!\d)")
+_COMMA_NUM_RE = re.compile(
+    r"(?<![\w.,])(?:"
+    r"(?P<en>\d{1,3}(?:,\d{3}){2,}(?:\.\d+)?)"         # 1,234,567: plainly the English way
+    rf"|(?P<int>[1-9]\d{{0,2}}(?:[.{_GROUP_MARKS} ]\d{{3}})+(?!\d)|\d+)"
+    r"(?:,(?P<dec>\d+)(?!,\d))?)(?!\d)")
+# "15.12.2024" in any language; "15.12." where a dot cannot be a decimal point.
+_DOTTED_DATE_RE = re.compile(r"(?<![\w.,])(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])\.\s?(?:1\d|20)\d\d(?!\d)")
+_DOTTED_DAY_RE = re.compile(r"(?<![\w.,])(?:0?[1-9]|[12]\d|3[01])\.\s?(?:0?[1-9]|1[0-2])\.(?:\d\d)?(?![\w])")
+_LOCAL_MONTH = (
+    r"(?:januar|februar|m\u00e4rz|april|mai|juni|juli|august|september|oktober|november|dezember|"
+    r"janvier|f\u00e9vrier|mars|avril|juin|juillet|ao\u00fbt|septembre|octobre|novembre|d\u00e9cembre|"
+    r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|sep?tiembre|octubre|noviembre|diciembre|"
+    r"gennaio|febbraio|aprile|maggio|giugno|luglio|settembre|ottobre|dicembre|"
+    r"januari|februari|maart|mei|augustus|december|"
+    r"janeiro|fevereiro|mar\u00e7o|maio|junho|julho|setembro|outubro|novembro|dezembro)")
+_LOCAL_MONTH_AFTER_RE = re.compile(rf"^(?:\.|\u00ba)?\s+(?:de\s+)?{_LOCAL_MONTH}(?![\w-])", re.I)
+_LOCAL_HEDGE_BEFORE_RE = re.compile(
+    r"(?<![\w-])(?:etwa|rund|circa|ca\.|ungef\u00e4hr|knapp|fast|nahezu|beinahe|gut|\u00fcber|unter|"
+    r"mehr\s+als|weniger\s+als|environ|pr\u00e8s\s+de|presque|plus\s+de|moins\s+de|quelque|"
+    r"un[oa]s|casi|cerca\s+de|m\u00e1s\s+de|menos\s+de|alrededor\s+de|aproximadamente|"
+    r"quasi|oltre|pi\u00f9\s+di|meno\s+di|all'incirca|ongeveer|bijna|ruim|meer\s+dan|"
+    r"minder\s+dan|zo'n|quase|mais\s+de)\s+[-\u2212]?[$\u20ac\u00a3\u00a5]?$", re.I)
+# Scale words by language ("3,2 Millionen", "12 mil"). "mil" is a thousand in
+# Spanish and a million in English slang, so each language has its own list.
+_LOCAL_SCALES: dict[str, dict[str, float]] = {
+    "de": {"tsd": 1e3, "tausend": 1e3, "mio": 1e6, "million": 1e6, "millionen": 1e6,
+           "mrd": 1e9, "milliarde": 1e9, "milliarden": 1e9, "billion": 1e12, "billionen": 1e12},
+    "fr": {"mille": 1e3, "million": 1e6, "millions": 1e6, "milliard": 1e9, "milliards": 1e9},
+    "es": {"mil millones": 1e9, "mil": 1e3, "mill\u00f3n": 1e6, "millones": 1e6,
+           "bill\u00f3n": 1e12, "billones": 1e12},
+    "it": {"mila": 1e3, "milione": 1e6, "milioni": 1e6, "miliardo": 1e9, "miliardi": 1e9},
+    "nl": {"duizend": 1e3, "miljoen": 1e6, "miljard": 1e9},
+    "pt": {"mil milh\u00f5es": 1e9, "mil": 1e3, "milh\u00e3o": 1e6, "milh\u00f5es": 1e6,
+           "bilh\u00e3o": 1e9, "bilh\u00f5es": 1e9},
+}
+_LOCAL_SCALE_RES = {
+    k: re.compile(r"^\s?(?P<w>" + "|".join(re.escape(w).replace(r"\ ", r"\s+")
+                                           for w in sorted(v, key=len, reverse=True))
+                  + r")\.?(?![\w])", re.I)
+    for k, v in _LOCAL_SCALES.items()}
+_LOCAL_DURATIONS = (
+    (r"jahrzehnt(?:e|en|s)?|d\u00e9cennies?|d[\u00e9e]cadas?|decenni[oa]?", 10.0),
+    (r"jahr(?:e|en|es|s)?|ans?|ann\u00e9es?|a\u00f1os?|ann[oi]|jaar|jaren|anos?", 1.0),
+    (r"monat(?:e|en|s)?|mois|mes(?:es)?|mes[ei]|maand(?:en)?|m\u00eas", 1 / 12),
+    (r"wochen?|semaines?|semanas?|settiman[ae]|weken|week", 7 / 365.25),
+    (r"tag(?:e|en|es|s)?|jours?|d[i\u00ed]as?|giorn[oi]|dag(?:en)?", 1 / 365.25),
+)
+_LOCAL_DURATION_RE = re.compile(
+    r"^(?:\s*-\s*|\s+)(?:" + "|".join(f"(?P<d{i}>{rx})" for i, (rx, _) in enumerate(_LOCAL_DURATIONS))
+    + r")(?![\w])", re.I)
+
+
+def _lang_parts(lang: Any) -> tuple[str, str]:
+    """("de", "ch") for "de-CH" or "de_CH"; ("", "") for no language."""
+    if not isinstance(lang, str):
+        return "", ""
+    subs = re.split(r"[-_]", lang.strip().lower())
+    return subs[0], next((x for x in subs[1:] if re.fullmatch(r"[a-z]{2}|\d{3}", x)), "")
+
+
+def decimal_comma(lang: Any) -> bool:
+    """Whether a language tag (`meta.lang`) writes a decimal comma: "de",
+    "fr", "pt-BR" do; "en", "de-CH", "es-MX" and anything unknown do not."""
+    primary, region = _lang_parts(lang)
+    if primary in _COMMA_LANGS:
+        return region not in _POINT_REGIONS.get(primary, ())
+    return region in _COMMA_REGIONS.get(primary, ())
+
+
+def _english_numbers(text: str, lang: Any) -> str:
+    """`text` with its numbers rewritten the English way, character for
+    character: "38.000" and "38 000" become "38,000", "7,7" becomes "7.7".
+    Space and apostrophe groups are read in every language; the dot as a
+    thousands mark and the decimal comma only where `lang` writes them."""
+    def grouped(m: "re.Match") -> str:
+        return re.sub(r"\D", ",", m.group())
+
+    if not decimal_comma(lang):
+        return _ANY_GROUPED_RE.sub(grouped, text)
+
+    def local(m: "re.Match") -> str:
+        if m.group("en"):
+            return m.group()
+        return re.sub(r"\D", ",", m.group("int")) + ("." + m.group("dec") if m.group("dec") else "")
+    return _COMMA_NUM_RE.sub(local, text)
+
+
+def _date_spans(text: str, lang: Any) -> list[tuple[int, int]]:
+    """Where dates written with dots sit ("15.12.2024"; "15.12." in a
+    language that cannot mean a decimal by it)."""
+    spans = [m.span() for m in _DOTTED_DATE_RE.finditer(text)]
+    if decimal_comma(lang):
+        spans += [m.span() for m in _DOTTED_DAY_RE.finditer(text)]
+    return spans
 
 
 @dataclass
@@ -1344,7 +1470,7 @@ class _World:
         return self.values[bisect.bisect_left(self.values, lo):bisect.bisect_right(self.values, hi)]
 
 
-def _dataset_world(rows: Any) -> tuple[set[float], list[float]]:
+def _dataset_world(rows: Any, lang: Any = None) -> tuple[set[float], list[float]]:
     """(numbers a dataset can account for, its points in time as years).
 
     A dataset accounts for every cell, every number inside a text cell or a
@@ -1366,7 +1492,8 @@ def _dataset_world(rows: Any) -> tuple[set[float], list[float]]:
             cols.setdefault(str(k), []).append(v)
     numeric: dict[str, list[float]] = {}
     for k, col in cols.items():
-        vals.update(float(m.group().replace(",", "")) for m in _CELL_NUM_RE.finditer(k))
+        vals.update(float(m.group().replace(",", ""))
+                    for m in _CELL_NUM_RE.finditer(_english_numbers(k, lang)))
         present = [v for v in col if v is not None and v != ""]
         nums = [float(v) for v in present
                 if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)]
@@ -1380,12 +1507,21 @@ def _dataset_world(rows: Any) -> tuple[set[float], list[float]]:
                              + (int(d.group(3) or 1) - 1) / 365.25)
                 vals.add(float(d.group(1)))    # the year; "01-01" accounts for nothing
                 continue
-            vals.update(float(m.group().replace(",", "")) for m in _CELL_NUM_RE.finditer(v))
+            vals.update(float(m.group().replace(",", ""))
+                        for m in _CELL_NUM_RE.finditer(_english_numbers(v, lang)))
         vals.add(float(len({json.dumps(v, sort_keys=True, default=str) for v in present})))
         if nums and len(nums) == len(present):
-            if all(x == int(x) and 1000 <= x <= 2200 for x in nums) and (
-                    len(set(nums)) >= 2 or _TIME_COL_RE.search(k)):
-                times += nums                  # a column of years: dates, not a measure
+            # A column of years holds dates, not a measure. A column NAMED for
+            # a year ("2023", in a wide table) holds that year's values, even
+            # when they look like years (a population of 1,438 million).
+            # Unnamed, it must look like a calendar: three or more different
+            # years, no more than 25 apart ("end": 1,423 and 1,438 does not).
+            years = sorted(set(nums))
+            if (all(x == int(x) and 1000 <= x <= 2200 for x in nums)
+                    and not re.fullmatch(r"\s*(?:1\d|2[01])\d\d\s*", k)
+                    and (_TIME_COL_RE.search(k) or (
+                        len(years) >= 3 and max(b - a for a, b in zip(years, years[1:])) <= 25))):
+                times += nums
             else:
                 numeric[k] = nums
     wide_years = [float(k) for k in cols if re.fullmatch(r"\s*(?:1\d|2[01])\d\d\s*", k)]
@@ -1450,14 +1586,36 @@ def _claim_numbers(c: dict[str, Any]) -> list[float]:
     return out
 
 
-def _number_parts(m: "re.Match", text: str) -> tuple[float, float, float, bool, bool]:
+def _local_scale(m: "re.Match", text: str, lang: Any) -> Optional[tuple[float, int]]:
+    """(the scale, where its word ends) when the number is followed by a
+    scale word of the story's language: "3,2 Millionen", "12 mil"."""
+    rx = _LOCAL_SCALE_RES.get(_lang_parts(lang)[0])
+    if rx is None or m.group("pct"):
+        return None
+    digits_end = m.end("dec") if m.group("dec") else m.end("int")
+    w = rx.match(text[digits_end:])
+    if not w:
+        return None
+    word = re.sub(r"\s+", " ", w.group("w").lower())
+    return _LOCAL_SCALES[_lang_parts(lang)[0]][word], digits_end + w.end("w")
+
+
+def _number_parts(m: "re.Match", text: str, lang: Any = None,
+                  ) -> tuple[float, float, float, bool, bool]:
     """(the number, its scale word, the last place written, hedged, percent)
-    for a _LEVEL_NUM_RE match."""
+    for a _LEVEL_NUM_RE match. `lang` adds the scale words and hedges of the
+    story's language ("rund 3,2 Millionen")."""
     mant = float(m.group("int").replace(",", "") + ("." + m.group("dec") if m.group("dec") else ""))
     scale = _LEVEL_SCALE.get((m.group("suf") or "").lower(), 1.0)
+    hedged = bool(m.group("hedge"))
+    if _lang_parts(lang)[0] not in ("", "en"):
+        local = _local_scale(m, text, lang)
+        if local:
+            scale = local[0]
+        hedged = hedged or bool(_LOCAL_HEDGE_BEFORE_RE.search(text[:m.start("int")]))
     step = 10.0 ** -len(m.group("dec") or "")
     pct = bool(m.group("pct")) or bool(_PCT_WORD_AFTER_RE.match(text[m.end():]))
-    return mant, scale, step, bool(m.group("hedge")), pct
+    return mant, scale, step, hedged, pct
 
 
 def _number_fits(parts: tuple[float, float, float, bool, bool], v: float) -> bool:
@@ -1555,9 +1713,11 @@ def _label_number(text: str, m: "re.Match") -> bool:
     return False
 
 
-def _plain_spans(text: str, plain: list[Any]) -> tuple[list[tuple[int, int]], list[float]]:
+def _plain_spans(text: str, plain: list[Any], lang: Any = None,
+                 ) -> tuple[list[tuple[int, int]], list[float]]:
     """Where the author's `plain_numbers` phrases sit in `text`, and the bare
-    numbers they listed (230 or "230" marks every 230)."""
+    numbers they listed (230 or "230" marks every 230; "38.000" is thirty-
+    eight thousand in a German story)."""
     spans: list[tuple[int, int]] = []
     bare: list[float] = []
     low = text.lower()
@@ -1567,9 +1727,13 @@ def _plain_spans(text: str, plain: list[Any]) -> tuple[list[tuple[int, int]], li
         s = str(p).strip()
         if not s:
             continue
-        if isinstance(p, (int, float)) or re.fullmatch(r"\d[\d,]*(?:\.\d+)?", s):
+        if isinstance(p, (int, float)):
+            bare.append(float(p))
+            continue
+        as_en = _english_numbers(s, lang)
+        if re.fullmatch(r"\d[\d,]*(?:\.\d+)?", as_en):
             try:
-                bare.append(float(s.replace(",", "")))
+                bare.append(float(as_en.replace(",", "")))
             except ValueError:
                 pass
             continue
@@ -1585,26 +1749,42 @@ def _overlaps(spans: list[tuple[int, int]], a: int, b: int) -> bool:
 
 
 def _unaccounted_in(text: str, world: _World, plain: list[Any],
-                    handled: list[str]) -> list[str]:
+                    handled: list[str], lang: Any = None) -> list[str]:
     """The numbers in `text` that `world` does not account for, as written.
-    `handled` are stretches another check has already judged."""
-    text = _digits(text)
-    spans, bare = _plain_spans(text, plain)
+    `handled` are stretches another check has already judged; `lang` is the
+    story's language, which decides how a number is read (#82)."""
+    seen = _digits(text)                       # what the reader sees
+    text = _english_numbers(seen, lang)        # the same, numbers the English way
+    spans, bare = _plain_spans(seen, plain, lang)
+    spans += _date_spans(seen, lang)
     for said in handled:
-        i = text.find(said)
+        i = seen.find(said)
         while said and i != -1:
             spans.append((i, i + len(said)))
-            i = text.find(said, i + 1)
+            i = seen.find(said, i + 1)
+    foreign = _lang_parts(lang)[0] not in ("", "en")
     out: list[str] = []
     for m in _LEVEL_NUM_RE.finditer(text):
         if _overlaps(spans, m.start("int"), m.end("int")):
             continue
-        parts = _number_parts(m, text)
+        parts = _number_parts(m, text, lang)
         if any(abs(parts[0] - b) < 1e-9 for b in bare) or _label_number(text, m):
             continue
-        said = m.group(0).strip()
-        if _PCT_WORD_AFTER_RE.match(text[m.end():]):
-            said += " percent"
+        after = text[m.end():]
+        if foreign and not (m.group("dec") or m.group("suf") or m.group("pct")) and (
+                len(m.group("int")) <= 2 and int(m.group("int")) <= 31
+                and _LOCAL_MONTH_AFTER_RE.match(after)):
+            continue                               # 3. Oktober, 3 de octubre
+        if foreign and re.match(r"\.?[\u00ba\u00aa]", after):
+            continue                               # 2.\u00ba trimestre: an ordinal
+        end = m.end()
+        pct_word = _PCT_WORD_AFTER_RE.match(after)
+        local = _local_scale(m, text, lang) if foreign else None
+        if pct_word:
+            end += pct_word.end()
+        elif local:
+            end = max(end, local[1])
+        said = seen[m.start():end].strip()
         year = _year_of(m)
         if year is not None:
             # A year is a date, and dates are left alone ("called it a cancer
@@ -1620,9 +1800,15 @@ def _unaccounted_in(text: str, world: _World, plain: list[Any],
                 if item not in out:
                     out.append(item)
             continue
-        d = _DURATION_AFTER_RE.match(text[m.end():])
-        if d and world.span > 0 and not (m.group("suf") or m.group("pct")):
+        unit = None
+        d = _DURATION_AFTER_RE.match(after)
+        if d:
             unit = _DURATION_YEARS[d.group("u").lower().rstrip("s")]
+        elif foreign:
+            d = _LOCAL_DURATION_RE.match(after)
+            if d:
+                unit = next(u for i, (_, u) in enumerate(_LOCAL_DURATIONS) if d.group(f"d{i}"))
+        if unit and world.span > 0 and not (m.group("suf") or m.group("pct")):
             if 0 < parts[0] * unit <= world.span * 1.05 + unit:
                 continue                               # a stretch of the time the data covers
         if _world_accounts(world, parts):
@@ -1686,6 +1872,7 @@ def unaccounted_numbers(data: dict[str, Any],
     meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
     vet_opts = meta.get("vet") if isinstance(meta.get("vet"), dict) else {}
     story_plain = vet_opts.get("plain_numbers") if isinstance(vet_opts.get("plain_numbers"), list) else []
+    lang = meta.get("lang")
     cache: dict[str, tuple[set[float], list[float]]] = {}
 
     def world_of(names: list[str], mine: list[dict[str, Any]]) -> _World:
@@ -1693,7 +1880,7 @@ def unaccounted_numbers(data: dict[str, Any],
         times: list[float] = []
         for name in dict.fromkeys(names):
             if name not in cache:
-                cache[name] = _dataset_world(datasets.get(name))
+                cache[name] = _dataset_world(datasets.get(name), lang)
             vals |= cache[name][0]
             times += cache[name][1]
         for c in mine:
@@ -1726,7 +1913,7 @@ def unaccounted_numbers(data: dict[str, Any],
             continue
         unfit, stated = _unfit_changes(text, claims, story_plain)
         said = [f'"{x}"' for x in unfit]
-        said += [x for x in _unaccounted_in(text, whole_story(), story_plain, stated)
+        said += [x for x in _unaccounted_in(text, whole_story(), story_plain, stated, lang)
                  if x not in said]
         if said:
             out.append((label, said))
@@ -1748,7 +1935,7 @@ def unaccounted_numbers(data: dict[str, Any],
         world = world_of(names, mine) if (names or mine) else whole_story()
         said: list[str] = []
         for text in texts:                 # one field at a time: a list or a date never
-            said += [x for x in _unaccounted_in(text, world, plain, handled)   # spans two
+            said += [x for x in _unaccounted_in(text, world, plain, handled, lang)   # spans two
                      if x not in said]
         if said:
             out.append((f"scene {sid!r}", said))
@@ -1973,7 +2160,9 @@ def check_editorial(html: str, data: dict[str, Any]) -> Dimension:
     if not meta.get("published"):
         r.note("data.json meta.published is empty — add a publish date.")
     if not meta.get("sources"):
-        r.note("data.json meta.sources is empty — add at least one source citation.")
+        r.note("data.json meta.sources is empty — add at least one source citation, e.g. "
+               '"sources": [{"name": "IEA World Energy Outlook 2024", "url": "https://..."}] '
+               "(a plain string works too).")
 
     for s in data.get("scenes", []):
         kind = s.get("kind", "")
@@ -2027,7 +2216,7 @@ def _check_injection(r: "Dimension", html: str, data: dict[str, Any]) -> None:
     if isinstance(css, str) and re.search(r"</style", css, re.I):
         r.fail("extra_css contains \"</style\", which would end its style block and run the "
                "rest as HTML. Remove it from data.json.")
-    for i, src in enumerate(meta.get("sources") or []):
+    for i, src in enumerate(_sources(meta)):
         url = src.get("url") if isinstance(src, dict) else None
         if isinstance(url, str) and url.strip() and not safe_url(url):
             r.fail(f"meta.sources[{i}].url {url[:60]!r} is not an http(s) or mailto link. "

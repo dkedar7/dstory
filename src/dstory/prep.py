@@ -198,6 +198,8 @@ def _resolve_unit(value: float, kind: str) -> Optional[str]:
 def _pct_phrase(pct: float) -> str:
     if pct >= 0:
         return f"increased by {pct:.1f}%"
+    if -100 < pct <= -99.95:               # never round a fall up to 100%: something is left
+        return "decreased by 99.9%"
     return f"decreased by {abs(pct):.1f}%"
 
 
