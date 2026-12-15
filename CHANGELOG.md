@@ -22,6 +22,21 @@ All notable changes to `dstory` are documented here. This project adheres to
   way. English stories are read as before, with one addition: a thin or
   no-break space or an apostrophe between groups ("38 000", "38'000") is
   read as a thousands mark in every language.
+- `dstory draft` never rounds a fall up to 100%. A price that fell 99.91%
+  was written as "fell 100%", which says nothing is left; it now reads "fell
+  99.9%". `compute_claim` phrases ("decreased by 99.9%") follow the same rule.
+  Found by drafting real solar-price data for the gallery (#74).
+- `dstory draft` no longer calls a rate a share. Inflation in seven countries
+  was drafted as "Japan share rose 2.2 points"; it now reads "Japan inflation
+  rose 2.2 points". A measure is called a share when its parts sum to 100 or
+  its column says so (`share_pct`).
+- The number check no longer takes a measure for a column of years. A
+  population of 1,438 million sits in the range of years, so the check read
+  the column as dates and reported the chart's own period ("1950 (the data
+  runs 1423 to 1438)") in a story `dstory draft` had just written. A column
+  is dates when its name says so (year, date, period, and now Jahr, année,
+  año, anno, jaar) or when it holds three or more years no more than 25
+  apart; a column named for a year ("2023") never is.
 - A source written as a plain string no longer stops the build with a bare
   pydantic error (#83). `"sources": ["IEA World Energy Outlook 2024"]` is
   read as `{"name": ...}`, and a bare web address becomes the name and the

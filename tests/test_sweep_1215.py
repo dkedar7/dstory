@@ -314,3 +314,81 @@ def test_in_a_browser_string_sources_are_listed_and_a_web_address_is_a_link(tmp_
                          ["https://ember-energy.org/data", "https://ember-energy.org/data"],
                          ["Our World in Data", "https://ourworldindata.org/"],
                          ["javascript:alert(1)", ""]], (mode, items)
+
+
+# ---- found by drafting real public data (the gallery, #74) -----------------
+
+def test_a_fall_is_never_rounded_up_to_100_percent():
+    """Solar module prices fell 99.91% in fifty years. "Fell 100%" would say
+    nothing is left."""
+    from dstory.draft import _pct_str
+    from dstory.prep import _pct_phrase
+    assert _pct_str(-99.9094) == "99.9" and _pct_str(-99.97) == "99.9" and _pct_str(99.5) == "99.5"
+    assert _pct_str(-99.4) == "99" and _pct_str(-100.0) == "100" and _pct_str(100.2) == "100"
+    assert _pct_phrase(-99.97) == "decreased by 99.9%" and _pct_phrase(-100.0) == "decreased by 100.0%"
+    assert _pct_phrase(-99.9094) == "decreased by 99.9%" and _pct_phrase(99.97) == "increased by 100.0%"
+
+
+def test_a_drafted_price_collapse_says_99_9_percent():
+    pd = pytest.importorskip("pandas")
+    rows = [{"year": y, "dollars_per_watt": v} for y, v in
+            [(1975, 132.38), (1985, 15.1), (1995, 7.2), (2005, 4.9), (2015, 0.72), (2025, 0.12)]]
+    d = dstory.draft(pd.DataFrame(rows), title="Solar power got cheap")
+    trend = d.story["scenes"][0]
+    assert "fell 99.9%" in trend["headline"] and "100%" not in trend["headline"]
+    assert vet.check_data_fidelity("", d.story).passed
+    assert left(d.story) == []
+
+
+def test_a_rate_is_not_called_a_share():
+    """Inflation is compared in points like a share, but it is not a share
+    of anything."""
+    pd = pytest.importorskip("pandas")
+    rows = [{"year": y, "country": c, "inflation_pct": v} for c, vals in
+            {"Japan": [0.5, 0.0, 2.5, 2.7], "Italy": [0.6, 1.9, 8.2, 1.0],
+             "Canada": [1.9, 3.4, 6.8, 2.4]}.items()
+            for y, v in zip([2019, 2021, 2022, 2024], vals)]
+    d = dstory.draft(pd.DataFrame(rows), title="Inflation came and went")
+    text = json.dumps(d.story["scenes"]) + json.dumps(d.story["claims"])
+    assert "share rose" not in text and "share fell" not in text and "share changed" not in text
+    shift = next(s for s in d.story["scenes"] if s["id"] == "scene-shift")
+    said = shift["headline"] + " " + (shift.get("commentary") or "")
+    assert "inflation changed least: it rose 0.4 points" in said, said
+    assert vet.check_data_fidelity("", d.story).passed
+
+
+def test_a_share_is_still_called_a_share():
+    """By its column name ("share_pct", when the parts shown do not sum to
+    100), or because the parts do sum to 100 whatever the column is called."""
+    pd = pytest.importorskip("pandas")
+    mix = [{"year": y, "fuel": f, "pct": v} for y, vals in
+           {2000: [60, 30, 10], 2012: [45, 35, 20], 2024: [20, 30, 50]}.items()
+           for f, v in zip(["Coal", "Gas", "Wind"], vals)]
+    d = dstory.draft(pd.DataFrame(mix), title="Wind took over")
+    shift = next(s for s in d.story["scenes"] if s["id"] == "scene-shift")
+    assert " share " in shift["headline"] + " " + (shift.get("commentary") or "")
+    root = Path(__file__).resolve().parent.parent
+    d = dstory.draft(pd.read_csv(root / "docs" / "evidence" / "data" / "uk-electricity.csv"),
+                     title="Britain quit coal in twelve years")
+    shift = next(s for s in d.story["scenes"] if s["id"] == "scene-shift")
+    assert shift["headline"].startswith("Coal share fell 31 points")
+
+
+def test_values_that_look_like_years_are_not_dates():
+    """A population of 1,438 million sits in the year range. The number
+    check took the column for dates and reported the chart's own period."""
+    pd = pytest.importorskip("pandas")
+    rows = [{"year": y, "country": c, "population_millions": v} for y, c, v in
+            [(1950, "China", 544), (1950, "India", 346), (1990, "China", 1153),
+             (1990, "India", 864), (2023, "China", 1423), (2023, "India", 1438)]]
+    d = dstory.draft(pd.DataFrame(rows), title="India passed China", opener=False)
+    assert left(d.story) == []
+    world = vet._dataset_world
+    assert world([{"c": "China", "end": 1423}, {"c": "India", "end": 1438}])[1] == []
+    assert world([{"c": "a", "sold": 1100}, {"c": "b", "sold": 1400}, {"c": "c", "sold": 1900}])[1] == []
+    assert world([{"c": "a", "2023": 1423}, {"c": "b", "2023": 1438}, {"c": "c", "2023": 1440}])[1] == []
+    # still dates: a column named for time, or three or more years close together
+    assert world([{"year": 2000, "v": 1}, {"year": 2024, "v": 2}])[1] == [2000.0, 2024.0]
+    assert world([{"jahr": 2000, "v": 1}, {"jahr": 2024, "v": 2}])[1] == [2000.0, 2024.0]
+    assert world([{"t": 1990, "v": 1}, {"t": 1995, "v": 2}, {"t": 2000, "v": 3}])[1] == [
+        1990.0, 1995.0, 2000.0]

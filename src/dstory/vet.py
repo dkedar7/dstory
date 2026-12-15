@@ -1337,7 +1337,9 @@ _DURATION_AFTER_RE = re.compile(
 _DURATION_YEARS = {"year": 1.0, "yr": 1.0, "decade": 10.0, "century": 100.0, "centurie": 100.0,
                    "month": 1 / 12, "quarter": 0.25, "week": 7 / 365.25, "day": 1 / 365.25}
 _ISO_DATE_RE = re.compile(r"^\s*(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?(?:[T\s].*)?$")
-_TIME_COL_RE = re.compile(r"(?:^|[^a-z])(?:year|yr|date|period)s?(?:$|[^a-z])", re.I)
+_TIME_COL_RE = re.compile(
+    r"(?:^|[^a-z])(?:years?|yrs?|dates?|periods?|jahre?|datum|ann[e\u00e9]es?|a\u00f1os?|anos?|"
+    r"ann[oi]|jaar|jaren|fecha|p[e\u00e9]riodes?|per[i\u00ed]odos?|zeitraum)(?:$|[^a-z])", re.I)
 _CELL_NUM_RE = re.compile(r"(?<![\w.])\d+(?:,\d{3})*(?:\.\d+)?")
 
 
@@ -1509,9 +1511,17 @@ def _dataset_world(rows: Any, lang: Any = None) -> tuple[set[float], list[float]
                         for m in _CELL_NUM_RE.finditer(_english_numbers(v, lang)))
         vals.add(float(len({json.dumps(v, sort_keys=True, default=str) for v in present})))
         if nums and len(nums) == len(present):
-            if all(x == int(x) and 1000 <= x <= 2200 for x in nums) and (
-                    len(set(nums)) >= 2 or _TIME_COL_RE.search(k)):
-                times += nums                  # a column of years: dates, not a measure
+            # A column of years holds dates, not a measure. A column NAMED for
+            # a year ("2023", in a wide table) holds that year's values, even
+            # when they look like years (a population of 1,438 million).
+            # Unnamed, it must look like a calendar: three or more different
+            # years, no more than 25 apart ("end": 1,423 and 1,438 does not).
+            years = sorted(set(nums))
+            if (all(x == int(x) and 1000 <= x <= 2200 for x in nums)
+                    and not re.fullmatch(r"\s*(?:1\d|2[01])\d\d\s*", k)
+                    and (_TIME_COL_RE.search(k) or (
+                        len(years) >= 3 and max(b - a for a, b in zip(years, years[1:])) <= 25))):
+                times += nums
             else:
                 numeric[k] = nums
     wide_years = [float(k) for k in cols if re.fullmatch(r"\s*(?:1\d|2[01])\d\d\s*", k)]
