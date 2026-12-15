@@ -4,7 +4,7 @@
 
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
-**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — eight stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report ·
+**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — eight stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
@@ -27,9 +27,9 @@ headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
-`dstory bundle sales` to make it yours. To see what that one command writes,
-open the [eight live stories on public data](https://dkedar7.github.io/dstory/stories/):
-each is shown next to its command. The rest of this page covers authoring by
+`dstory bundle sales` to make it yours. The
+[eight live stories on public data](#live-stories-on-public-data) show what
+that one command writes, each next to its command. The rest of this page covers authoring by
 hand.
 
 ## Who is this for?
@@ -226,6 +226,10 @@ width, next to its command, its CSV, the size of the file, the time the draft
 took and its vet report. Nothing is edited by hand between the command and
 the page, and `tests/test_stories.py` runs every command again and fails when
 what it writes no longer matches the committed file.
+
+The docs site is deployed with each release, so this page and the live
+cookbook gallery are on the site from the next release. Until then they are
+in the repository: open `docs/stories/index.html` from a checkout.
 
 ```bash
 python scripts/build_stories.py       # run every command, vet in a browser, write docs/stories/

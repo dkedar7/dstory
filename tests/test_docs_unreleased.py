@@ -18,3 +18,24 @@ def test_docs_say_mcp_is_unreleased_until_it_ships():
         assert has_note is not released, (
             f"{name}: remove the 'Coming in 0.14' note now that 0.14 is out" if released
             else f"{name}: documents `dstory mcp` without saying it is not on PyPI yet")
+
+
+def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
+    """The docs site deploys from the newest release tag, so a gallery page
+    merged to main is not on the site until the next release. While its
+    CHANGELOG entry is still under [Unreleased] the README must say so next
+    to the link, and the note must go in the release commit that dates it."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    for page in ("stories",):
+        url = f"dkedar7.github.io/dstory/{page}/"
+        assert url in readme
+        waiting = url in unreleased
+        has_note = "from the next release" in readme
+        assert has_note is waiting, (
+            f"README: say that {url} is on the site from the next release" if waiting
+            else f"README: {url} is released; remove the 'from the next release' notes")
