@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory: 8 live stories on public data, one command each</title>
+<meta name="description" content="8 data stories on public data. Each is the output of one dstory draft command, embedded as the real single HTML file, with its data, build time, size and vet report.">
+<style>
+  :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 26ch; }
+  h2 { font-size: 1.5rem; line-height: 1.2; margin: 0.15rem 0 0.35rem; }
+  p { color: #333; max-width: 72ch; }
+  a { color: inherit; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .mute { color: var(--mute); }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 1rem 0 0; }
+  th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line);
+           white-space: nowrap; }
+  th { font-weight: 600; color: var(--mute); font-size: 0.78rem; text-transform: uppercase;
+       letter-spacing: 0.04em; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .story { margin: 3.5rem 0 0; padding-top: 2rem; border-top: 1px solid var(--line); }
+  .topic, .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+                   color: var(--mute); margin: 0; }
+  .about { margin: 0 0 0.9rem; }
+  pre.cmd { background: #14110f; color: #f4efe6; padding: 0.85rem 1rem; border-radius: 6px;
+            white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 1.25rem;
+            font-size: 0.92rem; }
+  .cols { display: grid; grid-template-columns: minmax(0, 22rem) minmax(0, 1fr); gap: 1.75rem;
+          align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  dl { margin: 0 0 1.1rem; font-size: 0.92rem; }
+  dt { font-weight: 600; margin-top: 0.6rem; }
+  dd { margin: 0; color: #333; }
+  ul.heads, ul.dims { margin: 0.3rem 0 1rem; padding-left: 1.1rem; font-size: 0.92rem; }
+  ul.dims { list-style: none; padding-left: 0; }
+  .ok { display: inline-block; width: 1.1rem; font-weight: 700; }
+  details { font-size: 0.88rem; color: #333; }
+  details ul { padding-left: 1.1rem; }
+  .bar { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 0.5rem; flex-wrap: wrap; }
+  .bar button { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.7rem; border-radius: 999px;
+                border: 1px solid #bbb3a6; background: #fff; color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .bar a { font-size: 0.85rem; margin-left: auto; }
+  .frame { border: 1px solid #bbb3a6; border-radius: 8px; overflow: hidden; background: #fff;
+           height: 640px; max-width: 100%; }
+  .frame.phone { width: 390px; height: 720px; margin: 0 auto; border-radius: 22px; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  footer { margin: 4rem 0 0; color: var(--mute); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>8 stories on public data, one command each</h1>
+<p>Every story below is what <code>dstory draft</code> wrote from a small public CSV: the charts it
+picked, the headlines, the alt text, the data table under each chart and the claims the vetter
+checks. Nobody edited anything between the command and this page. Each story is embedded as the
+real file, so you can scroll it here, switch it to a phone width, or open it on its own.</p>
+<p>You can check all of it. The data is linked, the command is shown, and
+<a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_stories.py">scripts/build_stories.py</a>
+rebuilds this page from scratch. A test runs every command again and fails if what it writes no
+longer matches the file here.</p>
+<p>The stories use 8 of the bundled themes and both modes (scroll and slides). Together
+the 8 files weigh 1515 KB.</p>
+
+<div class="scroll"><table>
+<thead><tr><th>Story</th><th>Topic</th><th>Theme</th><th>Mode</th><th>Scenes</th><th>Claims</th>
+<th>Size</th><th>Draft time</th><th>Vet</th></tr></thead>
+<tbody>
+<tr><td><a href='#britain-quit-coal'>Britain quit coal in twelve years</a></td><td>Energy</td><td>warm-print</td><td>scroll</td><td class='num'>3</td><td class='num'>3</td><td class='num'>128 KB</td><td class='num'>0.3 s</td><td>PASS</td></tr>
+<tr><td><a href='#solar-got-cheap'>Solar power got cheap</a></td><td>Prices</td><td>data-fi</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>102 KB</td><td class='num'>0.2 s</td><td>PASS</td></tr>
+<tr><td><a href='#inflation-came-and-went'>Inflation came and went</a></td><td>Prices</td><td>scientific-bright</td><td>slides</td><td class='num'>4</td><td class='num'>4</td><td class='num'>137 KB</td><td class='num'>0.3 s</td><td>PASS</td></tr>
+<tr><td><a href='#births-per-woman'>South Korea&#x27;s birth rate fell furthest</a></td><td>Population</td><td>minimal-light</td><td>scroll</td><td class='num'>3</td><td class='num'>4</td><td class='num'>127 KB</td><td class='num'>0.3 s</td><td>PASS</td></tr>
+<tr><td><a href='#renewable-electricity'>Denmark&#x27;s electricity went renewable</a></td><td>Energy</td><td>tech-glow</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>101 KB</td><td class='num'>0.2 s</td><td>PASS</td></tr>
+<tr><td><a href='#marathon-record'>The marathon record fell below two hours</a></td><td>Sport</td><td>brutalist</td><td>slides</td><td class='num'>1</td><td class='num'>2</td><td class='num'>409 KB</td><td class='num'>1.0 s</td><td>PASS</td></tr>
+<tr><td><a href='#co2-per-person'>An American emits 29 times what a Nigerian does</a></td><td>Climate</td><td>playful-pastel</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>408 KB</td><td class='num'>0.9 s</td><td>PASS</td></tr>
+<tr><td><a href='#life-expectancy-g7'>Japan went from last to first</a></td><td>Health</td><td>editorial-noir</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>103 KB</td><td class='num'>0.2 s</td><td>PASS</td></tr>
+</tbody></table></div>
+
+<section id="britain-quit-coal" class="story">
+  <p class="topic">Energy &middot; warm-print &middot; scroll</p>
+  <h2>Britain quit coal in twelve years</h2>
+  <p class="about">Share of UK electricity by source, 2000 to 2024. Source: Our World in Data, from Ember and the Energy Institute.</p>
+  <pre class="cmd"><code>dstory draft uk-electricity.csv --title &quot;Britain quit coal in twelve years&quot; --source &quot;Our World in Data, from Ember and the Energy Institute&quot; --theme warm-print</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../evidence/data/uk-electricity.csv">uk-electricity.csv</a>, 125 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>3 scenes (line-reveal, small-multiples, slope-chart), 3 checked claims</dd>
+        <dt>File</dt><dd><a href="britain-quit-coal.html">britain-quit-coal.html</a>, 128 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.3 s. Vetted in 10.1 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Gas share fell 8.9 points between 2000 and 2024</li><li>Share by source from 2000 to 2024, one panel each</li><li>Coal share fell 31 points between 2000 and 2024, the biggest shift of any source</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="britain-quit-coal.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="britain-quit-coal.html" loading="lazy" title="Britain quit coal in twelve years: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="solar-got-cheap" class="story">
+  <p class="topic">Prices &middot; data-fi &middot; scroll</p>
+  <h2>Solar power got cheap</h2>
+  <p class="about">Average price of solar modules in 2025 US dollars per watt, 1975 to 2025. Source: Our World in Data, from IRENA and others.</p>
+  <pre class="cmd"><code>dstory draft solar-module-prices.csv --title &quot;Solar power got cheap&quot; --source &quot;Our World in Data, from IRENA and others&quot; --theme data-fi</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/solar-module-prices.csv">solar-module-prices.csv</a>, 51 rows, 2 columns</dd>
+        <dt>What it wrote</dt><dd>1 scene (line-reveal), 2 checked claims</dd>
+        <dt>File</dt><dd><a href="solar-got-cheap.html">solar-got-cheap.html</a>, 102 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.2 s. Vetted in 9.3 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Dollars per watt fell 99.9% between 1975 and 2025</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="solar-got-cheap.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="solar-got-cheap.html" loading="lazy" title="Solar power got cheap: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="inflation-came-and-went" class="story">
+  <p class="topic">Prices &middot; scientific-bright &middot; slides</p>
+  <h2>Inflation came and went</h2>
+  <p class="about">Consumer price inflation in the G7, percent a year, 2019 to 2024. Source: Our World in Data, from the IMF via the World Bank.</p>
+  <pre class="cmd"><code>dstory draft g7-inflation.csv --title &quot;Inflation came and went&quot; --source &quot;Our World in Data, from the IMF via the World Bank&quot; --theme scientific-bright --mode slides</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/g7-inflation.csv">g7-inflation.csv</a>, 42 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>4 scenes (line-reveal, small-multiples, slope-chart, bump-chart), 4 checked claims</dd>
+        <dt>File</dt><dd><a href="inflation-came-and-went.html">inflation-came-and-went.html</a>, 137 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.3 s. Vetted in 15.9 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Italy inflation rose 0.4 points between 2019 and 2024</li><li>Every country but Japan peaked in 2022</li><li>Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country</li><li>United Kingdom overtook Canada to rank first by 2024</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="inflation-came-and-went.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="inflation-came-and-went.html" loading="lazy" title="Inflation came and went: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="births-per-woman" class="story">
+  <p class="topic">Population &middot; minimal-light &middot; scroll</p>
+  <h2>South Korea&#x27;s birth rate fell furthest</h2>
+  <p class="about">Births per woman in six countries, 1960 to 2023. Source: Our World in Data, from the UN and the Human Fertility Database.</p>
+  <pre class="cmd"><code>dstory draft births-per-woman.csv --title &quot;South Korea&#x27;s birth rate fell furthest&quot; --source &quot;Our World in Data, from the UN and the Human Fertility Database&quot; --theme minimal-light</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/births-per-woman.csv">births-per-woman.csv</a>, 84 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>3 scenes (line-reveal, small-multiples, slope-chart), 4 checked claims</dd>
+        <dt>File</dt><dd><a href="births-per-woman.html">births-per-woman.html</a>, 127 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.3 s. Vetted in 10.2 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Nigeria births per woman fell 30% between 1960 and 2023</li><li>Every country fell between 1960 and 2023</li><li>South Korea fell 88% between 1960 and 2023, the biggest shift of any country</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="births-per-woman.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="births-per-woman.html" loading="lazy" title="South Korea&#x27;s birth rate fell furthest: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="renewable-electricity" class="story">
+  <p class="topic">Energy &middot; tech-glow &middot; scroll</p>
+  <h2>Denmark&#x27;s electricity went renewable</h2>
+  <p class="about">Share of electricity from renewables in eight countries, 2000 and 2024. Source: Our World in Data, from Ember and others.</p>
+  <pre class="cmd"><code>dstory draft renewable-electricity.csv --title &quot;Denmark&#x27;s electricity went renewable&quot; --source &quot;Our World in Data, from Ember and others&quot; --theme tech-glow --compare points</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/renewable-electricity.csv">renewable-electricity.csv</a>, 8 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>1 scene (range-dots), 2 checked claims</dd>
+        <dt>File</dt><dd><a href="renewable-electricity.html">renewable-electricity.html</a>, 101 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.2 s. Vetted in 8.2 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Denmark rose 74 points between 2000 and 2024, the biggest shift of any country</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="renewable-electricity.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="renewable-electricity.html" loading="lazy" title="Denmark&#x27;s electricity went renewable: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="marathon-record" class="story">
+  <p class="topic">Sport &middot; brutalist &middot; slides</p>
+  <h2>The marathon record fell below two hours</h2>
+  <p class="about">The men&#x27;s marathon world record in minutes, 1908 to 2026. Source: Wikipedia, Marathon world record progression.</p>
+  <pre class="cmd"><code>dstory draft marathon-record.csv --title &quot;The marathon record fell below two hours&quot; --source &quot;Wikipedia, Marathon world record progression&quot; --theme brutalist --mode slides --vendor</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/marathon-record.csv">marathon-record.csv</a>, 34 rows, 2 columns</dd>
+        <dt>What it wrote</dt><dd>1 scene (line-reveal), 2 checked claims</dd>
+        <dt>File</dt><dd><a href="marathon-record.html">marathon-record.html</a>, 409 KB, one file. Opens with no network: the chart libraries are inside the file (<code>--vendor</code>). Only the web fonts are fetched; without them the system's fonts stand in.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 1.0 s. Vetted in 15.5 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Record minutes fell 32% between 1908 and 2026</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="marathon-record.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="marathon-record.html" loading="lazy" title="The marathon record fell below two hours: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="co2-per-person" class="story">
+  <p class="topic">Climate &middot; playful-pastel &middot; scroll</p>
+  <h2>An American emits 29 times what a Nigerian does</h2>
+  <p class="about">CO2 emissions per person in eight countries, 2023. Source: Our World in Data, from the Global Carbon Project.</p>
+  <pre class="cmd"><code>dstory draft co2-per-person-2023.csv --title &quot;An American emits 29 times what a Nigerian does&quot; --source &quot;Our World in Data, from the Global Carbon Project&quot; --theme playful-pastel --vendor</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../evidence/data/co2-per-person-2023.csv">co2-per-person-2023.csv</a>, 8 rows, 2 columns</dd>
+        <dt>What it wrote</dt><dd>1 scene (bar-steps), 2 checked claims</dd>
+        <dt>File</dt><dd><a href="co2-per-person.html">co2-per-person.html</a>, 408 KB, one file. Opens with no network: the chart libraries are inside the file (<code>--vendor</code>). Only the web fonts are fetched; without them the system's fonts stand in.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.9 s. Vetted in 8.2 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>United States leads on tonnes co2 per person</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly <span class='mute'>&middot; 1 note</span></li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      <details><summary>1 note from the vetter</summary><ul><li>Renders correctly: viewport 768x1024: in scene &#x27;scene-rank&#x27;, the label &quot;Germa…&quot; is shortened although &quot;Germany&quot; fits — copy the recipe again with `dstory scene &lt;project&gt; scene-rank --from bar-steps --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (fixed in 0.15.11).</li></ul></details>
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="co2-per-person.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="co2-per-person.html" loading="lazy" title="An American emits 29 times what a Nigerian does: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="life-expectancy-g7" class="story">
+  <p class="topic">Health &middot; editorial-noir &middot; scroll</p>
+  <h2>Japan went from last to first</h2>
+  <p class="about">Life expectancy in the G7, 1960 and 2023. Source: Our World in Data, from the UN and the Human Mortality Database.</p>
+  <pre class="cmd"><code>dstory draft life-expectancy-g7.csv --title &quot;Japan went from last to first&quot; --source &quot;Our World in Data, from the UN and the Human Mortality Database&quot; --theme editorial-noir</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../evidence/data/life-expectancy-g7.csv">life-expectancy-g7.csv</a>, 7 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>1 scene (slope-chart), 2 checked claims</dd>
+        <dt>File</dt><dd><a href="life-expectancy-g7.html">life-expectancy-g7.html</a>, 103 KB, one file. Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 0.2 s. Vetted in 9.5 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Japan rose 25% between 1960 and 2023, the biggest shift of any country</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="life-expectancy-g7.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="life-expectancy-g7.html" loading="lazy" title="Japan went from last to first: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+<p>Built with dstory 0.16.1 by <code>scripts/build_stories.py</code>; data fetched by
+<code>scripts/fetch_story_data.py</code>. Data: Our World in Data (CC BY 4.0) and Wikipedia
+(CC BY-SA 4.0). Draft time is one run on the machine that built this page, without the vet.
+See also the <a href="../evidence/index.html">vetter benchmark</a>, the
+<a href="../gallery/index.html">cookbook</a> and the <a href="../index.html">docs</a>.</p>
+</footer>
+</main>
+<script>
+  // Desktop / Phone: resize the frame around the live story.
+  document.querySelectorAll(".live").forEach(function (live) {
+    var frame = live.querySelector(".frame");
+    live.querySelectorAll("button[data-size]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        frame.classList.toggle("phone", btn.dataset.size === "phone");
+        live.querySelectorAll("button[data-size]").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b === btn));
+        });
+      });
+    });
+  });
+</script>
+</body>
+</html>

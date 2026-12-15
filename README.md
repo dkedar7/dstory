@@ -4,8 +4,9 @@
 
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
+**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — eight stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
-**[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, rendered ·
+**[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
 
@@ -26,8 +27,10 @@ headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
-`dstory bundle sales` to make it yours. The rest of this page covers authoring
-by hand.
+`dstory bundle sales` to make it yours. To see what that one command writes,
+open the [eight live stories on public data](https://dkedar7.github.io/dstory/stories/):
+each is shown next to its command. The rest of this page covers authoring by
+hand.
 
 ## Who is this for?
 
@@ -209,10 +212,31 @@ The vetter enforces the same rules for hand-written claims:
 extra (`pip install "dstory[prep]"`).
 **[See one CSV drafted in two themes](https://dkedar7.github.io/dstory/drafted/)**.
 
+### Live stories on public data
+
+**[Eight stories](https://dkedar7.github.io/dstory/stories/)**, each written
+by one `dstory draft` command from a small public CSV (Our World in Data and
+Wikipedia): UK electricity, solar module prices, G7 inflation, births per
+woman, renewable electricity, the marathon record, CO2 per person and life
+expectancy. Between them they use all eight themes, both modes and six of the
+chart recipes.
+
+The page shows each story live in a frame, which you can switch to a phone
+width, next to its command, its CSV, the size of the file, the time the draft
+took and its vet report. Nothing is edited by hand between the command and
+the page, and `tests/test_stories.py` runs every command again and fails when
+what it writes no longer matches the committed file.
+
+```bash
+python scripts/build_stories.py       # run every command, vet in a browser, write docs/stories/
+python scripts/fetch_story_data.py    # download the public data again (not needed to rebuild)
+```
+
 ## The cookbook
 
 When you want the bespoke-D3 look without writing D3 from scratch: 10 complete,
-themed, responsive scene renderers — **[see them rendered](https://dkedar7.github.io/dstory/gallery/)**.
+themed, responsive scene renderers — **[see them live](https://dkedar7.github.io/dstory/gallery/)**
+(each recipe is a real story in a frame: scroll it, hover it, tab into the chart).
 
 ```bash
 dstory recipes                                        # list: line-reveal, beeswarm, bump-chart, ...
@@ -721,7 +745,8 @@ dstory/
 │   ├── cookbook/       # 10 complete scene recipes (+ registry & demos)
 │   ├── themes/         # 8 preset brand TOMLs
 │   └── templates/      # HTML/CSS/JS skeleton copied into new projects
-├── docs/gallery/       # rendered cookbook gallery (GitHub Pages)
+├── docs/gallery/       # live cookbook gallery: every recipe as a real story (GitHub Pages)
+├── docs/stories/       # live stories on public data, one `dstory draft` command each
 ├── tests/              # pytest; browser e2e (kind × mode matrix included) skips without Chromium
 └── pyproject.toml
 ```
