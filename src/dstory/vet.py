@@ -965,6 +965,12 @@ def _ratio_mentions(text: str) -> list[tuple[str, Callable[[float], str], bool]]
     many", "by a factor of ten", "multiplied by five", "fell by half", "cut
     in half", "rose by a third". One parser for scene prose and claim text,
     so the two can never disagree about what a phrase says (#49-#51)."""
+    return [(said, judge, legacy) for _, _, said, judge, legacy in _ratio_mention_spans(text)]
+
+
+def _ratio_mention_spans(text: str) -> list[tuple[int, int, str, Callable[[float], str], bool]]:
+    """`_ratio_mentions` with where each one sits: (start, end, the words,
+    judge, legacy). Receipts link the same stretch the drift check read (#76)."""
     found: list[tuple[int, int, str, Callable[[float], str], bool]] = []
     for pattern, legacy in _RATIO_PATTERNS:
         for m in pattern.finditer(text):
@@ -1020,7 +1026,7 @@ def _ratio_mentions(text: str) -> list[tuple[str, Callable[[float], str], bool]]
     out, end = [], -1
     for start, stop, said, judge, legacy in found:
         if start >= end:
-            out.append((said, judge, legacy))
+            out.append((start, stop, said, judge, legacy))
             end = stop
     return out
 
@@ -2870,6 +2876,102 @@ LISTEN_AUDIT_JS = r"""
 # controls; for each, the vetter scrolls it to mid-screen, arms
 # POINTER_ARM_JS, clicks its centre with the mouse and reads where the click
 # landed. The armed listener stops the click, so nothing opens or plays.
+# Receipts (#76): every figure the bundle promised a receipt for is on the
+# page as a link, and each link opens a panel that fits the screen, takes the
+# keyboard focus and recomputes the claim's value. Scroll and focus are put
+# back, so the checks and screenshots after it see the page as it was.
+RECEIPTS_AUDIT_JS = r"""
+(async () => {
+  const rt = window.__DSTORY_RECEIPTS_RT__;
+  if (!rt) return null;
+  const out = { supported: !!rt.supported, marks: [], opened: [] };
+  if (!rt.supported) return out;
+  const norm = (t) => String(t || "").replace(/\s+/g, " ").trim();
+  // The scene's own words: not its chart, its data table or its source line
+  // (the table's caption repeats the headline as data.json has it).
+  const wordsOf = (section) => {
+    const copy = section.cloneNode(true);
+    const skip = ".scene-tools, details.scene-data, .scene__source, svg, canvas, script, style"
+      + (section.matches("[data-mount]") ? "" : ", [data-mount]");
+    copy.querySelectorAll(skip).forEach(n => n.remove());
+    return norm(copy.textContent);
+  };
+  rt.marks.forEach((m, i) => {
+    const link = rt.placed[i];
+    const section = document.getElementById(m.scene);
+    out.marks.push({ claim: m.claim, scene: m.scene, said: m.said,
+      placed: !!(link && link.isConnected && norm(link.textContent) === norm(m.said)),
+      onPage: !!(section && wordsOf(section).includes(norm(m.said))) });
+  });
+  const x = window.scrollX, y = window.scrollY;
+  for (const link of document.querySelectorAll(".receipt-link[data-receipt]")) {
+    const claim = link.dataset.receipt;
+    link.click();
+    await new Promise(r => setTimeout(r, 30));
+    const d = document.querySelector("dialog.receipt");
+    if (!d || !d.open || d.dataset.receiptClaim !== claim) { out.opened.push({ claim, open: false }); continue; }
+    const r = d.getBoundingClientRect();
+    out.opened.push({ claim, open: true, check: d.dataset.receiptCheck,
+      value: d.dataset.receiptValue === undefined ? null : Number(d.dataset.receiptValue),
+      fits: r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1,
+      focus: d.contains(document.activeElement),
+      rows: d.querySelectorAll(".receipt__rows tbody tr").length });
+    d.close();
+    await new Promise(r => setTimeout(r, 0));
+  }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  window.scrollTo(x, y);
+  return out;
+})()
+"""
+
+
+def _receipt_findings(audit: Any, values: dict[str, float]
+                      ) -> tuple[list[str], list[str], list[str]]:
+    """(failures, failures of this viewport's layout, notes) from one run of
+    RECEIPTS_AUDIT_JS. `values` is what each claim recomputes to in Python."""
+    if not isinstance(audit, dict) or not audit.get("supported"):
+        return [], [], []
+    fails: list[str] = []
+    layout: list[str] = []
+    notes: list[str] = []
+    for m in audit.get("marks") or []:
+        if m.get("placed"):
+            continue
+        if m.get("onPage"):
+            notes.append(f"scene {m['scene']!r}: no receipt could be attached to \"{m['said']}\" "
+                         f"(claim {m['claim']!r}), because the page lays that text out "
+                         "differently from data.json. Readers see the number without its "
+                         "proof. To leave it so on purpose, set \"a11y\": {\"receipts\": "
+                         "false} on the scene.")
+        else:
+            fails.append(f"scene {m['scene']!r} should say \"{m['said']}\" (claim "
+                         f"{m['claim']!r}), but the page does not: what the reader sees is "
+                         "not what data.json says.")
+    for o in audit.get("opened") or []:
+        cid = o.get("claim")
+        if not o.get("open"):
+            fails.append(f"the receipt for claim {cid!r} did not open.")
+            continue
+        got, want = o.get("value"), values.get(str(cid))
+        if o.get("check") == "missing" or got is None:
+            fails.append(f"the receipt for claim {cid!r} could not recompute its number in "
+                         "the browser from the data in the page.")
+        elif o.get("check") != "ok":
+            fails.append(f"the receipt for claim {cid!r} recomputes {got:g} in the browser, "
+                         "which is not what the claim states.")
+        elif want is not None and abs(got - want) > 1e-9 * max(1.0, abs(want)):
+            fails.append(f"the receipt for claim {cid!r} recomputes {got:g} in the browser; "
+                         f"the same data gives {want:g} here.")
+        elif not o.get("rows"):
+            fails.append(f"the receipt for claim {cid!r} shows no rows.")
+        if not o.get("fits"):
+            layout.append(f"the receipt for claim {cid!r} does not fit the screen.")
+        if not o.get("focus"):
+            layout.append(f"keyboard focus does not move into the receipt for claim {cid!r}.")
+    return fails, layout, notes
+
+
 POINTER_TARGETS_JS = r"""
 (() => {
   if (document.body.classList.contains('story-mode--slides')) return null;
@@ -2955,10 +3057,15 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
     renders = Dimension("Renders correctly")
     visual  = Dimension("Visual quality")
     extras: list[str] = []
+    receipt_values: dict[str, float] = {}
     try:
-        scene_recipes = _scene_recipes(html_abs.read_text(encoding="utf-8", errors="replace"))
+        html_text = html_abs.read_text(encoding="utf-8", errors="replace")
+        scene_recipes = _scene_recipes(html_text)
+        from .receipts import recomputed
+        receipt_values = recomputed(embedded_data(html_text) or {})
     except OSError:
         scene_recipes = {}
+    seen_receipts: set[str] = set()
     recipe_scenes = set(scene_recipes)
     recopy = lambda sid: recopy_hint(sid, scene_recipes.get(sid))
     extra_notes: list[str] = []
@@ -3285,6 +3392,23 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                                      f"(before={before!r}, after={after!r}, back={back!r}).")
             except Exception as e:
                 renders.note(f"viewport {w}x{h}: slides keyboard-nav check skipped — {e}")
+
+            try:
+                receipts_audit = page.evaluate(RECEIPTS_AUDIT_JS)
+            except Exception as e:
+                receipts_audit = None
+                renders.note(f"viewport {w}x{h}: receipts check skipped — {e}")
+            r_fails, r_layout, r_notes = _receipt_findings(receipts_audit, receipt_values)
+            for issue in r_fails:
+                if issue not in seen_receipts:      # the same at every width: say it once
+                    seen_receipts.add(issue)
+                    renders.fail(f"Receipts: {issue}")
+            for issue in r_layout:
+                renders.fail(f"viewport {w}x{h}: {issue}")
+            for note in r_notes:
+                if note not in seen_receipts:
+                    seen_receipts.add(note)
+                    renders.note(f"Receipts: {note}")
 
             shot = out_dir / f"{w}.png"
             try:

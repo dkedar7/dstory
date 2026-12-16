@@ -40,13 +40,15 @@ def source_dict(src: Any) -> Any:
 
 
 class A11yOptions(BaseModel):
-    """The reader-facing data layer under each chart. Every option defaults to
-    on; set one to false in meta.a11y (whole story) or scene.a11y (one scene)."""
+    """The reader-facing data layer under each chart, and the receipts on the
+    numbers in the text. Every option defaults to on; set one to false in
+    meta.a11y (whole story) or scene.a11y (one scene)."""
     model_config = ConfigDict(extra="forbid")
     table: Optional[bool] = None      # a "Data" disclosure with an accessible <table>
     download: Optional[bool] = None   # a "Download CSV" link built from the inlined rows
     explorer: Optional[bool] = None   # keyboard chart explorer + aria-live readout
     sonify: Optional[bool] = None     # a "Listen" button that plays each series as tones
+    receipts: Optional[bool] = None   # a claim's figure is a link to its rows and arithmetic (#76)
 
 
 class VetOptions(BaseModel):

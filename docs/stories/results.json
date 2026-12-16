@@ -17,6 +17,7 @@
       "columns": 3,
       "scenes": 3,
       "claims": 3,
+      "receipts": 3,
       "charts": [
         "line-reveal",
         "small-multiples",
@@ -27,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 128.2,
+      "size_kb": 154.0,
       "draft_seconds": 0.3,
-      "vet_seconds": 10.1,
+      "vet_seconds": 10.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -78,15 +79,16 @@
       "columns": 2,
       "scenes": 1,
       "claims": 2,
+      "receipts": 2,
       "charts": [
         "line-reveal"
       ],
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 101.8,
+      "size_kb": 127.5,
       "draft_seconds": 0.2,
-      "vet_seconds": 9.3,
+      "vet_seconds": 9.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -135,6 +137,7 @@
       "columns": 3,
       "scenes": 4,
       "claims": 4,
+      "receipts": 0,
       "charts": [
         "line-reveal",
         "small-multiples",
@@ -148,8 +151,8 @@
         "United Kingdom overtook Canada to rank first by 2024"
       ],
       "size_kb": 137.0,
-      "draft_seconds": 0.3,
-      "vet_seconds": 15.9,
+      "draft_seconds": 0.4,
+      "vet_seconds": 15.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -198,6 +201,7 @@
       "columns": 3,
       "scenes": 3,
       "claims": 4,
+      "receipts": 4,
       "charts": [
         "line-reveal",
         "small-multiples",
@@ -208,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest shift of any country"
       ],
-      "size_kb": 126.9,
+      "size_kb": 152.8,
       "draft_seconds": 0.3,
-      "vet_seconds": 10.2,
+      "vet_seconds": 10.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -259,15 +263,16 @@
       "columns": 3,
       "scenes": 1,
       "claims": 2,
+      "receipts": 2,
       "charts": [
         "range-dots"
       ],
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 100.9,
+      "size_kb": 126.7,
       "draft_seconds": 0.2,
-      "vet_seconds": 8.2,
+      "vet_seconds": 8.8,
       "vet": [
         {
           "name": "Renders correctly",
@@ -316,6 +321,7 @@
       "columns": 2,
       "scenes": 1,
       "claims": 2,
+      "receipts": 0,
       "charts": [
         "line-reveal"
       ],
@@ -323,8 +329,8 @@
         "Record minutes fell 32% between 1908 and 2026"
       ],
       "size_kb": 409.4,
-      "draft_seconds": 1.0,
-      "vet_seconds": 15.5,
+      "draft_seconds": 0.8,
+      "vet_seconds": 17.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -373,15 +379,16 @@
       "columns": 2,
       "scenes": 1,
       "claims": 2,
+      "receipts": 2,
       "charts": [
         "bar-steps"
       ],
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 407.7,
-      "draft_seconds": 0.9,
-      "vet_seconds": 8.2,
+      "size_kb": 433.4,
+      "draft_seconds": 0.7,
+      "vet_seconds": 8.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -432,13 +439,14 @@
       "columns": 3,
       "scenes": 1,
       "claims": 2,
+      "receipts": 2,
       "charts": [
         "slope-chart"
       ],
       "headlines": [
         "Japan rose 25% between 1960 and 2023, the biggest shift of any country"
       ],
-      "size_kb": 102.8,
+      "size_kb": 128.5,
       "draft_seconds": 0.2,
       "vet_seconds": 9.5,
       "vet": [

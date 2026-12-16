@@ -24,7 +24,9 @@ or, in a notebook, `dstory.build(pd.read_csv("sales.csv"), "sales")`.
 You get one HTML file to email or host (`--vendor` also inlines the chart
 libraries, so it works with no network). It picks the charts and writes the
 headlines from your numbers, and every number in the prose is checked against
-the data before the file is written. Every chart comes with a data table, a
+the data before the file is written. A reader can click a number in a
+headline to see the rows and the arithmetic behind it, recomputed in their
+browser (coming in 0.17). Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
 `dstory bundle sales` to make it yours. The
@@ -443,6 +445,53 @@ dataset and no claims, to its dataset; the title, the deck and text-only
 scenes, to every claim and dataset in the story. A story with no claims is
 not checked. Everything `dstory draft` writes passes with no note.
 
+### Receipts: click a number, see where it comes from
+
+*Coming in 0.17: on `main` today, on PyPI with the next release.*
+
+The figure each claim with a `from` states ("31 points", "99.9%", "halved")
+is a small dotted link in the story. Click it, or tab to it and press Enter,
+and a panel shows:
+
+- the sentence, with the figure marked;
+- the numbers it was worked out from, and the rows each one came from;
+- the arithmetic, for example `0.7 − 31.8 = −31.1 points`;
+- the result, recomputed in the reader's browser from the data inlined in the
+  page: "Recomputed in your browser just now: −31.1 points. The story writes
+  “31 points”.";
+- a button that opens the scene's data table with those rows marked.
+
+```bash
+dstory draft sales.csv        # every figure a claim states is a receipt
+```
+
+There is nothing to configure: it is on for everything `dstory draft` writes
+and for any claim built with `claim_from()`. Nothing is fetched and no library
+is added. The panel runs the claim's `from` (a few sums) over the data that is
+already in the file, the same recipe the vetter recomputes at build time.
+
+To turn it off: `"a11y": {"receipts": false}` on a scene, the same under
+`meta` for the whole story, or `--no-receipts` (`build(..., receipts=False)`)
+for one build. A custom scene draws its own text, so it hands over the element
+that shows the figure: `window.STORY.receipt?.(element, "claim-id")`. (The
+`?.` matters: a slide deck, `dstory preview` and a story with receipts off
+have no `receipt` to call, and the scene should still draw.) To name an
+operand in your own words, give it a label:
+`{"sum": "end", "where": {"source": "Coal"}, "label": "Coal's share in 2024"}`.
+
+`dstory vet` opens every receipt in a browser, at desktop, tablet and phone
+widths. Each must open, fit the screen, take the keyboard focus and recompute
+to the value its claim states. If data.json says a figure is on the page and
+the page does not show it (a script changed the headline in the browser),
+the vet fails.
+
+Receipts are in scroll stories for now; a deck is bundled exactly as before.
+A story with a receipt is about 25 KB larger; a story with none is byte for
+byte what it was. A claim that ranks ("the biggest
+shift of any source") gets the receipt of its number; the ranking is checked
+at build time and the panel says so. Slide decks, a story-wide count, a print
+version and receipts for rankings are the next milestones (#76).
+
 ## How is this different from…?
 
 | | dstory |
@@ -742,6 +791,8 @@ dstory/
 │   ├── scaffold.py     # init() — copy template + write theme.css
 │   ├── bundle.py       # bundle() — inline CSS/JS/images/data; --vendor for offline
 │   ├── vet.py          # vet() — 5-dimension report (Playwright optional)
+│   ├── receipts.py     # where each claim's figure sits in the text (the receipt links)
+│   ├── runtime/        # injected at bundle time: data panel, explorer, Listen, receipts
 │   ├── prep.py         # pandas helpers + compute_claim() (vetter-aligned)
 │   ├── cli.py          # `dstory` CLI
 │   ├── agent.py        # draft/vet/bundle/screenshot as plain JSON functions

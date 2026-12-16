@@ -39,3 +39,22 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
         assert has_note is waiting, (
             f"README: say that {url} is on the site from the next release" if waiting
             else f"README: {url} is released; remove the 'from the next release' notes")
+
+
+def test_docs_say_receipts_are_unreleased_until_they_ship():
+    """#76: the README and the docs home describe receipts while they are on
+    main and not on PyPI. The "Coming in 0.17" notes must stay until 0.17,
+    and go in the release commit."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 17)
+    for name in ("README.md", "docs/index.html"):
+        text = (root / name).read_text(encoding="utf-8").lower()
+        assert "receipts" in text
+        has_note = "coming in 0.17" in text
+        assert has_note is not released, (
+            f"{name}: remove the 'Coming in 0.17' notes now that 0.17 is out" if released
+            else f"{name}: documents receipts without saying they are not on PyPI yet")

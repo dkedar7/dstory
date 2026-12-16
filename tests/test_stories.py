@@ -103,6 +103,34 @@ def test_every_number_in_a_committed_story_is_accounted_for(slug):
     assert data["meta"]["sources"] and all(s.get("source_line") for s in data["scenes"])
 
 
+@pytest.mark.parametrize("story", bs.STORIES, ids=IDS)
+def test_every_claim_in_a_scroll_story_has_a_receipt(story):
+    """#76: with no configuration, every claim `dstory draft` wrote is a
+    link to its rows and arithmetic. Slide decks get them in milestone 2."""
+    from dstory.receipts import receipt_marks, recomputed
+    slug = story["slug"]
+    html = committed(slug)
+    data = vet.embedded_data(html)
+    marks = receipt_marks(data)
+    m = re.search(r"window\.__DSTORY_RECEIPTS__ = (\[.*?\]);\n", html, re.S)
+    assert BY[slug]["receipts"] == len(marks)
+    if story["mode"] == "slides":
+        assert marks == [] and m is None and 'data-dstory="receipts"' not in html
+        assert "receipts are in scroll stories for now" in PAGE
+        return
+    assert m and json.loads(m.group(1)) == marks          # the page carries what is computed today
+    assert {x["claim"] for x in marks} == {c["id"] for c in data["claims"]}
+    assert set(recomputed(data)) == {c["id"] for c in data["claims"]}
+    for x in marks:                                        # the link is on a number, not on prose
+        assert re.search(r"\d|halved|doubled|tripled|quadrupled", x["said"]), x
+
+
+def test_the_page_tells_a_visitor_about_receipts():
+    assert "a number with a dotted underline is a receipt" in PAGE
+    assert PAGE.count("<dt>Receipts</dt>") == len(bs.STORIES)
+    assert sum(s["receipts"] for s in RES["stories"]) >= 12
+
+
 def test_offline_stories_carry_their_libraries():
     for s in bs.STORIES:
         html = committed(s["slug"])
@@ -136,6 +164,7 @@ def test_in_a_browser_each_story_is_live_on_the_page_and_resizes_to_a_phone():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto((bs.OUT / "index.html").resolve().as_uri())
         assert page.locator("iframe").count() == len(bs.STORIES)
+        receipts_seen = 0
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         for s in offline:
             sec = page.locator(f"#{s['slug']}")
@@ -154,6 +183,19 @@ def test_in_a_browser_each_story_is_live_on_the_page_and_resizes_to_a_phone():
                 "b => b.ownerDocument.documentElement.scrollWidth <= b.ownerDocument.defaultView.innerWidth + 1")
             sec.locator("button[data-size=desktop]").click()
             assert sec.locator(".frame").bounding_box()["width"] > 600
+            # a number in the story opens its receipt, inside the frame (#76)
+            if s["mode"] == "scroll":
+                link = frame.locator(".receipt-link").first
+                link.scroll_into_view_if_needed()
+                link.click()
+                panel = frame.locator("dialog.receipt[open]")
+                panel.wait_for(timeout=5000)
+                assert "Recomputed in your browser just now" in panel.inner_text()
+                assert panel.get_attribute("data-receipt-check") == "ok"
+                assert panel.locator(".receipt__rows tbody tr").count() >= 1
+                page.keyboard.press("Escape")
+                receipts_seen += 1
+        assert receipts_seen >= 1
         page.set_viewport_size({"width": 390, "height": 800})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         # the docs home page leads here, and it too fits a phone: a call

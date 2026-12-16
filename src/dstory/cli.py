@@ -103,16 +103,20 @@ def init(slug: str, theme: str, audience: str, mode: str, title: str, overwrite:
               help="Bundle even when a claim's text contradicts its value.")
 @click.option("--no-a11y-extras", is_flag=True,
               help="Leave out the Data panel, chart explorer and Listen button.")
+@click.option("--no-receipts", is_flag=True,
+              help="Leave the numbers in the text as plain text: no link to the "
+                   "rows and arithmetic behind each claim.")
 @click.option("--no-upgrade", is_flag=True,
               help="Keep the project's story.js / story.css even when they are "
                    "untouched copies from an older dstory.")
 def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
-           no_a11y_extras: bool, no_upgrade: bool) -> None:
+           no_a11y_extras: bool, no_receipts: bool, no_upgrade: bool) -> None:
     """Bundle SLUG into a single self-contained HTML file."""
     try:
         result = bundle_story(slug, validate=not no_validate, vendor=vendor,
                               check_claims=not no_check_claims,
                               a11y_extras=not no_a11y_extras,
+                              receipts=not no_receipts,
                               upgrade=not no_upgrade)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{CROSS} Bundle failed:[/red] {escape(str(e))}")
@@ -228,12 +232,16 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
               help="Word changes in percentage points or relative percent. auto: points "
                    "for shares and for rates or percents (unemployment_rate 4.0 -> 6.0 "
                    "\"rose 2 points\"), percent otherwise.")
+@click.option("--no-receipts", is_flag=True,
+              help="Leave the numbers in the text as plain text: no link to the "
+                   "rows and arithmetic behind each claim.")
 @click.option("--no-vet", is_flag=True, help="Skip vetting the drafted story.")
 @click.option("--no-browser", is_flag=True, help="Vet with static checks only.")
 @click.option("--overwrite", is_flag=True, help="Allow writing into an existing directory.")
 def draft(data_file: str, out: str | None, title: str | None, theme: str | None, mode: str,
           audience: str, source: str | None, max_scenes: int, vendor: bool, no_opener: bool,
-          compare: str, no_vet: bool, no_browser: bool, overwrite: bool) -> None:
+          compare: str, no_receipts: bool, no_vet: bool, no_browser: bool,
+          overwrite: bool) -> None:
     """Draft a vetted story straight from a data file (CSV, TSV, JSON, Parquet, Excel).
 
     Picks the charts, writes headlines and alt text from the data, bundles one
@@ -282,7 +290,8 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
 
     try:
         result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=not no_vet,
-                       browser=False if no_browser else None, overwrite=True)
+                       browser=False if no_browser else None, overwrite=True,
+                       receipts=not no_receipts)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{CROSS} Build failed:[/red] {escape(str(e))}")
         sys.exit(1)

@@ -44,7 +44,8 @@ class ClaimDriftError(ValueError):
 
 def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
            check_claims: bool = True, a11y_extras: bool = True,
-           upgrade: bool = True, root: Optional[str | Path] = None) -> BundleResult:
+           upgrade: bool = True, root: Optional[str | Path] = None,
+           receipts: bool = True) -> BundleResult:
     """Bundle <slug>/index.html → <slug>/dist/story.html.
 
     Args:
@@ -67,6 +68,13 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 an aria-live region) and a "Listen" button that plays each
                 series as tones. Tune it with meta.a11y / scene.a11y in
                 data.json; False leaves all three out.
+        receipts: if True (default), the figure each claim with a `from`
+                states ("31 points", "99.9%", "halved") becomes a small link
+                in the text. A click shows the rows it was worked out from,
+                the arithmetic and the result, recomputed in the reader's
+                browser from the inlined data. Scroll mode only for now. Turn
+                it off for one scene with scene.a11y.receipts, for the story
+                with meta.a11y.receipts, or here.
         upgrade: if True (default), a project's story.js / story.css that are
                 untouched copies from an older dstory release are refreshed
                 to this version first, so runtime fixes reach old projects.
@@ -228,6 +236,25 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         html = (html.replace("</head>", f"{mark}\n</head>", 1) if "</head>" in html
                 else mark + html)
 
+    # 3-post-b. Receipts (#76): the figure a claim states links to its proof.
+    # Only a scroll story with a claim that can be recomputed carries the
+    # runtime; a deck, and a story with no such claim, is left as it was.
+    from .receipts import receipt_marks, runtime_wanted
+    if runtime_wanted(raw_data):
+        if receipts:
+            css, js = _receipt_assets()
+            style = f'<style data-dstory="receipts">\n{css}\n</style>'
+            html = (html.replace("</head>", f"{style}\n</head>", 1) if "</head>" in html
+                    else style + html)
+            script = (f'<script data-dstory="receipts">\nwindow.__DSTORY_RECEIPTS__ = '
+                      f'{_json_for_script(receipt_marks(raw_data))};\n{js}\n</script>')
+            cut = html.rfind("</body>")
+            html = html[:cut] + f"{script}\n" + html[cut:] if cut >= 0 else html + script
+        else:
+            mark = '<meta name="dstory:receipts" content="off">'
+            html = (html.replace("</head>", f"{mark}\n</head>", 1) if "</head>" in html
+                    else mark + html)
+
     # 3a. If data.json includes Story.extra_css, append it as a final <style>
     # block so it overrides anything in story.css. This is the supported way
     # to ship custom layout overrides without touching theme/brand CSS.
@@ -384,6 +411,13 @@ def _data_panel_assets() -> tuple[str, str]:
     parts = ("data-panel", "explorer", "listen")
     return ("\n".join(read(f"{p}.css") for p in parts),
             "\n".join(read(f"{p}.js") for p in parts))
+
+
+def _receipt_assets() -> tuple[str, str]:
+    from importlib import resources
+    base = resources.files("dstory.runtime")
+    return (base.joinpath("receipts.css").read_text(encoding="utf-8"),
+            base.joinpath("receipts.js").read_text(encoding="utf-8"))
 
 
 def _json_for_script(obj: object) -> str:

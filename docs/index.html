@@ -120,6 +120,7 @@
     <div class="group">Shipping</div>
     <a class="item" href="#vet">Vetting</a>
     <a class="item" href="#claims">Claims &amp; data fidelity</a>
+    <a class="item" href="#receipts">Receipts</a>
     <a class="item" href="#vendor">Offline bundles</a>
     <a class="item" href="#agents">From an AI assistant</a>
     <div class="group">Reference</div>
@@ -170,7 +171,9 @@ playwright install chromium</code></pre>
 <pre><code>pip install "dstory[all]" &amp;&amp; playwright install chromium
 dstory draft sales.csv            <span class="c-com"># → sales/dist/story.html</span></code></pre>
 <p><code>dstory draft</code> reads the CSV, picks the charts and writes the headlines from the
-numbers. Every number in the prose is checked against the data before the file is written.
+numbers. Every number in the prose is checked against the data before the file is written,
+and a reader can click a number in a headline to see <a href="#receipts">the rows and the
+arithmetic behind it</a>.
 Each chart ships with a data table, a CSV download, a keyboard explorer for screen readers and
 a Listen button. Add <code>--theme</code> for a look, <code>--mode slides</code> for a deck and
 <code>--vendor</code> for a file that opens with no network. In a notebook the same thing is
@@ -370,6 +373,29 @@ one: in a German or French story &ldquo;7,7&rdquo; is 7.7 and &ldquo;38.000&rdqu
 note. The <a href="evidence/index.html">vetter benchmark</a> shows which planted errors it
 catches.</p>
 
+<h3 id="receipts">Receipts: click a number, see where it comes from</h3>
+<p><em>Coming in 0.17.</em> The figure each claim with a <code>from</code> states (&ldquo;31 points&rdquo;,
+&ldquo;99.9%&rdquo;, &ldquo;halved&rdquo;) is a small dotted link in the story. Click it, or tab to
+it and press Enter, and a panel shows the sentence, the numbers and the rows they came from, the
+arithmetic, and the result recomputed in the reader&rsquo;s browser:</p>
+<pre><code>After   end where source is Coal      0.7
+Before  start where source is Coal   31.8
+0.7 &minus; 31.8 = &minus;31.1 points
+&#10003; Recomputed in your browser just now: &minus;31.1 points. The story writes &ldquo;31 points&rdquo;.</code></pre>
+<p>Nothing is fetched and there is nothing to configure: the panel runs the claim&rsquo;s
+<code>from</code> over the data that is already in the file. It is on for everything
+<code>dstory draft</code> writes.</p>
+<table>
+  <tr><td>Turn it off</td><td><code>"a11y": {"receipts": false}</code> on a scene or under <code>meta</code>; <code>--no-receipts</code>; <code>build(..., receipts=False)</code>.</td></tr>
+  <tr><td>A custom scene</td><td>Hands over the element that shows the figure: <code>window.STORY.receipt?.(element, "claim-id")</code>. Keep the <code>?.</code>: a deck, <code>dstory preview</code> and a story with receipts off have no <code>receipt</code> to call.</td></tr>
+  <tr><td>Your own words</td><td><code>"label"</code> on an operand names it in the panel: <code>{"sum": "end", "where": {"source": "Coal"}, "label": "Coal's share in 2024"}</code>.</td></tr>
+  <tr><td>The vetter</td><td>Opens every receipt in a browser at three widths: it must open, fit the screen, take keyboard focus and recompute to the claim&rsquo;s value. A figure data.json says is on the page, and the page does not show, fails.</td></tr>
+</table>
+<p>Receipts are in scroll stories for now, and add about 25 KB to a story that has one; a deck,
+and a story with no such claim, is bundled exactly as before. Slide decks, a story-wide count
+and receipts for rankings come next. Try them on the <a href="stories/index.html">live stories</a>: click a number
+with a dotted underline.</p>
+
 <h2 id="agents">Use dstory from an AI assistant</h2>
 <p><em>New in 0.14.</em></p>
 <p><code>dstory mcp</code> serves dstory to Claude Code, Claude Desktop, Cursor or
@@ -412,7 +438,7 @@ without them become fully self-contained, and the bundler tells you either way.<
   <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
-  <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks.</td></tr>
+  <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks, <code>--no-receipts</code> to leave the numbers in the text as plain text.</td></tr>
   <tr><td><code>dstory vet</code></td><td>5-dimension report — <code>--no-browser</code> for static checks only.</td></tr>
   <tr><td><code>dstory themes</code></td><td>List the 8 brand presets.</td></tr>
 </table>
