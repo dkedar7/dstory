@@ -1013,3 +1013,135 @@ def test_small_multiples_keep_their_text_size(pw, tmp_path, mode, panels, width,
     assert got["smallest"] >= 9, got                    # the vetter fails under 8 px
     if mode == "slides":
         assert got["inCard"] and got["onScreen"], got   # the whole chart is on the slide
+
+
+# ---- receipts (#76): the figure a claim states is a link, in every scene kind ----
+
+def _operand(source, year):
+    return {"sum": "value", "where": {"source": source, "year": year}}
+
+
+def _change(op, source):
+    return {"op": op, "after": _operand(source, "2024"), "before": _operand(source, "2019")}
+
+
+RECEIPT_CLAIMS = [
+    {"id": "c-simple", "scene": "r-simple", "text": "Solar output tripled between 2019 and 2024",
+     "value": 3.0, "unit": "ratio", "from": _change("ratio", "Solar")},
+    {"id": "c-lede", "scene": "r-scrolly", "text": "Coal output halved", "value": -50.0,
+     "unit": "pct", "from": _change("pct", "Coal")},
+    {"id": "c-step", "scene": "r-scrolly", "text": "Solar rose 200%.", "value": 200.0,
+     "unit": "pct", "from": _change("pct", "Solar")},
+    {"id": "c-bleed", "scene": "r-bleed", "text": "Solar reached 120 in 2024.", "value": 120.0,
+     "from": {"op": "value", "dataset": "long", "of": _operand("Solar", "2024")}},
+    {"id": "c-pinned", "scene": "r-pinned", "text": "Coal stood at 150 in 2024", "value": 150.0,
+     "from": {"op": "value", "dataset": "long", "of": _operand("Coal", "2024")}},
+    {"id": "c-vizzu", "scene": "r-vizzu", "text": "Solar made up 44% of the two in 2024.",
+     "value": 120 / 270,
+     "from": {"op": "share", "part": _operand("Solar", "2024"),
+              "whole": {"sum": "value", "where": {"year": "2024"}}}},
+    {"id": "c-custom", "scene": "r-custom", "text": "Coal fell by 150", "value": -150.0, "unit": "pp",
+     "from": {"op": "pp", "dataset": "long", "after": _operand("Coal", "2024"),
+              "before": _operand("Coal", "2019")}},
+]
+RECEIPT_SCENES = [
+    {"id": "r-simple", "kind": "simple", "dataset": "long",
+     "headline": "Solar output tripled between 2019 and 2024", "alt": "Bars.", "source_line": "Test data"},
+    {"id": "r-scrolly", "kind": "scrolly", "dataset": "long", "headline": "Coal output halved",
+     "alt": "Bars.", "source_line": "Test data",
+     "steps": [{"headline": "The other way", "commentary": "Solar rose 200%."},
+               {"headline": "And then"}]},
+    {"id": "r-bleed", "kind": "bleed", "headline": "A new high",
+     "commentary": "Solar reached 120 in 2024."},
+    {"id": "r-pinned", "kind": "pinned", "headline": "Coal stood at 150 in 2024",
+     "commentary": "It changes as you scroll."},
+    {"id": "r-vizzu", "kind": "vizzu", "dataset": "long", "headline": "Two sources",
+     "alt": "Bars by year and source.", "source_line": "Test data",
+     "series": SCENES[4]["series"],
+     "frames": [{"headline": "The mix", "commentary": "Solar made up 44% of the two in 2024.",
+                 "config": SCENES[4]["frames"][0]["config"]}]},
+    {"id": "r-custom", "kind": "custom", "headline": "Built by hand"},
+]
+RECEIPT_JS = {
+    "r-simple": PAINT % ("r-simple", "simple", "return null;"),
+    "r-scrolly": PAINT % ("r-scrolly", "scrolly", "return { onStep() {} };"),
+    "r-bleed": PAINT % ("r-bleed", "bleed", "return null;"),
+    "r-pinned": PAINT % ("r-pinned", "pinned", "return { onProgress(p) { box.dataset.p = p; } };"),
+    "r-custom": PAINT % ("r-custom", "custom",
+                         "const b = document.createElement('b'); b.textContent = '150 fewer';"
+                         " mount.append(b); window.STORY.receipt?.(b, 'c-custom');"
+                         " return null;"),
+}
+# Where each claim's figure is linked, in scroll mode.
+RECEIPT_LINKS = {"c-simple": ("r-simple", "tripled"), "c-lede": ("r-scrolly", "halved"),
+                 "c-step": ("r-scrolly", "200%"), "c-bleed": ("r-bleed", "120"),
+                 "c-pinned": ("r-pinned", "150"), "c-vizzu": ("r-vizzu", "44%"),
+                 "c-custom": ("r-custom", "150 fewer")}
+
+
+@pytest.fixture(scope="module")
+def receipt_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "claims": RECEIPT_CLAIMS,
+                     "scenes": RECEIPT_SCENES, "datasets": {"long": LONG}}
+            d = tmp_path_factory.mktemp(f"r-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=RECEIPT_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+def _open_receipts(pw, html, w=1280, h=800):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("#r-custom .matrix-mark", state="attached", timeout=15000)
+    page.wait_for_timeout(300)
+    return page, errors
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1280, 800), (390, 844)])
+def test_every_kind_links_its_claim_and_the_receipt_opens(pw, receipt_stories, extras, w, h):
+    page, errors = _open_receipts(pw, receipt_stories["scroll", extras], w, h)
+    found = {el.get_attribute("data-receipt"): el for el in page.locator(".receipt-link").all()}
+    assert set(found) == set(RECEIPT_LINKS)
+    for cid, (sid, said) in RECEIPT_LINKS.items():
+        link = found[cid]
+        assert link.inner_text() == said, cid
+        assert link.evaluate("(el, sid) => !!el.closest('#' + sid)", sid), cid
+        link.scroll_into_view_if_needed()
+        page.wait_for_timeout(120)
+        link.click()                               # a real click: nothing may sit on top of it
+        page.wait_for_selector("dialog.receipt[open]", timeout=5000)
+        got = page.evaluate("(() => { const d = document.querySelector('dialog.receipt'), r = d.getBoundingClientRect();"
+                            " return { claim: d.dataset.receiptClaim, check: d.dataset.receiptCheck,"
+                            " fits: r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1,"
+                            " rows: d.querySelectorAll('.receipt__rows tbody tr').length }; })()")
+        assert got == {"claim": cid, "check": "ok", "fits": True, "rows": got["rows"]} and got["rows"] >= 1, (cid, got)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(60)
+        assert page.locator("dialog.receipt[open]").count() == 0, cid
+    assert page.evaluate("document.documentElement.scrollWidth") <= w
+    assert not errors, errors
+    page.close()
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_slides_leave_the_claim_text_plain_for_now(pw, receipt_stories, extras):
+    """Receipts are scroll mode only until milestone 2 of #76: a deck moves on
+    any click. The text must be whole, and the deck must still walk."""
+    page, errors = _open_receipts(pw, receipt_stories["slides", extras], 1280, 720)
+    page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+    assert page.locator(".receipt-link").count() == 0
+    assert page.locator("#r-simple h2").text_content() == "Solar output tripled between 2019 and 2024"
+    total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+    for _ in range(total):
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(60)
+    assert page.text_content("[data-slide-indicator]") == f"{total} / {total}"
+    assert not errors, errors
+    page.close()

@@ -64,6 +64,7 @@ def build(
     overwrite: bool = True,
     check_claims: bool = True,
     a11y_extras: bool = True,
+    receipts: bool = True,
 ) -> BuildResult:
     """Scaffold + write + bundle (+ vet) a story in one call.
 
@@ -90,6 +91,9 @@ def build(
         a11y_extras: add a collapsed "Data" panel (an accessible table plus a
                      "Download CSV" link) under every scene with a dataset.
                      Default True; tune it per scene with scene.a11y.
+        receipts: make the figure each claim with a `from` states a link to
+                  its proof: the rows, the arithmetic and the result,
+                  recomputed in the reader's browser. Default True.
 
     Returns:
         BuildResult with .html (the bundled file), .bundle stats, and
@@ -121,7 +125,8 @@ def build(
         write_scene(project, scene_id, js)
 
     bundle_result = bundle_project(project, validate=True, vendor=vendor,
-                                   check_claims=check_claims, a11y_extras=a11y_extras)
+                                   check_claims=check_claims, a11y_extras=a11y_extras,
+                                   receipts=receipts)
 
     # Mistyped scene/step keys ("headine", "alt_text") never reach the page (#34).
     for hint in bundle_result.warnings:

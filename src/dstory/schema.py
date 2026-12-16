@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from typing import Any, Literal, Optional, Union
+from typing import Any, Collection, Literal, Optional, Union
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -40,13 +40,15 @@ def source_dict(src: Any) -> Any:
 
 
 class A11yOptions(BaseModel):
-    """The reader-facing data layer under each chart. Every option defaults to
-    on; set one to false in meta.a11y (whole story) or scene.a11y (one scene)."""
+    """The reader-facing data layer under each chart, and the receipts on the
+    numbers in the text. Every option defaults to on; set one to false in
+    meta.a11y (whole story) or scene.a11y (one scene)."""
     model_config = ConfigDict(extra="forbid")
     table: Optional[bool] = None      # a "Data" disclosure with an accessible <table>
     download: Optional[bool] = None   # a "Download CSV" link built from the inlined rows
     explorer: Optional[bool] = None   # keyboard chart explorer + aria-live readout
     sonify: Optional[bool] = None     # a "Listen" button that plays each series as tones
+    receipts: Optional[bool] = None   # a claim's figure is a link to its rows and arithmetic (#76)
 
 
 class VetOptions(BaseModel):
@@ -244,8 +246,11 @@ class Story(BaseModel):
                 keys.add(s.dataset)
         return keys
 
-    def validate_dataset_refs(self) -> list[str]:
-        """Return a list of issues: scenes referencing missing datasets."""
+    def validate_dataset_refs(self, own_renderer: Collection[str] = ()) -> list[str]:
+        """Return a list of issues: scenes referencing missing datasets, table
+        columns or (Vizzu) series the dataset does not have. `own_renderer`
+        names scenes drawn by the project's own script: such a script may
+        build its columns itself, so its series are not held to the dataset."""
         issues = []
         for s in self.scenes:
             if s.dataset and s.dataset not in self.datasets:
@@ -260,6 +265,8 @@ class Story(BaseModel):
                         issues.append(f"Scene {s.id!r} {field} {missing} are not columns of "
                                       f"dataset {s.dataset!r} (it has {sorted(present)}).")
             issues.extend(_vizzu_channel_issues(s))
+            if s.id not in own_renderer:
+                issues.extend(_vizzu_series_issues(s, self.datasets)[0])
         return issues
 
 
@@ -300,6 +307,93 @@ def _vizzu_channel_issues(scene: "Scene") -> list[str]:
                         f"({', '.join(sorted(declared))})."
                     )
     return issues
+
+
+def dataset_columns(rows: Any) -> list[str]:
+    """Every column of a dataset, in the order its rows first name them."""
+    cols: list[str] = []
+    for r in rows if isinstance(rows, list) else []:
+        if isinstance(r, dict):
+            for k in r:
+                if k not in cols:
+                    cols.append(k)
+    return cols
+
+
+def _not_a_column(what: str, name: str, dataset: str, cols: list[str]) -> str:
+    close = difflib.get_close_matches(name, cols, n=1, cutoff=0.6)
+    if not close:
+        lower = {c.lower(): c for c in cols}
+        close = [lower[name.lower()]] if name.lower() in lower else []
+    hint = f" (did you mean {close[0]!r}?)" if close else ""
+    return (f"{what} {name!r} is not a column of dataset {dataset!r}{hint}. "
+            f"Columns: {', '.join(cols)}.")
+
+
+def _vizzu_series_issues(scene: Any, datasets: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """(errors, warnings) for a Vizzu scene whose series names a column its
+    dataset lacks (a typo: "valeu" for "value") (#84). The chart then stays
+    blank in the browser. A series some frame draws is an error; one no frame
+    uses only gets a warning, because the chart may still paint."""
+    get = (lambda k: scene.get(k)) if isinstance(scene, dict) else (lambda k: getattr(scene, k, None))
+    if get("kind") != "vizzu" or not get("series") or not get("dataset"):
+        return [], []
+    cols = dataset_columns(datasets.get(get("dataset")))
+    if not cols:
+        return [], []
+    used: set[str] = set()
+    for frame in get("frames") or []:
+        config = frame.get("config") if isinstance(frame, dict) else frame.config
+        channels = (config.get("channels") if isinstance(config, dict)
+                    else getattr(config, "channels", None)) or {}
+        for value in channels.values():
+            used.update(vizzu_channel_series(value))
+    errors: list[str] = []
+    warnings: list[str] = []
+    for sp in get("series"):
+        name = sp.get("name") if isinstance(sp, dict) else sp.name
+        if not isinstance(name, str) or name in cols:
+            continue
+        msg = _not_a_column(f"Scene {get('id')!r} series", name, get("dataset"), cols)
+        (errors if name in used else warnings).append(msg)
+    return errors, warnings
+
+
+# The config keys of a cookbook recipe that name a dataset column.
+RECIPE_COLUMN_KEYS = ("x", "y", "label", "start", "end", "series", "value", "group")
+
+
+def column_hints(raw: dict[str, Any], recipes: Optional[dict[str, Optional[str]]] = None
+                 ) -> list[str]:
+    """Warnings for a column name that is not in the scene's dataset (#84):
+    a Vizzu series no frame uses, and a cookbook recipe's column key
+    ("y": "rent" where the data has "rents"). `recipes` maps a scene id to
+    the recipe its script was copied from (None for a script of the author's
+    own, which may read anything and is left alone)."""
+    out: list[str] = []
+    datasets = raw.get("datasets") if isinstance(raw.get("datasets"), dict) else {}
+    recipes = recipes or {}
+    for sc in raw.get("scenes") or []:
+        if not isinstance(sc, dict) or not isinstance(sc.get("dataset"), str):
+            continue
+        sid = sc.get("id", "?")
+        if sc.get("kind") == "vizzu":
+            errors, warnings = _vizzu_series_issues(sc, datasets)
+            # With a script of its own the scene is not refused, only warned.
+            for msg in warnings + (errors if sid in recipes else []):
+                out.append(msg + " The chart may stay blank.")
+            continue
+        if not recipes.get(sid) or not isinstance(sc.get("config"), dict):
+            continue
+        cols = dataset_columns(datasets.get(sc["dataset"]))
+        if not cols:
+            continue
+        for key in RECIPE_COLUMN_KEYS:
+            name = sc["config"].get(key)
+            if isinstance(name, str) and name and name not in cols:
+                out.append(_not_a_column(f"Scene {sid!r} config.{key}", name, sc["dataset"], cols)
+                           + f" The {recipes[sid]} chart will not draw it.")
+    return out
 
 
 # Keys people reach for that aren't the field's name (#34). A scene allows

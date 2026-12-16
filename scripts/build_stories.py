@@ -116,6 +116,8 @@ def build_one(story: dict[str, Any], tmp: Path, browser: bool) -> dict[str, Any]
     import importlib
 
     import pandas as pd
+
+    from dstory.receipts import receipt_marks
     vet_mod = importlib.import_module("dstory.vet")
     project = tmp / story["slug"]
     res, seconds = run_draft(story, project)
@@ -142,6 +144,7 @@ def build_one(story: dict[str, Any], tmp: Path, browser: bool) -> dict[str, Any]
         "offline": "--vendor" in story["flags"],
         "rows": int(len(df)), "columns": int(len(df.columns)),
         "scenes": len(data["scenes"]), "claims": len(data.get("claims") or []),
+        "receipts": len(receipt_marks(data)),
         "charts": charts,
         "headlines": [s.get("headline") or "" for s in data["scenes"] if s.get("headline")],
         "size_kb": round(html.stat().st_size / 1024, 1),
@@ -209,6 +212,11 @@ def write_page(res: dict[str, Any]) -> None:
                    if s["offline"] else
                    "Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.")
         csv_name = Path(s["csv"]).name
+        receipts = (f"{_plural(s['receipts'], 'number')} in the text "
+                    f"{'opens its' if s['receipts'] == 1 else 'open their'} rows and arithmetic, "
+                    "recomputed in your browser: click one with a dotted underline."
+                    if s.get("receipts") else
+                    "Not in a slide deck yet: receipts are in scroll stories for now.")
         sections.append(f"""
 <section id="{esc(s['slug'])}" class="story">
   <p class="topic">{esc(s['topic'])} &middot; {esc(s['theme'])} &middot; {esc(s['mode'])}</p>
@@ -220,6 +228,7 @@ def write_page(res: dict[str, Any]) -> None:
       <dl>
         <dt>Data</dt><dd><a href="../{esc(s['csv'])}">{esc(csv_name)}</a>, {s['rows']} rows, {_plural(s['columns'], 'column')}</dd>
         <dt>What it wrote</dt><dd>{_plural(s['scenes'], 'scene')} ({esc(', '.join(c for c in s['charts'] if c))}), {_plural(s['claims'], 'checked claim')}</dd>
+        <dt>Receipts</dt><dd>{receipts}</dd>
         <dt>File</dt><dd><a href="{esc(s['slug'])}.html">{esc(s['slug'])}.html</a>, {s['size_kb']:.0f} KB, one file. {offline}</dd>
         <dt>Time</dt><dd>Drafted and bundled in {s['draft_seconds']:.1f} s. Vetted in {s['vet_seconds']:.1f} s{' in a real browser, at desktop, tablet and phone widths' if res['browser'] else ' (static checks only)'}.</dd>
       </dl>
@@ -303,6 +312,9 @@ def write_page(res: dict[str, Any]) -> None:
 picked, the headlines, the alt text, the data table under each chart and the claims the vetter
 checks. Nobody edited anything between the command and this page. Each story is embedded as the
 real file, so you can scroll it here, switch it to a phone width, or open it on its own.</p>
+<p>In the scroll stories, a number with a dotted underline is a receipt. Click it, or tab to it
+and press Enter: the story shows the rows the number was worked out from and the arithmetic, and
+recomputes the result in your browser from the data inside the file.</p>
 <p>You can check all of it. The data is linked, the command is shown, and
 <a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_stories.py">scripts/build_stories.py</a>
 rebuilds this page from scratch. A test runs every command again and fails if what it writes no

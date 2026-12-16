@@ -17,6 +17,8 @@ Usage:
   uv run --extra prep python scripts/build_evidence.py            # rebuild docs/evidence/
   uv run --extra prep python scripts/build_evidence.py --refresh  # no browser: re-run the static cases, keep the
                                                                   # chart cases as the last full run recorded them
+  uv run --extra prep python scripts/build_evidence.py --refresh --case blank-chart
+                                                                  # the same, and run one chart case in a browser
   uv run --extra prep python scripts/build_evidence.py --static   # no browser: static cases only, print, write nothing
   uv run --extra prep python scripts/build_evidence.py --only flip-direction
 
@@ -74,8 +76,9 @@ GROUPS = [
      "Scaffold text, placeholders and missing credits that reach the reader."),
     ("unsafe", "The story data carries something unsafe",
      "data.json written by someone else: a teammate, an AI agent, a scraped config."),
-    ("chart", "The chart is broken or unreadable",
-     "Errors only a real browser can see, at desktop, tablet and phone widths."),
+    ("chart", "The page is broken or unreadable in the browser",
+     "Errors only a real browser can see, at desktop, tablet and phone widths: a chart that "
+     "does not draw or cannot be read, and text the page shows that data.json does not say."),
 ]
 
 
@@ -356,6 +359,20 @@ def c_blank(ctx):
     ctx.scenes["scene-trend"] = js[:i] + "\n  return;\n" + js[i:]
 
 
+def c_dom_number(ctx):
+    """data.json, the claims and the scene text all still say "tripled": no
+    static check can see this. The receipt for the claim has nothing to
+    attach to, because the page no longer says what the claim states."""
+    headline = ctx.scene("scene-trend")["headline"]
+    assert "tripled" in headline
+    ctx.show(headline, headline.replace("tripled", "quintupled")
+             + "   (a line in the scene script rewrites the headline in the browser; "
+               "data.json is untouched)")
+    ctx.inject_js("scene-trend",
+                  'const h2 = document.querySelector("#scene-trend h2");'
+                  'if (h2) h2.textContent = h2.textContent.replace("tripled", "quintupled");')
+
+
 CASES: list[Case] = [
     # --- a number in the prose is wrong
     Case("flip-direction", "prose", "electricity", "Direction flipped in a headline", c_flip),
@@ -420,6 +437,9 @@ CASES: list[Case] = [
     Case("low-contrast", "chart", "electricity", "Chart text nearly invisible against the page",
          c_contrast, browser=True),
     Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
+    Case("number-rewritten-in-browser", "chart", "china",
+         "A script changes a headline number in the browser, not in data.json", c_dom_number,
+         browser=True),
 ]
 
 
@@ -548,14 +568,21 @@ def run_all(*, browser: bool, only: Optional[str] = None, tmp: Optional[Path] = 
             "cases": results}
 
 
-def refresh() -> dict[str, Any]:
+def refresh(with_browser: tuple[str, ...] = ()) -> dict[str, Any]:
     """The results of the last full run, with every case that needs no
     browser run again. For a machine that cannot hold the full run in memory,
     and for a change that only touches static checks. A chart case that has
-    never been run needs the full run. CI re-runs every case against the
-    page either way (tests/test_evidence.py)."""
+    never been run needs a browser: name it in `with_browser` (--case) to
+    run just that one in Chromium, or do the full run. CI re-runs every case
+    against the page either way (tests/test_evidence.py)."""
     old = json.loads(RESULTS.read_text(encoding="utf-8"))
     recorded = {c["id"]: c for c in old["cases"]}
+    if with_browser:
+        unknown = set(with_browser) - {c.id for c in CASES if c.browser}
+        if unknown:
+            raise SystemExit(f"not a chart case: {', '.join(sorted(unknown))}")
+        ran = run_all(browser=True, select=lambda c: c.id in with_browser)
+        recorded.update({c["id"]: c for c in ran["cases"]})
     new = run_all(browser=False)
     fresh = {c["id"]: c for c in new["cases"]}
     cases = []
@@ -571,7 +598,8 @@ def refresh() -> dict[str, Any]:
         else:
             cases.append(r)
     return {"dstory": new["dstory"], "browser": True,
-            "stories": {**new["stories"], **old.get("stories", {})}, "cases": cases}
+            # The base stories are built again either way: their size is today's.
+            "stories": {**old.get("stories", {}), **new["stories"]}, "cases": cases}
 
 
 def tally(cases: list[dict[str, Any]]) -> dict[str, int]:
@@ -722,9 +750,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap.add_argument("--only", help="run one case by id; write nothing")
     ap.add_argument("--refresh", action="store_true",
                     help="no browser; re-run the static cases, keep the recorded chart cases, write the page")
+    ap.add_argument("--case", action="append", default=[], metavar="ID",
+                    help="with --refresh: run this chart case in a browser too (repeatable)")
     args = ap.parse_args(argv)
+    if args.case and not args.refresh:
+        ap.error("--case goes with --refresh")
     if args.refresh:
-        res = refresh()
+        res = refresh(tuple(args.case))
         t = tally(res["cases"])
         print(f"{len(res['cases'])} cases: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed")
         write_page(res)

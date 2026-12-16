@@ -44,7 +44,8 @@ class ClaimDriftError(ValueError):
 
 def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
            check_claims: bool = True, a11y_extras: bool = True,
-           upgrade: bool = True, root: Optional[str | Path] = None) -> BundleResult:
+           upgrade: bool = True, root: Optional[str | Path] = None,
+           receipts: bool = True) -> BundleResult:
     """Bundle <slug>/index.html → <slug>/dist/story.html.
 
     Args:
@@ -67,6 +68,13 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 an aria-live region) and a "Listen" button that plays each
                 series as tones. Tune it with meta.a11y / scene.a11y in
                 data.json; False leaves all three out.
+        receipts: if True (default), the figure each claim with a `from`
+                states ("31 points", "99.9%", "halved") becomes a small link
+                in the text. A click shows the rows it was worked out from,
+                the arithmetic and the result, recomputed in the reader's
+                browser from the inlined data. Scroll mode only for now. Turn
+                it off for one scene with scene.a11y.receipts, for the story
+                with meta.a11y.receipts, or here.
         upgrade: if True (default), a project's story.js / story.css that are
                 untouched copies from an older dstory release are refreshed
                 to this version first, so runtime fixes reach old projects.
@@ -93,7 +101,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     if validate:
         raw = json.loads(data_json.read_text(encoding="utf-8"))
         story = Story.model_validate(raw)
-        issues = story.validate_dataset_refs()
+        issues = story.validate_dataset_refs(own_renderer=_scene_scripts(project))
         if issues:
             raise ValueError(
                 "data.json validation issues (fix before bundling):\n  - "
@@ -103,6 +111,9 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     theme_notes = _sync_theme(project, json.loads(data_json.read_text(encoding="utf-8")))
     from .schema import unknown_key_hints
     theme_notes = unknown_key_hints(json.loads(data_json.read_text(encoding="utf-8"))) + theme_notes
+    from .schema import column_hints
+    theme_notes = column_hints(json.loads(data_json.read_text(encoding="utf-8")),
+                               _scene_scripts(project)) + theme_notes
     if upgrade:
         from .scaffold import upgrade_runtime
         theme_notes = upgrade_runtime(project, restore_missing=False) + theme_notes
@@ -224,6 +235,25 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         mark = '<meta name="dstory:a11y-extras" content="off">'
         html = (html.replace("</head>", f"{mark}\n</head>", 1) if "</head>" in html
                 else mark + html)
+
+    # 3-post-b. Receipts (#76): the figure a claim states links to its proof.
+    # Only a scroll story with a claim that can be recomputed carries the
+    # runtime; a deck, and a story with no such claim, is left as it was.
+    from .receipts import receipt_marks, runtime_wanted
+    if runtime_wanted(raw_data):
+        if receipts:
+            css, js = _receipt_assets()
+            style = f'<style data-dstory="receipts">\n{css}\n</style>'
+            html = (html.replace("</head>", f"{style}\n</head>", 1) if "</head>" in html
+                    else style + html)
+            script = (f'<script data-dstory="receipts">\nwindow.__DSTORY_RECEIPTS__ = '
+                      f'{_json_for_script(receipt_marks(raw_data))};\n{js}\n</script>')
+            cut = html.rfind("</body>")
+            html = html[:cut] + f"{script}\n" + html[cut:] if cut >= 0 else html + script
+        else:
+            mark = '<meta name="dstory:receipts" content="off">'
+            html = (html.replace("</head>", f"{mark}\n</head>", 1) if "</head>" in html
+                    else mark + html)
 
     # 3a. If data.json includes Story.extra_css, append it as a final <style>
     # block so it overrides anything in story.css. This is the supported way
@@ -353,6 +383,26 @@ def _sync_theme(project: Path, data: dict) -> list[str]:
     return [f"Re-themed the project from {current!r} to {wanted!r} (meta.theme)."]
 
 
+_REGISTER_RE = re.compile(r"""STORY\.register\(\s*["']([^"']+)["']""")
+_RECIPE_HEADER_RE = re.compile(r"//\s*recipe:\s*([\w-]+)")
+
+
+def _scene_scripts(project: Path) -> dict[str, Optional[str]]:
+    """{scene id: the cookbook recipe its script was copied from, or None for
+    a script of the author's own}, read from the project's scenes/*.js."""
+    out: dict[str, Optional[str]] = {}
+    folder = project / "scenes"
+    for p in sorted(folder.glob("*.js")) if folder.is_dir() else []:
+        try:
+            src = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        recipe = _RECIPE_HEADER_RE.search(src)
+        for sid in _REGISTER_RE.findall(src):
+            out[sid] = recipe.group(1) if recipe else None
+    return out
+
+
 def _data_panel_assets() -> tuple[str, str]:
     from importlib import resources
     base = resources.files("dstory.runtime")
@@ -361,6 +411,13 @@ def _data_panel_assets() -> tuple[str, str]:
     parts = ("data-panel", "explorer", "listen")
     return ("\n".join(read(f"{p}.css") for p in parts),
             "\n".join(read(f"{p}.js") for p in parts))
+
+
+def _receipt_assets() -> tuple[str, str]:
+    from importlib import resources
+    base = resources.files("dstory.runtime")
+    return (base.joinpath("receipts.css").read_text(encoding="utf-8"),
+            base.joinpath("receipts.js").read_text(encoding="utf-8"))
 
 
 def _json_for_script(obj: object) -> str:

@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 129.6,
+      "size_kb": 154.0,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 102.4,
+      "size_kb": 126.3,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 101.0,
+      "size_kb": 124.9,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 104.7,
+      "size_kb": 128.5,
       "scenes": 1,
       "claims": 2
     }
@@ -759,6 +759,20 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: in scene 'scene-trend', chart text such as \"2000\" is drawn 0.8 px tall, too small to read (under 8 px): the chart is drawn wider than the screen and scaled down. Copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (from 0.15.13 recipes draw at the reader's width)."
+      ]
+    },
+    {
+      "id": "number-rewritten-in-browser",
+      "group": "chart",
+      "base": "china",
+      "error": "A script changes a headline number in the browser, not in data.json",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person quintupled between 2000 and 2023   (a line in the scene script rewrites the headline in the browser; data.json is untouched)",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: Receipts: scene 'scene-trend' should say \"tripled\" (claim 'c-trend'), but the page does not: what the reader sees is not what data.json says."
       ]
     }
   ]

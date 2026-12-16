@@ -7,6 +7,35 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **Receipts: click a number, see where it comes from** (#76, milestone 1).
+  The figure each claim with a `from` states ("31 points", "99.9%",
+  "halved", "29-fold") is a small dotted link in the story. A click, or
+  Enter, opens a panel with the sentence, the numbers and the rows they came
+  from, the arithmetic, and the result recomputed in the reader's browser
+  from the data inlined in the page. A button opens the scene's data table
+  with those rows marked. Nothing is fetched and no library is added.
+  - On by default, with nothing to configure, for everything `dstory draft`
+    writes and any claim built with `claim_from()`. Covers `pct`, `pp`,
+    `ratio`, `value` and `share` claims, in scroll mode.
+  - Off with `"a11y": {"receipts": false}` on a scene or under `meta`, with
+    `dstory bundle --no-receipts` / `dstory draft --no-receipts`, or
+    `build(..., receipts=False)`.
+  - A custom scene hands over its own element:
+    `window.STORY.receipt?.(element, "claim-id")`. An operand may carry a
+    `"label"` that names it in the panel.
+  - The link sits on the stretch of text the vetter read: `dstory.receipts`
+    finds it with the vetter's own readers, in the story's language. A
+    number that only happens to equal a claim's value is not linked.
+  - Keyboard and screen readers: the link is a button, the panel is a modal
+    dialog named by its title, Escape closes it and focus returns to the
+    link. On a phone the panel is a sheet at the bottom of the screen.
+  - `dstory vet` opens every receipt in a browser at three widths: it must
+    open, fit the screen, take the focus and recompute to the value the claim
+    states. A figure data.json says is on the page, and the page does not
+    show (a script changed the headline in the browser), fails the vet. That
+    is a new case in the vetter benchmark, and it is blocked.
+  - A story with a receipt is about 25 KB larger. A slide deck, and a story
+    with no such claim, is byte for byte what it was.
 - **Live stories on public data** (#74, milestone 2):
   [dkedar7.github.io/dstory/stories](https://dkedar7.github.io/dstory/stories/).
   Eight stories, each the output of one `dstory draft` command on a small
@@ -28,6 +57,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- A Vizzu scene whose `series` names a column its dataset does not have (a
+  typo: `valeu` for `value`) is refused at build time, with the column named
+  and the nearest one suggested (#84). It used to bundle with no warning and
+  show an empty chart frame. A series no frame draws, and a scene drawn by
+  the project's own script, get a warning instead, so nothing that paints
+  today stops building.
+- The vetter names that column too, from the data, at every width. At 390 px
+  Vizzu's empty frame (a legend and axis labels) held enough ink to pass the
+  paint check, so a phone could show a blank chart with no report. Its
+  "did not paint" message for a Vizzu scene no longer points at
+  `scene.config`, which such scenes do not have.
+- A cookbook scene whose config names a column the dataset lacks
+  (`"y": "rent"` where the data has `rents`) gets a warning from
+  `dstory bundle`, with the nearest column name.
 - The docs home page no longer scrolls sideways on a phone: a call signature
   in the Python API table was kept on one line, 493 px wide on a 390 px screen.
 - The bundled `dist/story.html` is the same bytes on every system. On

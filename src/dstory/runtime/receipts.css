@@ -1,0 +1,192 @@
+/* dstory receipts (see receipts.js): a figure a claim backs is a quiet link,
+   and its proof opens in a panel. Colours come from the theme. */
+.receipt-link {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+  text-decoration: underline dotted;
+  text-decoration-thickness: max(1px, 0.06em);
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+}
+.receipt-link:hover, .receipt-link[aria-expanded="true"] {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent, currentColor);
+}
+.receipt-link:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
+
+dialog.receipt {
+  box-sizing: border-box;
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(86vh, 46rem);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--rule, currentColor) 70%, transparent);
+  border-radius: 8px;
+  background: var(--bg-elev, var(--bg, Canvas));
+  color: var(--ink, CanvasText);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: start;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.3);
+}
+dialog.receipt::backdrop { background: rgba(0, 0, 0, 0.4); }
+.receipt__inner {
+  box-sizing: border-box;
+  max-height: min(86vh, 46rem);
+  overflow: auto;
+  padding: 1.25rem 1.5rem 1.25rem;
+}
+.receipt__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.receipt__title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  font-weight: 600;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.receipt__title:focus { outline: none; }
+.receipt__close {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: -0.4rem -0.6rem 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.receipt__close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.receipt__close:focus-visible, .receipt__show:focus-visible, .receipt__scroll:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+.receipt__said {
+  margin: 0.9rem 0 0;
+  padding: 0 0 0 0.9rem;
+  border-inline-start: 3px solid var(--accent, currentColor);
+  font-size: 1rem;
+  color: inherit;
+}
+.receipt__said mark {
+  padding: 0 0.15em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent, currentColor) 24%, transparent);
+  color: inherit;
+  font-weight: 600;
+}
+.receipt__label {
+  margin: 1.1rem 0 0.35rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: inherit;
+  opacity: 0.8;
+}
+.receipt__sum { margin: 0; }
+.receipt__sum > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule, currentColor) 60%, transparent);
+}
+.receipt__sum dt { display: flex; align-items: baseline; min-width: 0; }
+.receipt__what { min-width: 0; overflow-wrap: anywhere; }
+.receipt__sum dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.receipt__role {
+  flex: none;
+  width: 3.6rem;
+  margin-inline-end: 0.5rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.receipt__equation {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.receipt__check {
+  margin: 0.9rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.receipt__check--bad { outline: 2px solid currentColor; }
+.receipt__tick { font-weight: 700; }
+.receipt__note, .receipt__foot, .receipt__more { margin: 0.6rem 0 0; font-size: 0.85rem; opacity: 0.85; }
+.receipt__scroll { margin-top: 1rem; max-height: 16rem; overflow: auto; }
+.receipt__rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.receipt__rows caption {
+  caption-side: top;
+  padding: 0 0 0.35rem;
+  text-align: start;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.receipt__rows th, .receipt__rows td {
+  padding: 0.3rem 1rem 0.3rem 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule, currentColor) 60%, transparent);
+  text-align: start;
+  white-space: nowrap;
+  color: inherit;
+}
+.receipt__rows tbody th { font-weight: 400; }
+.receipt__rows .num { text-align: end; }
+.receipt__used, .scene-data tr.is-receipt-row > * {
+  background: color-mix(in srgb, var(--accent, currentColor) 22%, transparent);
+}
+.receipt__used { font-weight: 700; }
+.receipt__actions { margin: 0.9rem 0 0; }
+.receipt__show {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent, currentColor);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* A phone: the panel is a sheet at the bottom of the screen. */
+@media (max-width: 640px) {
+  dialog.receipt {
+    width: 100vw;
+    max-height: 82vh;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+  .receipt__inner { max-height: 82vh; padding: 1rem 1.1rem 1.25rem; }
+}
+
+@media print {
+  .receipt-link { text-decoration: none; }
+  dialog.receipt { display: none; }
+}
