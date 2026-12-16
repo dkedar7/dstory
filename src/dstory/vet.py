@@ -2020,6 +2020,23 @@ def check_vizzu_overdraw(data: dict[str, Any]) -> list[str]:
     return issues
 
 
+def check_vizzu_series(html: str, data: dict[str, Any]) -> list[str]:
+    """A Vizzu scene that draws a series its dataset has no column for (a
+    typo: "valeu" for "value") shows an empty frame: axes and a legend, no
+    marks (#84). On a phone that frame holds enough ink to pass for a chart,
+    so it is read from the data instead, the same at every width. A scene
+    with a script of its own may build its columns itself and is left alone."""
+    from .schema import _vizzu_series_issues
+    own = set(_REGISTER.findall(html))
+    datasets = data.get("datasets") if isinstance(data.get("datasets"), dict) else {}
+    out: list[str] = []
+    for s in data.get("scenes") or []:
+        if isinstance(s, dict) and s.get("id") not in own:
+            out += [f"{e} The chart draws an empty frame."
+                    for e in _vizzu_series_issues(s, datasets)[0]]
+    return out
+
+
 PALETTE_SIZE = 7   # --cat-1..--cat-7 in every theme
 _SCRIPT_BODY = re.compile(r"<script\b[^>]*>([\s\S]*?)</script>", re.I)
 _WRAPPING_PALETTE = re.compile(r"%\s*7\s*\)\s*\+\s*1")
@@ -3008,10 +3025,23 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
             except Exception as e:
                 unpainted = []
                 renders.note(f"viewport {w}x{h}: paint check skipped — {e}")
-            if unpainted:
+            try:
+                vizzu_ids = page.evaluate(
+                    "ids => ids.filter(id => ((window.__STORY_DATA__.scenes || [])"
+                    ".find(s => s && s.id === id) || {}).kind === 'vizzu')", unpainted)
+            except Exception:
+                vizzu_ids = []
+            other_ids = [x for x in unpainted if x not in vizzu_ids]
+            if other_ids:
                 renders.fail(f"viewport {w}x{h}: chart did not paint in scene(s) "
-                             f"{', '.join(unpainted)} — check the dataset columns match the "
+                             f"{', '.join(other_ids)} — check the dataset columns match the "
                              "renderer (scene.config) and that a renderer is registered.")
+            if vizzu_ids:
+                # A Vizzu scene has no scene.config: its columns are its series (#84).
+                renders.fail(f"viewport {w}x{h}: chart did not paint in scene(s) "
+                             f"{', '.join(vizzu_ids)} — check that every entry of the scene's "
+                             "series names a column of its dataset, and that each frame's "
+                             "channels name one of those series.")
             if empty_warnings:
                 renders.fail(f"viewport {w}x{h}: recipe drew no rows — {empty_warnings[:3]}")
             try:
@@ -3347,6 +3377,8 @@ def vet(
     for issue in check_vizzu_overdraw(data_obj):
         fidelity.fail(issue)
     for issue in check_palette_reuse(html_text, data_obj):
+        fidelity.fail(issue)
+    for issue in check_vizzu_series(html_text, data_obj):
         fidelity.fail(issue)
     editorial = check_editorial(html_text, data_obj)
     a11y      = check_static_a11y(html_text, data_obj)

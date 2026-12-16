@@ -93,7 +93,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     if validate:
         raw = json.loads(data_json.read_text(encoding="utf-8"))
         story = Story.model_validate(raw)
-        issues = story.validate_dataset_refs()
+        issues = story.validate_dataset_refs(own_renderer=_scene_scripts(project))
         if issues:
             raise ValueError(
                 "data.json validation issues (fix before bundling):\n  - "
@@ -103,6 +103,9 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     theme_notes = _sync_theme(project, json.loads(data_json.read_text(encoding="utf-8")))
     from .schema import unknown_key_hints
     theme_notes = unknown_key_hints(json.loads(data_json.read_text(encoding="utf-8"))) + theme_notes
+    from .schema import column_hints
+    theme_notes = column_hints(json.loads(data_json.read_text(encoding="utf-8")),
+                               _scene_scripts(project)) + theme_notes
     if upgrade:
         from .scaffold import upgrade_runtime
         theme_notes = upgrade_runtime(project, restore_missing=False) + theme_notes
@@ -351,6 +354,26 @@ def _sync_theme(project: Path, data: dict) -> list[str]:
                 f"({current!r}). Run `dstory theme {project} {wanted}` to switch anyway."]
     apply_theme(project, wanted, update_data=False)
     return [f"Re-themed the project from {current!r} to {wanted!r} (meta.theme)."]
+
+
+_REGISTER_RE = re.compile(r"""STORY\.register\(\s*["']([^"']+)["']""")
+_RECIPE_HEADER_RE = re.compile(r"//\s*recipe:\s*([\w-]+)")
+
+
+def _scene_scripts(project: Path) -> dict[str, Optional[str]]:
+    """{scene id: the cookbook recipe its script was copied from, or None for
+    a script of the author's own}, read from the project's scenes/*.js."""
+    out: dict[str, Optional[str]] = {}
+    folder = project / "scenes"
+    for p in sorted(folder.glob("*.js")) if folder.is_dir() else []:
+        try:
+            src = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        recipe = _RECIPE_HEADER_RE.search(src)
+        for sid in _REGISTER_RE.findall(src):
+            out[sid] = recipe.group(1) if recipe else None
+    return out
 
 
 def _data_panel_assets() -> tuple[str, str]:
