@@ -12,6 +12,7 @@ import html as html_mod
 import importlib
 import importlib.util
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -45,6 +46,26 @@ def test_each_story_is_what_dstory_builds_from_the_committed_drawings(theme, tmp
     recorded = next(s for s in RES["stories"] if s["theme"] == theme)
     assert recorded["size_kb"] == round(len(committed(bf.story_file(theme)).encode("utf-8")) / 1024, 1)
     assert all(d["passed"] and not d["skipped"] for d in recorded["vet"])   # vetted in a browser
+
+
+def test_in_a_browser_each_story_vets_clean_at_three_widths(tmp_path):
+    """The page says each story was vetted in a browser. Here it is again,
+    on the bytes that are committed. One Python version is enough (the
+    verdict comes from the browser), which keeps CI quick; set
+    DSTORY_EVIDENCE_BROWSER=1 to run it anywhere."""
+    if sys.version_info[:2] != (3, 12) and not os.environ.get("DSTORY_EVIDENCE_BROWSER"):
+        pytest.skip("runs on Python 3.12 in CI")
+    ok, why = vet.browser_available()
+    if not ok:
+        pytest.skip(f"no browser: {why}")
+    for theme in bf.THEMES:
+        result = bf.build_story(theme, tmp_path / theme)
+        report = vet.vet(result.html, data=tmp_path / theme / "data.json", browser=True,
+                         out_dir=tmp_path / "shots")
+        assert not report.skipped, report.skipped
+        assert report.passed, (theme, [i for d in report.dimensions for i in d.issues])
+        notes = [n for d in report.dimensions for n in d.notes]
+        assert not any("too small to read" in n for n in notes), (theme, notes)   # the phone drawing works
 
 
 def test_the_three_stories_differ_only_in_their_theme():

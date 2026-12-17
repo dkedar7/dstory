@@ -9,6 +9,8 @@ themes, vets each in a browser and writes the page.
 Usage:
   uv run --extra prep python scripts/build_figures.py              # the stories and the page, from the committed drawings
   uv run --extra prep python scripts/build_figures.py --draw       # run the example again first (needs matplotlib)
+  uv run --extra prep python scripts/build_figures.py --refresh    # no browser: build the stories again, keep the
+                                                                   # vet reports of the last browser run
   uv run --extra prep python scripts/build_figures.py --no-browser # static vet only (a quick look; do not commit)
   uv run --extra prep python scripts/build_figures.py --page       # write the page again from results.json
 
@@ -16,7 +18,9 @@ The drawings are committed because matplotlib's SVG can differ from one
 version or platform to the next. Everything after the drawing is the same
 bytes everywhere: tests/test_figures_page.py builds the stories again from
 the committed drawings and compares, and, where matplotlib is installed, runs
-the example and checks it still writes this story.
+the example and checks it still writes this story. CI also vets the three
+committed stories in a browser, which is what makes --refresh safe on a
+machine that cannot spare the memory for Chromium.
 """
 
 from __future__ import annotations
@@ -158,6 +162,23 @@ def build_all(browser: bool) -> dict[str, Any]:
     return {"dstory": dstory.__version__, "browser": browser, "title": data["meta"]["title"],
             "claims": len(data.get("claims") or []), "scenes": len(data["scenes"]),
             "figures": figure_facts(), "stories": stories}
+
+
+def refresh() -> dict[str, Any]:
+    """Build the stories again without a browser and keep the vet reports of
+    the last browser run. For a change to the bundled runtime on a machine
+    short of memory: the static checks run now, and CI vets the committed
+    stories in a browser (tests/test_figures_page.py)."""
+    old = json.loads(RESULTS.read_text(encoding="utf-8"))
+    if not old.get("browser"):
+        raise SystemExit("results.json is not from a browser run: do one full run first.")
+    recorded = {s["theme"]: s for s in old["stories"]}
+    new = build_all(browser=False)
+    for s in new["stories"]:
+        if s["theme"] not in recorded:
+            raise SystemExit(f"{s['theme']} has never been vetted in a browser: do a full run.")
+        s["vet"] = recorded[s["theme"]]["vet"]
+    return {**new, "browser": True}
 
 
 # ---------------------------------------------------------------- the page
@@ -396,6 +417,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--draw", action="store_true",
                     help="run docs/figures/coal_to_wind.py again and keep what it draws (needs matplotlib)")
+    ap.add_argument("--refresh", action="store_true",
+                    help="no browser: build the stories again and keep the vet reports of the last browser run")
     ap.add_argument("--no-browser", action="store_true",
                     help="static vet only (a quick look; do not commit the result)")
     ap.add_argument("--page", action="store_true",
@@ -403,6 +426,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     args = ap.parse_args(argv)
     if args.page:
         write_page(json.loads(RESULTS.read_text(encoding="utf-8")))
+        return 0
+    if args.refresh:
+        if args.draw:
+            ap.error("--draw changes the drawings: vet them in a browser (no --refresh)")
+        write_page(refresh())
         return 0
     if not args.no_browser:
         import importlib
