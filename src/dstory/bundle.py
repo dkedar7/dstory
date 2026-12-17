@@ -211,6 +211,14 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
             # Never ship a path into the reader's page either.
             del meta["hero_image"]
 
+    # 3-pre-b. Figure scenes (#77): each scene.figure (an SVG or PNG inside
+    # the project) is inlined as an inert <template> that story.js puts into
+    # the scene. A figure that cannot be shipped stops the bundle: the scene
+    # would be blank.
+    from .figure import bundle_figures
+    figure_templates, n_figures = bundle_figures(project, raw_data, warnings)
+    counts["images"] += n_figures
+
     embed = _json_for_script(raw_data)
     inject = f"<script>window.__STORY_DATA__ = {embed};</script>"
     if "</head>" in html:
@@ -287,6 +295,20 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         r'(<img\b[^>]*\bsrc=")([^"]+)(")',
         repl_img, html, flags=re.IGNORECASE,
     )
+
+    # 4b. The figure templates go in after the <img> pass (they are already
+    # data URIs) and before </body>.
+    if figure_templates:
+        # story.js names the attribute it looks the template up by.
+        runtime_knows = "data-dstory-figure" in html
+        cut = html.rfind("</body>")
+        html = (html[:cut] + f"{figure_templates}\n" + html[cut:] if cut >= 0
+                else html + figure_templates)
+        if not runtime_knows:
+            warnings.append(
+                "This project's story.js is an edited copy from before figure scenes, so the "
+                f"figures will not show. Run `dstory upgrade {project.name} --force` (your copy "
+                "is backed up first).")
 
     # 5. Patch <title> from meta.title (template ships a default placeholder).
     title = meta.get("title")

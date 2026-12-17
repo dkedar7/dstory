@@ -290,6 +290,63 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   text-wrap: pretty;
 }
 
+/* Figure scenes (#77): the author's own picture (a matplotlib figure, an SVG
+   or PNG file), inlined by `dstory bundle`. It is shown at the size it was
+   drawn, never larger, and scales down to the column; a deck scales it up to
+   the slide. --figure-ink and --figure-bg are what the theme restyle maps
+   black and white to: the ink and the surface the chart sits on. */
+.figure {
+  --figure-ink: var(--ink);
+  --figure-bg: var(--bg-elev);
+  display: block;
+  width: 100%;
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  margin: 0 auto;
+}
+svg.figure { overflow: visible; }
+svg.figure--ink { fill: var(--figure-ink); }
+svg.figure--fonts text, svg.figure--fonts tspan { font-family: var(--font-body) !important; }
+/* A PNG or JPEG is shown at its own pixel size, never stretched past it. */
+img.figure { width: auto; object-fit: contain; }
+.scene--scrolly .scene__graphic > .figure {
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  max-height: 100%;
+}
+.scene__pin > .figure { --figure-bg: var(--bg); max-height: 90vh; padding: 0 1.5rem; }
+.scene__bleedbg > .figure {
+  --figure-ink: var(--ink-invert);
+  --figure-bg: var(--bg-deep);
+  width: 100%; height: 100%; max-width: none;
+  object-fit: cover;
+  opacity: 0.4;                 /* the headline is read over it */
+}
+/* A card of fixed height gives its one row that height, so a tall figure is
+   fitted to the card and not to its own width. */
+.scene--scrolly .scene__graphic:has(> .figure),
+body.story-mode--slides .scene--pinned > .scene__pin:has(> .figure) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A second drawing for phones: {"src": ..., "narrow": ...}. */
+.figure--narrow { display: none; }
+@media (max-width: 560px) {
+  .figure--wide { display: none; }
+  .figure--narrow { display: block; }
+}
+body.story-mode--slides .scene .figure { max-width: 100%; }
+body.story-mode--slides .scene--simple .scene__graphic > img.figure {
+  flex: 1 1 0; min-height: 0; width: 100%; height: auto;
+}
+body.story-mode--slides .scene--scrolly .scene__graphic > .figure { width: 100%; height: 100%; }
+/* In a custom scene the figure is never taller than the screen or the slide. */
+.scene--custom > .figure { max-height: 100vh; }
+body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100%; }
+/* A pinned figure takes the room the slide leaves under its headline. */
+body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
+body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
+
 /* Full-bleed cinematic */
 .scene--bleed {
   min-height: 100vh;

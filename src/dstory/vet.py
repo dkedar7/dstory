@@ -2266,6 +2266,50 @@ def _check_injection(r: "Dimension", html: str, data: dict[str, Any]) -> None:
                    "broke out of the <html> tag (check meta.lang). Do not deliver this file.")
 
 
+def check_figures(html: str, data: dict[str, Any],
+                  project: Optional[Path] = None) -> tuple[list[str], list[str]]:
+    """(issues, notes) for the story's figure scenes (#77).
+
+    A scene with a figure in data.json must have its picture in story.html,
+    and that picture must be the file in the project now: a figure redrawn
+    after the bundle was made is a chart nobody vetted. `project` is the
+    folder data.json sits in; without the figure files there, only the first
+    check runs. A matplotlib SVG whose text was saved as outlines gets a note."""
+    from .figure import bundled_figures, figure_scenes, file_digest, iter_figure_paths
+    issues: list[str] = []
+    notes: list[str] = []
+    scenes = figure_scenes(data)
+    if not scenes:
+        return issues, notes
+    shipped = bundled_figures(html)
+    for s in scenes:
+        sid = str(s.get("id", "?"))
+        got = shipped.get(sid)
+        if got is None:
+            issues.append(f"Scene {sid!r} has a figure in data.json, but story.html carries no "
+                          "picture for it, so the scene is blank. Re-run `dstory bundle` "
+                          "(with dstory 0.17 or later).")
+            continue
+        paths = [rel for _, rel in iter_figure_paths(s)]
+        files = [Path(project) / rel for rel in paths] if project is not None else []
+        if files and all(p.is_file() for p in files):
+            now = [file_digest(p) for p in files]
+            if now != got["sha"]:
+                changed = next((rel for rel, a, b in zip(paths, now, got["sha"] + [""] * len(now))
+                                if a != b), paths[0])
+                issues.append(f"Scene {sid!r}: the figure in story.html is not the one in "
+                              f"{changed}. The file changed after the story was bundled, so "
+                              "what readers see is not what you drew last. Re-run "
+                              "`dstory bundle`.")
+        if got["text_as_shapes"]:
+            notes.append(f"Scene {sid!r}: the figure's text is drawn as shapes, not text, so "
+                         "readers cannot search or select it, it keeps its own font, and no "
+                         "check can read it. Save the figure with its text kept: "
+                         "plt.rcParams[\"svg.fonttype\"] = \"none\" (build() does this when "
+                         "you pass the figure itself).")
+    return issues, notes
+
+
 def check_static_a11y(html: str, data: dict[str, Any]) -> Dimension:
     r = Dimension("Accessibility & ethics (static)")
     texts = list(_strings(data))
@@ -2298,9 +2342,19 @@ def check_static_a11y(html: str, data: dict[str, Any]) -> Dimension:
     # note rather than starting to fail.)
     meta_a11y = (data.get("meta") or {}).get("a11y") or {}
     panel_shipped = not re.search(r'<meta\s+name="dstory:a11y-extras"\s+content="off"', html)
+    from .figure import figure_spec
     for s in data.get("scenes", []):
-        references_data = bool(s.get("dataset")) or bool(s.get("frames"))
+        has_figure = bool(figure_spec(s.get("figure")))
+        references_data = bool(s.get("dataset")) or bool(s.get("frames")) or has_figure
         if not references_data or s.get("alt"):
+            continue
+        if has_figure and s.get("kind") == "bleed":
+            continue      # the dimmed picture behind a bleed headline is decoration
+        if has_figure and not s.get("dataset"):
+            # A figure with no dataset has no data table to fall back on (#77).
+            r.fail(f"Scene {s.get('id', '?')} shows a figure but has no 'alt' text, so "
+                   "screen-reader users get nothing. Add scene.alt: one sentence saying what "
+                   "the figure shows and what to take from it.")
             continue
         scene_a11y = s.get("a11y") or {}
         table = scene_a11y.get("table", meta_a11y.get("table"))
@@ -2346,7 +2400,8 @@ BROWSER_AUDIT_JS = r"""
     svgCount: document.querySelectorAll('svg').length,
     canvasCount: document.querySelectorAll('canvas').length,
     colorSamples,
-    imgsWithoutAlt: Array.from(document.querySelectorAll('img')).filter(i => !i.alt || !i.alt.trim()).length,
+    imgsWithoutAlt: Array.from(document.querySelectorAll('img'))
+      .filter(i => (!i.alt || !i.alt.trim()) && i.getAttribute('role') !== 'presentation').length,
     mountsWithoutAria: Array.from(document.querySelectorAll('[data-mount]'))
       .filter(m => !m.getAttribute('aria-label')).length,
   };
@@ -2388,7 +2443,8 @@ PAINT_AUDIT_JS = r"""
   const unpainted = [];
   for (const s of data.scenes) {
     if (!s || !s.id) continue;
-    const hasData = !!s.dataset || (Array.isArray(s.frames) && s.frames.length > 0);
+    // A figure scene (#77) has a chart too, with or without a dataset.
+    const hasData = !!s.dataset || (Array.isArray(s.frames) && s.frames.length > 0) || !!s.figure;
     if (!hasData) continue;
     const mount = document.querySelector(`[data-mount="${CSS.escape(s.id)}"]`);
     if (!mount) { unpainted.push(s.id); continue; }
@@ -2396,7 +2452,9 @@ PAINT_AUDIT_JS = r"""
     const svgPainted = svgs.some(svg => svg.querySelector(marks));
     const canvases = Array.from(mount.querySelectorAll('canvas'));
     const canvasPainted = canvases.some(canvasInked);
-    const imgPainted = !!mount.querySelector('img');
+    // An image counts once it has loaded: a broken one draws nothing.
+    const imgPainted = Array.from(mount.querySelectorAll('img'))
+      .some(i => !i.complete || i.naturalWidth > 0);
     // An HTML-only chart (no svg or canvas) counts if it built any elements.
     // Mounts start empty (for kind:"custom" the mount is the bare section).
     const htmlPainted = svgs.length === 0 && canvases.length === 0 && mount.children.length > 0;
@@ -2669,13 +2727,33 @@ SVG_CONTRAST_AUDIT_JS = r"""
     for (let e = el; e && e !== stop.parentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
     return o;
   };
+  // A picture that paints its own background (a figure kept as drawn, #77)
+  // is read against that, not against the page: the first shape that covers
+  // the whole SVG with an opaque fill.
+  const ownBg = svg => {
+    const box = svg.getBoundingClientRect();
+    if (!(box.width > 0 && box.height > 0)) return null;
+    let n = 0;
+    for (const m of svg.querySelectorAll('rect, path, polygon')) {
+      if (m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+      if (++n > 3) break;
+      const r = m.getBoundingClientRect();
+      if (r.width < box.width * 0.98 || r.height < box.height * 0.98) continue;
+      const cs = getComputedStyle(m), c = rgba(cs.fill);
+      if (c && c[3] > 0.99 && +cs.fillOpacity > 0.99 && opacity(m, svg) > 0.99) return c;
+    }
+    return null;
+  };
   const out = [];
   for (const g of document.querySelectorAll('[data-mount]')) {
     const sid = g.getAttribute('data-mount');
     const worst = {};
     for (const svg of g.querySelectorAll('svg')) {
       if (svg.parentElement.closest('svg')) continue;
-      const bg = bgOf(svg.parentElement);
+      // Not shown at this width (a figure's drawing for another screen size).
+      const shown = svg.getBoundingClientRect();
+      if (!(shown.width > 0 && shown.height > 0)) continue;
+      const bg = ownBg(svg) || bgOf(svg.parentElement);
       const marks = svg.querySelectorAll('text, path, polyline');
       for (const m of marks) {
         if (m.closest('defs, clipPath, mask, marker, pattern, symbol, .domain')) continue;
@@ -3065,6 +3143,11 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
         receipt_values = recomputed(embedded_data(html_text) or {})
     except OSError:
         scene_recipes = {}
+    try:
+        from .figure import figure_scenes
+        figure_ids = {str(s.get("id")) for s in figure_scenes(embedded_data(html_text) or {})}
+    except Exception:
+        figure_ids = set()
     seen_receipts: set[str] = set()
     recipe_scenes = set(scene_recipes)
     recopy = lambda sid: recopy_hint(sid, scene_recipes.get(sid))
@@ -3138,7 +3221,13 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                     ".find(s => s && s.id === id) || {}).kind === 'vizzu')", unpainted)
             except Exception:
                 vizzu_ids = []
-            other_ids = [x for x in unpainted if x not in vizzu_ids]
+            blank_figures = [x for x in unpainted if x in figure_ids and x not in vizzu_ids]
+            if blank_figures:
+                renders.fail(f"viewport {w}x{h}: the figure did not show in scene(s) "
+                             f"{', '.join(blank_figures)} — re-run `dstory bundle` (the picture "
+                             "is inlined then). If the scene has a script of its own, it has to "
+                             "call window.STORY.figure(mount, scene) to draw the figure.")
+            other_ids = [x for x in unpainted if x not in vizzu_ids and x not in figure_ids]
             if other_ids:
                 renders.fail(f"viewport {w}x{h}: chart did not paint in scene(s) "
                              f"{', '.join(other_ids)} — check the dataset columns match the "
@@ -3202,6 +3291,14 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 if sid in recipe_scenes:
                     renders.fail(msg + ". Copy the recipe again with " + recopy(sid)
                                  + " (from 0.15.13 recipes draw at the reader's width).")
+                elif sid in figure_ids:
+                    renders.note(
+                        f"viewport {w}x{h}: in scene {sid!r}, figure text such as \"{txt}\" is "
+                        f"shown {px} px tall, too small to read (under {TEXT_SIZE_FLOOR_PX:g} "
+                        "px): the figure is wider than the screen and is scaled down. Give it a "
+                        "second, narrower drawing for small screens: \"figure\": {\"src\": ..., "
+                        "\"narrow\": ...} (build() draws one itself when you pass the "
+                        "matplotlib figure, not a file).")
                 else:
                     renders.note(msg + "; size the drawing from the mount's width "
                                  "(mount.getBoundingClientRect().width).")
@@ -3506,6 +3603,11 @@ def vet(
         fidelity.fail(issue)
     editorial = check_editorial(html_text, data_obj)
     a11y      = check_static_a11y(html_text, data_obj)
+    figure_issues, figure_notes = check_figures(html_text, data_obj, data_path.parent)
+    for issue in figure_issues:
+        fidelity.fail(issue)
+    for note in figure_notes:
+        a11y.note(note)
 
     skip_reason = "browser=False"
     if browser is None:

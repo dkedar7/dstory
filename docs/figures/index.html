@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory: a matplotlib figure as a scene</title>
+<meta name="description" content="A 78-line Python script draws two matplotlib figures and passes them to dstory.build(). The page shows the script, the figures as matplotlib drew them, and the story a reader gets, live, in three themes.">
+<style>
+  :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 26ch; }
+  h2 { font-size: 1.4rem; line-height: 1.2; margin: 3rem 0 0.5rem; padding-top: 2rem;
+       border-top: 1px solid var(--line); }
+  p, li { color: #333; max-width: 72ch; }
+  a { color: inherit; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: #14110f; color: #f4efe6; padding: 1rem 1.1rem; border-radius: 6px;
+        overflow-x: auto; font-size: 0.86rem; line-height: 1.5; margin: 0.75rem 0 1rem; }
+  pre code { font-size: 1em; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 0.75rem 0 0; }
+  th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--mute); font-size: 0.78rem; text-transform: uppercase;
+       letter-spacing: 0.04em; white-space: nowrap; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+           color: var(--mute); margin: 0 0 0.5rem; }
+  .cols { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 1.75rem;
+          align-items: start; margin-top: 1rem; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  figure.drawn { margin: 0 0 1.25rem; }
+  figure.drawn img { display: block; width: 100%; height: auto; border: 1px solid #bbb3a6;
+                     border-radius: 6px; background: #fff; }
+  figcaption { font-size: 0.85rem; color: var(--mute); margin-top: 0.35rem; }
+  .bar { display: flex; gap: 0.6rem; align-items: center; margin: 0 0 0.5rem; flex-wrap: wrap; }
+  .bar button { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.7rem; border-radius: 999px;
+                border: 1px solid #bbb3a6; background: #fff; color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .bar .gap { width: 0.6rem; }
+  .bar a { font-size: 0.85rem; margin-left: auto; }
+  .frame { border: 1px solid #bbb3a6; border-radius: 8px; overflow: hidden; background: #fff;
+           height: 680px; max-width: 100%; }
+  .frame.phone { width: 390px; height: 720px; margin: 0 auto; border-radius: 22px; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  ul.dims { list-style: none; padding-left: 0; margin: 0.3rem 0 1rem; font-size: 0.92rem; }
+  .ok { display: inline-block; width: 1.1rem; font-weight: 700; }
+  footer { margin: 4rem 0 0; color: var(--mute); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>A matplotlib figure as a scene</h1>
+<p>You may already have the chart: a matplotlib figure in a notebook, a seaborn grid, an SVG from R,
+a PNG from a colleague. From dstory 0.17 a scene can show it. Pass the figure to
+<code>dstory.build()</code> as the scene's <code>"figure"</code>, or name an SVG or PNG file in
+data.json. The figure goes into the same single HTML file as the rest of the story, in the story's
+fonts and colours, at a size a phone can read, and the vetter checks it like any other chart.</p>
+<p>Everything on this page comes from one script, shown in full below. It reads a public CSV,
+draws two figures the usual way and calls <code>dstory.build()</code> once. Nobody edited anything
+between the script and this page.</p>
+
+<h2>The script</h2>
+<p><a href="coal_to_wind.py">coal_to_wind.py</a>, 78 lines, with
+<a href="../evidence/data/uk-electricity.csv">uk-electricity.csv</a> (Our World in Data, from Ember
+and the Energy Institute). Neither figure sets a font or a colour for its lines.</p>
+<pre><code>&quot;&quot;&quot;Wind took coal&#x27;s place: two matplotlib figures as scenes of a dstory story.
+
+Run it next to uk-electricity.csv (Our World in Data, from Ember and the
+Energy Institute):
+
+    pip install &quot;dstory[prep]&quot; matplotlib
+    python coal_to_wind.py
+
+It writes coal-to-wind/dist/story.html, one file you can open or send.
+&quot;&quot;&quot;
+import matplotlib.pyplot as plt
+import pandas as pd
+
+import dstory
+from dstory.prep import claim_from, compute_claim, compute_point_change, operand
+
+df = pd.read_csv(&quot;uk-electricity.csv&quot;)                       # year, source, share_pct
+mix = df.pivot(index=&quot;year&quot;, columns=&quot;source&quot;, values=&quot;share_pct&quot;)
+
+# Figure 1: two lines, drawn the usual way. No colours or fonts are set.
+fig, ax = plt.subplots(figsize=(7, 4))
+ax.plot(mix.index, mix[&quot;Coal&quot;], label=&quot;Coal&quot;)
+ax.plot(mix.index, mix[&quot;Wind&quot;], label=&quot;Wind&quot;)
+ax.axvline(2016, color=&quot;grey&quot;, linestyle=&quot;:&quot;, linewidth=1)
+ax.annotate(&quot;2016: wind passes coal&quot;, (2016, 44), xytext=(-6, 0),
+            textcoords=&quot;offset points&quot;, ha=&quot;right&quot;, va=&quot;center&quot;)
+ax.set_ylim(0, 47)
+ax.set_ylabel(&quot;Share of UK electricity (%)&quot;)
+ax.spines[[&quot;top&quot;, &quot;right&quot;]].set_visible(False)
+ax.legend(frameon=False)
+
+# Figure 2: a pandas plot on its own axes. An Axes works as well as a Figure.
+# Grey bars, and wind in the colour it has in figure 1 (the second default).
+now = mix.loc[2024].sort_values()
+_, bars = plt.subplots(figsize=(7, 3.2))
+now.plot.barh(ax=bars, width=0.7, color=&quot;0.72&quot;)
+bars.patches[list(now.index).index(&quot;Wind&quot;)].set_color(&quot;C1&quot;)
+bars.set_xlabel(&quot;Share of UK electricity in 2024 (%)&quot;)
+bars.set_ylabel(&quot;&quot;)
+bars.spines[[&quot;top&quot;, &quot;right&quot;]].set_visible(False)
+
+
+def change(cid, source, template):
+    &quot;&quot;&quot;A claim the vetter recomputes from the scene&#x27;s rows.&quot;&quot;&quot;
+    return compute_claim(
+        id=cid, scene=&quot;crossing&quot;, kind=&quot;pp&quot;, text_template=template,
+        value=compute_point_change(after=mix.at[2024, source], before=mix.at[2000, source]),
+        from_=claim_from(&quot;pp&quot;, after=operand(&quot;share_pct&quot;, source=source, year=2024),
+                         before=operand(&quot;share_pct&quot;, source=source, year=2000)))
+
+
+SOURCE = &quot;Our World in Data, from Ember and the Energy Institute&quot;
+coal = change(&quot;c-coal&quot;, &quot;Coal&quot;, &quot;Coal&#x27;s share of Britain&#x27;s electricity {phrase} between 2000 and 2024&quot;)
+wind = change(&quot;c-wind&quot;, &quot;Wind&quot;, &quot;Wind {phrase} over the same years&quot;)
+
+dstory.build({
+    &quot;meta&quot;: {&quot;title&quot;: &quot;Wind took coal&#x27;s place&quot;, &quot;theme&quot;: &quot;warm-print&quot;, &quot;published&quot;: &quot;2026-12-17&quot;,
+             &quot;sources&quot;: [{&quot;name&quot;: SOURCE,
+                          &quot;url&quot;: &quot;https://ourworldindata.org/grapher/share-elec-by-source&quot;}]},
+    &quot;scenes&quot;: [
+        {&quot;id&quot;: &quot;crossing&quot;, &quot;headline&quot;: coal[&quot;text&quot;],
+         &quot;commentary&quot;: wind[&quot;text&quot;] + &quot;, and passed coal in 2016.&quot;,
+         &quot;figure&quot;: fig, &quot;dataset&quot;: &quot;shares&quot;, &quot;source_line&quot;: f&quot;Source: {SOURCE}.&quot;,
+         &quot;alt&quot;: &quot;Line chart of two shares of UK electricity from 2000 to 2024. Coal holds near &quot;
+                &quot;a third until 2012, then drops to almost nothing. Wind climbs from almost &quot;
+                &quot;nothing to more than a quarter. The lines cross in 2016.&quot;},
+        {&quot;id&quot;: &quot;now&quot;, &quot;headline&quot;: &quot;Wind is now a close second to gas&quot;,
+         &quot;commentary&quot;: &quot;Coal, the largest source in 2012, is the smallest of the five.&quot;,
+         &quot;figure&quot;: bars, &quot;dataset&quot;: &quot;now&quot;, &quot;source_line&quot;: f&quot;Source: {SOURCE}.&quot;,
+         &quot;alt&quot;: &quot;Bar chart of UK electricity by source in 2024, largest first: gas, wind, &quot;
+                &quot;nuclear, solar, coal. Only the wind bar is coloured.&quot;},
+    ],
+    &quot;datasets&quot;: {
+        &quot;shares&quot;: df[df[&quot;source&quot;].isin([&quot;Coal&quot;, &quot;Wind&quot;])].to_dict(&quot;records&quot;),
+        &quot;now&quot;: [{&quot;source&quot;: s, &quot;share_pct&quot;: v} for s, v in now[::-1].items()],
+    },
+    &quot;claims&quot;: [coal, wind],
+}, &quot;coal-to-wind&quot;)
+</code></pre>
+
+<h2>What matplotlib drew, and what the reader sees</h2>
+<p>On the left, the two figures as matplotlib saved them. On the right, the story the script
+wrote, live: scroll it, switch the theme, or switch to a phone width. The story file is rebuilt
+for each theme from the same two drawings; only <code>meta.theme</code> differs.</p>
+<div class="cols">
+<div>
+  <p class="label">As drawn</p>
+  <figure class="drawn">
+    <img src="coal-to-wind/figures/crossing.svg" alt="The figure for scene crossing, as matplotlib drew it: white background, DejaVu Sans, the default blue and orange." loading="lazy">
+    <figcaption><a href="coal-to-wind/figures/crossing.svg">figures/crossing.svg</a>, 11 KB, as matplotlib saved it</figcaption>
+  </figure>
+  <figure class="drawn">
+    <img src="coal-to-wind/figures/now.svg" alt="The figure for scene now, as matplotlib drew it: white background, DejaVu Sans, the default blue and orange." loading="lazy">
+    <figcaption><a href="coal-to-wind/figures/now.svg">figures/now.svg</a>, 10 KB, as matplotlib saved it</figcaption>
+  </figure>
+</div>
+<div class="live">
+  <div class="bar">
+    <span class="label" style="margin:0">Live</span>
+    <button type="button" data-theme="coal-to-wind.warm-print.html" aria-pressed="true">warm-print</button><button type="button" data-theme="coal-to-wind.editorial-noir.html" aria-pressed="false">editorial-noir</button><button type="button" data-theme="coal-to-wind.data-fi.html" aria-pressed="false">data-fi</button>
+    <span class="gap"></span>
+    <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+    <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+    <a href="coal-to-wind.warm-print.html" data-open>Open full page</a>
+  </div>
+  <div class="frame"><iframe src="coal-to-wind.warm-print.html" title="Wind took coal&#x27;s place: the story, live"></iframe></div>
+</div>
+</div>
+
+<h2>What dstory did with each figure</h2>
+<ul>
+<li><strong>Fonts.</strong> The labels are still text, so they take the story's font, a reader can
+select them and a screen reader's user can zoom them. dstory saves the figure with
+<code>svg.fonttype: none</code> for this.</li>
+<li><strong>Ink and background.</strong> Black, white and grey become the theme's ink and its card
+colour, so the figure is not a white box on a dark page.</li>
+<li><strong>Series colours.</strong> A colour from matplotlib's or seaborn's default cycle becomes
+the theme's colour in the same position. A colour you chose yourself is left alone.</li>
+<li><strong>Phones.</strong> A figure wider than a phone is drawn a second time, 4.2 inches wide.
+matplotlib lays it out again, so the labels stay a readable size, and the page shows that drawing
+under 560 px.</li>
+<li><strong>Safety.</strong> A figure is a picture. Scripts, event handlers and anything that
+would load from another site are cut from an SVG before it is inlined.</li>
+</ul>
+<div class="scroll"><table>
+<thead><tr><th>Scene</th><th>Width as drawn</th><th>Text labels</th><th>Colours changed</th><th>Phone drawing</th></tr></thead>
+<tbody>
+<tr><td><code>crossing</code></td><td class='num'>598 px</td><td class='num'>15</td><td>2 default series colours to the theme&#x27;s</td><td>drawn again 391 px wide</td></tr>
+<tr><td><code>now</code></td><td class='num'>601 px</td><td class='num'>13</td><td>1 default series colour to the theme&#x27;s</td><td>drawn again 392 px wide</td></tr>
+</tbody></table></div>
+
+<h2>What stays yours</h2>
+<ul>
+<li>The project keeps each figure as matplotlib saved it, in
+<a href="coal-to-wind/figures/crossing.svg"><code>figures/</code></a>. The
+restyled copy exists only inside the story file. Replace a file and run <code>dstory bundle</code>
+to change the picture.</li>
+<li><code>"restyle": false</code> on a scene shows the figure exactly as drawn.
+<code>{"palette": false}</code>, <code>{"fonts": false}</code> and <code>{"ink": false}</code>
+turn one part off.</li>
+<li><code>{"src": fig, "narrow": phone_fig}</code> uses your own phone drawing, and
+<code>"narrow": False</code> makes none.</li>
+<li>The scene is an ordinary scene in <a href="coal-to-wind/data.json">data.json</a>. Its headline, alt
+text, dataset and claims are edited there, by hand if you like, and a script in
+<code>scenes/</code> can draw on top of the figure with
+<code>window.STORY.figure(mount, scene)</code>.</li>
+</ul>
+
+<h2>Checked like any other scene</h2>
+<p>Both scenes name the rows behind their figure, so the reader gets the data table under each
+one, and the two changes in the first headline are claims the vetter recomputes from those rows
+(click a number with a dotted underline). Each of the three files below was vetted in a real browser, at desktop, tablet and phone widths:
+the figure must show, fit its card with no sideways scroll, and keep its text readable and its
+lines visible against the theme.</p>
+<div class="scroll"><table>
+<thead><tr><th>Theme</th><th>File size</th><th>Vet</th></tr></thead>
+<tbody>
+<tr><td><a href='coal-to-wind.warm-print.html'>warm-print</a></td><td class='num'>160 KB</td><td>PASS, no notes</td></tr>
+<tr><td><a href='coal-to-wind.editorial-noir.html'>editorial-noir</a></td><td class='num'>160 KB</td><td>PASS, no notes</td></tr>
+<tr><td><a href='coal-to-wind.data-fi.html'>data-fi</a></td><td class='num'>160 KB</td><td>PASS, no notes</td></tr>
+</tbody></table></div>
+<ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+<p>What the vetter does not do yet: read the numbers printed inside a figure. A wrong annotation
+typed into the figure itself is not caught; the <a href="../evidence/index.html">vetter benchmark</a>
+lists that case as a miss. Altair and Plotly figures, and a different figure for each step of a
+scrolly scene, are the next milestones.</p>
+
+<footer>
+<p>Built with dstory 0.16.1 by
+<a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_figures.py">scripts/build_figures.py</a>.
+The drawings are committed as matplotlib wrote them; a test rebuilds the three stories from them and
+fails if a byte differs, and runs the script again where matplotlib is installed. Data: Our World
+in Data (CC BY 4.0). See also the <a href="../stories/index.html">live stories</a>, the
+<a href="../evidence/index.html">vetter benchmark</a> and the <a href="../index.html">docs</a>.</p>
+</footer>
+</main>
+<script>
+  // Theme and Desktop / Phone: swap the story in the frame, or resize the frame around it.
+  document.querySelectorAll(".live").forEach(function (live) {
+    var frame = live.querySelector(".frame"), iframe = frame.querySelector("iframe");
+    var open = live.querySelector("a[data-open]");
+    function press(group, btn) {
+      live.querySelectorAll("button[" + group + "]").forEach(function (b) {
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+    }
+    live.querySelectorAll("button[data-theme]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        iframe.src = btn.dataset.theme;
+        open.href = btn.dataset.theme;
+        press("data-theme", btn);
+      });
+    });
+    live.querySelectorAll("button[data-size]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        frame.classList.toggle("phone", btn.dataset.size === "phone");
+        press("data-size", btn);
+      });
+    });
+  });
+</script>
+</body>
+</html>

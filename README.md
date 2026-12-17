@@ -5,6 +5,7 @@
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
 **[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — eight stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
+**[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes (on the site from the next release) ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
@@ -263,6 +264,100 @@ lowest-ranked lines, so no two categories share a color (`dstory vet` fails a
 scene copied from an older recipe that would).
 There is still no `BarChart()` API and never will be: recipes are starting
 points, not abstractions.
+
+## Bring your own figure
+
+*Coming in 0.17: on `main` today, on PyPI with the next release.*
+
+You may already have the chart: a matplotlib figure in a notebook, a seaborn
+grid, an SVG from R, a PNG from a colleague. A scene can show it. Pass the
+figure as the scene's `"figure"`:
+
+```python
+import matplotlib.pyplot as plt
+import dstory
+
+fig, ax = plt.subplots()
+ax.plot([2000, 2012, 2024], [31.8, 39.2, 0.7], label="Coal")
+ax.plot([2000, 2012, 2024], [0.2, 5.5, 29.3], label="Wind")
+ax.legend()
+
+dstory.build({"meta": {"title": "Wind took coal's place"}, "scenes": [
+    {"id": "crossing", "headline": "Wind passed coal in 2016", "figure": fig,
+     "alt": "Line chart: coal's share of UK electricity falls to under 1%; wind's rises to 29%."},
+]}, "coal-to-wind")          # -> coal-to-wind/dist/story.html
+```
+
+No JavaScript and no scene script. A `Figure`, an `Axes` (what pandas and
+seaborn plots return), a seaborn grid or a plotnine plot all work, and so does
+the path of an SVG, PNG, JPEG, GIF or WebP file. The figure goes into the same
+single HTML file as the rest of the story, and `build()` does four things to
+it on the way:
+
+- **Fonts.** Labels stay text (the figure is saved with `svg.fonttype: none`)
+  and take the story's font.
+- **Ink and background.** Black, white and grey become the theme's ink and
+  card colour, so the figure is not a white box on a dark page.
+- **Series colours.** A colour from matplotlib's or seaborn's default cycle
+  becomes the theme's colour in the same position. A colour you chose yourself
+  is left alone. A figure that uses more default colours than the theme has
+  (7) keeps them all, and `bundle` says so.
+- **Phones.** A figure wider than a phone is drawn a second time, 4.2 inches
+  wide. matplotlib lays it out again, so the labels stay readable, and the
+  page shows that drawing under 560 px.
+
+**[See it live](https://dkedar7.github.io/dstory/figures/)**: one script, the
+two figures as matplotlib drew them, and the story in three themes. Like the
+live stories page, it is on the site from the next release; until then open
+`docs/figures/index.html` from a checkout.
+
+Everything stays yours to change:
+
+```python
+{"id": "s1", "figure": fig, "restyle": False}                  # show it exactly as drawn
+{"id": "s1", "figure": fig, "restyle": {"palette": False}}     # keep my colours; also "fonts", "ink"
+{"id": "s1", "figure": {"src": fig, "narrow": phone_fig}}      # my own drawing for phones
+{"id": "s1", "figure": {"src": fig, "narrow": False}}          # no phone drawing
+{"id": "s1", "figure": "charts/trend.svg"}                     # a file: copied into the project
+```
+
+- The project keeps each figure as it was saved, in `figures/<scene id>.svg`,
+  and data.json names it: `"figure": "figures/crossing.svg"`. The restyled
+  copy exists only inside `story.html`. Replace the file and run
+  `dstory bundle` to change the picture.
+- From the command line: `dstory scene my-story trend --figure chart.svg`
+  copies the file in and adds the scene to data.json
+  (`--narrow phone.svg` adds a phone drawing).
+- A figure scene is an ordinary scene. It works in every kind except `vizzu`
+  (`simple`, `scrolly`, `pinned`, `bleed` as a backdrop, `custom`) and in a
+  slide deck. Give it a `dataset` and it gets the data table under it, and
+  its claims are checked against those rows like any other scene's.
+- A scene script can build on the figure:
+  `window.STORY.figure(mount, scene)` puts it in the mount and returns the
+  `<svg>`, ready for D3.
+- A figure is a picture. Scripts, event handlers, embedded HTML and anything
+  that would load from another site are cut from an SVG before it is inlined,
+  and `bundle` lists what it cut.
+
+`dstory vet` checks a figure like any chart: it must show at every width, fit
+its card, and keep its text readable and its lines visible against the page.
+It also fails a figure with no `alt` text, and a figure file that changed
+after the story was bundled. Three limits to know:
+
+- A figure shown as drawn (`"restyle": false`) is checked against its own
+  background. matplotlib's default orange line on white has a contrast of
+  2.5:1 and fails the 3:1 floor. Restyled, the line takes a theme colour, and
+  every colour of every bundled theme clears 3:1 against its card.
+- The vetter does not read numbers printed inside a figure. A wrong
+  annotation typed into the figure itself is not caught (the
+  [vetter benchmark](https://dkedar7.github.io/dstory/evidence/) lists it as
+  a miss).
+- `dstory preview` shows the figure as drawn; the restyle happens at bundle
+  time. Altair and Plotly figures, and a different figure for each step of a
+  scrolly scene, are not supported yet.
+
+matplotlib is not a dependency of dstory: `build()` uses the one you drew the
+figure with.
 
 ## Quick start (CLI)
 
@@ -577,6 +672,8 @@ Every kind except `custom` shows the scene `headline` and `commentary` you write
 - `vizzu` — animated data pivots declared as `frames[]`; supports rectangle/circle/line/area geometries × cartesian/polar coordinates × all channel combos. See [`references/vizzu-chart-gallery.md`](src/dstory/references/vizzu-chart-gallery.md) for the 40+ chart types this enables.
 - `custom` — chrome-free; the renderer owns the entire `<section>` mount. Use for kinetic typography, embedded interactives, full-bleed magazine layouts, anything the four-h2-then-mount pattern doesn't fit.
 
+From 0.17 any kind except `vizzu` can show a picture you already have in place of a chart script: `"figure": fig` in `build()`, or `"figure": "figures/trend.svg"` in data.json. See [Bring your own figure](#bring-your-own-figure).
+
 A scene may carry keys of its own for a custom renderer to read, so unknown
 keys are allowed. One that looks like a mistyped field gets a warning from
 `build()` and `dstory bundle`, because it never reaches the page:
@@ -792,6 +889,7 @@ dstory/
 │   ├── bundle.py       # bundle() — inline CSS/JS/images/data; --vendor for offline
 │   ├── vet.py          # vet() — 5-dimension report (Playwright optional)
 │   ├── receipts.py     # where each claim's figure sits in the text (the receipt links)
+│   ├── figure.py       # a matplotlib figure or an SVG/PNG file as a scene: save, clean, restyle, inline
 │   ├── runtime/        # injected at bundle time: data panel, explorer, Listen, receipts
 │   ├── prep.py         # pandas helpers + compute_claim() (vetter-aligned)
 │   ├── cli.py          # `dstory` CLI
@@ -802,6 +900,7 @@ dstory/
 │   └── templates/      # HTML/CSS/JS skeleton copied into new projects
 ├── docs/gallery/       # live cookbook gallery: every recipe as a real story (GitHub Pages)
 ├── docs/stories/       # live stories on public data, one `dstory draft` command each
+├── docs/figures/       # a matplotlib figure as a scene: the script, the drawings, the story in three themes
 ├── tests/              # pytest; browser e2e (kind × mode matrix included) skips without Chromium
 └── pyproject.toml
 ```

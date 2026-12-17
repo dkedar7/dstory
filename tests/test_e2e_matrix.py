@@ -1145,3 +1145,116 @@ def test_slides_leave_the_claim_text_plain_for_now(pw, receipt_stories, extras):
     assert page.text_content("[data-slide-indicator]") == f"{total} / {total}"
     assert not errors, errors
     page.close()
+
+
+# ---------- figure scenes (#77): every kind x mode x a11y extras ----------
+# A scene whose chart is the author's own picture. In every kind, mode and
+# extras setting the picture must be in its scene, inside the viewport, with
+# its text still text; a scene that also names a dataset keeps its Data panel.
+
+from pathlib import Path  # noqa: E402
+
+FIGURE_FILE = str(Path(__file__).parent / "fixtures" / "figure-sample.svg")
+FIGURE_STEPS = [{"headline": "First the fall", "commentary": "Coal went."},
+                {"headline": "Then the rise", "commentary": "Renewables came."}]
+FIGURE_SCENES = [
+    {"id": "f-simple", "kind": "simple", "headline": "A figure in a simple scene",
+     "figure": FIGURE_FILE, "alt": "Two lines crossing."},
+    {"id": "f-data", "kind": "simple", "headline": "A figure with its data", "dataset": "bars",
+     "figure": FIGURE_FILE, "alt": "Two lines crossing."},
+    {"id": "f-scrolly", "kind": "scrolly", "headline": "A figure that stays while steps pass",
+     "figure": {"src": FIGURE_FILE, "narrow": FIGURE_FILE}, "alt": "Two lines crossing.",
+     "steps": FIGURE_STEPS},
+    {"id": "f-bleed", "kind": "bleed", "headline": "A figure behind a headline", "figure": FIGURE_FILE},
+    {"id": "f-pinned", "kind": "pinned", "headline": "A pinned figure", "figure": FIGURE_FILE,
+     "alt": "Two lines crossing."},
+    {"id": "f-custom", "kind": "custom", "headline": "", "figure": FIGURE_FILE,
+     "alt": "Two lines crossing."},
+]
+FIGURE_JS = {"f-custom": """window.STORY.register("f-custom", (mount, data, scene) => {
+  window.STORY.figure(mount, scene);
+  const mark = document.createElement("div");
+  mark.className = "matrix-mark";
+  mount.append(mark);
+});"""}
+FIGURE_SEEN_JS = """sid => {
+  const sec = document.getElementById(sid);
+  const figs = [...sec.querySelectorAll('.figure')].filter(f => f.getBoundingClientRect().width > 0);
+  if (figs.length !== 1) return { shown: figs.length };
+  const r = figs[0].getBoundingClientRect();
+  return { shown: 1, big: r.width > 100 && r.height > 60,
+           across: r.left >= -1 && r.right <= innerWidth + 1,
+           down: r.top >= -1 && r.bottom <= innerHeight + 1,
+           texts: figs[0].querySelectorAll('text').length };
+}"""
+
+
+@pytest.fixture(scope="module")
+def figure_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": FIGURE_SCENES,
+                     "datasets": {"bars": BARS}}
+            d = tmp_path_factory.mktemp(f"f-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=FIGURE_JS, vendor=True,
+                                      a11y_extras=extras).html
+    return out
+
+
+def _open_figures(pw, html, w=1280, h=800):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("#f-custom .matrix-mark", state="attached", timeout=15000)
+    page.wait_for_timeout(300)
+    return page, errors
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1280, 800), (390, 844)])
+def test_scroll_every_kind_shows_its_figure(pw, figure_stories, extras, w, h):
+    page, errors = _open_figures(pw, figure_stories["scroll", extras], w, h)
+    for s in FIGURE_SCENES:
+        sec = page.locator(f"#{s['id']}")
+        sec.scroll_into_view_if_needed()
+        page.wait_for_timeout(150)
+        got = page.evaluate(FIGURE_SEEN_JS, s["id"])
+        assert got["shown"] == 1 and got["big"] and got["across"] and got["texts"] == 3, (s["id"], got)
+        if s["headline"]:
+            assert s["headline"] in sec.inner_text(), s["id"]
+        panels = sec.locator("details.scene-data").count() + page.locator(
+            f'[data-scene-tools="{s["id"]}"] details.scene-data').count()
+        assert (panels > 0) == (extras and s["id"] == "f-data"), (s["id"], panels)
+        # The keyboard explorer reads the dataset, not the chart: a figure gets it too.
+        explorer = page.get_attribute(f'[data-mount="{s["id"]}"]', "tabindex")
+        assert (explorer == "0") == (extras and s["id"] == "f-data"), (s["id"], explorer)
+    narrow = page.evaluate("[...document.querySelectorAll('#f-scrolly .figure')]"
+                           ".find(f => f.getBoundingClientRect().width > 0).id")
+    assert narrow == ("fig-f-scrolly-narrow" if w < 560 else "fig-f-scrolly-wide")
+    assert page.evaluate("document.documentElement.scrollWidth") <= w
+    assert not errors, errors
+    page.close()
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1280, 720), (390, 844)])
+def test_slides_every_kind_shows_its_figure_inside_the_slide(pw, figure_stories, extras, w, h):
+    page, errors = _open_figures(pw, figure_stories["slides", extras], w, h)
+    page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+    total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+    seen = set()
+    for _ in range(total):
+        sid = page.locator(".is-current").first.get_attribute("id")
+        if sid in {s["id"] for s in FIGURE_SCENES}:
+            got = page.evaluate(FIGURE_SEEN_JS, sid)
+            assert got == {"shown": 1, "big": True, "across": True, "down": True, "texts": 3}, (sid, got)
+            seen.add(sid)
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(120)
+    assert seen == {s["id"] for s in FIGURE_SCENES}, seen
+    assert page.text_content("[data-slide-indicator]") == f"{total} / {total}"
+    assert not errors, errors
+    page.close()

@@ -113,6 +113,7 @@
     <a class="item" href="#cli">Quickstart: CLI</a>
     <div class="group">Authoring</div>
     <a class="item" href="#cookbook">The cookbook</a>
+    <a class="item" href="#figure">Bring your own figure</a>
     <a class="item" href="#scenes">Scene kinds</a>
     <a class="item" href="#themes">Brand &amp; themes</a>
     <a class="item" href="#modes">Scroll vs. slides</a>
@@ -131,6 +132,7 @@
     <div class="group">Examples</div>
     <a class="item" href="demo/index.html">▶ Demo story</a>
     <a class="item" href="stories/index.html">▶ Live stories</a>
+    <a class="item" href="figures/index.html">▶ A matplotlib figure as a scene</a>
     <a class="item" href="morphs/index.html">▶ Morph showcase</a>
     <a class="item" href="evidence/index.html">▶ Vetter benchmark</a>
     <a class="item" href="gallery/index.html">▶ Cookbook gallery</a>
@@ -262,6 +264,55 @@ API and never will be: recipes are starting points, not abstractions.</p>
 <pre><code>dstory recipes                                        <span class="c-com"># list them</span>
 dstory scene my-story scene-growth --from line-reveal <span class="c-com"># copy one in, wired and ready</span></code></pre>
 
+<h2 id="figure">Bring your own figure</h2>
+<p><em>Coming in 0.17.</em> You may already have the chart: a matplotlib figure in a notebook, a
+seaborn grid, an SVG from R, a PNG from a colleague. A scene can show it. Pass the figure as the
+scene&rsquo;s <code>"figure"</code>:</p>
+<pre><code>import matplotlib.pyplot as plt
+import dstory
+
+fig, ax = plt.subplots()
+ax.plot([2000, 2012, 2024], [31.8, 39.2, 0.7], label="Coal")
+ax.plot([2000, 2012, 2024], [0.2, 5.5, 29.3], label="Wind")
+ax.legend()
+
+dstory.build({"meta": {"title": "Wind took coal's place"}, "scenes": [
+    {"id": "crossing", "headline": "Wind passed coal in 2016", "figure": fig,
+     "alt": "Line chart: coal's share of UK electricity falls to under 1%; wind's rises to 29%."},
+]}, "coal-to-wind")</code></pre>
+<p>No JavaScript and no scene script. A <code>Figure</code>, an <code>Axes</code> (what pandas and
+seaborn plots return), a seaborn grid or a plotnine plot all work, and so does the path of an SVG,
+PNG, JPEG, GIF or WebP file. The figure goes into the same single HTML file as the rest of the
+story. <a href="figures/index.html">See it live</a>: one script, the figures as matplotlib drew
+them, and the story in three themes.</p>
+<table>
+  <tr><td>Fonts</td><td>Labels stay text (the figure is saved with <code>svg.fonttype: none</code>) and take the story&rsquo;s font.</td></tr>
+  <tr><td>Ink and background</td><td>Black, white and grey become the theme&rsquo;s ink and card colour, so the figure is not a white box on a dark page.</td></tr>
+  <tr><td>Series colours</td><td>A colour from matplotlib&rsquo;s or seaborn&rsquo;s default cycle becomes the theme&rsquo;s colour in the same position. A colour you chose yourself is left alone. A figure that uses more default colours than the theme has (7) keeps them all, and <code>bundle</code> says so.</td></tr>
+  <tr><td>Phones</td><td>A figure wider than a phone is drawn a second time, 4.2 inches wide. matplotlib lays it out again, so the labels stay readable, and the page shows that drawing under 560 px.</td></tr>
+  <tr><td>Safety</td><td>A figure is a picture. Scripts, event handlers, embedded HTML and anything that would load from another site are cut from an SVG before it is inlined, and <code>bundle</code> lists what it cut.</td></tr>
+</table>
+<p>Everything stays yours to change:</p>
+<table>
+  <tr><td>As drawn</td><td><code>"restyle": false</code> on the scene. One part at a time: <code>{"palette": false}</code>, <code>{"fonts": false}</code>, <code>{"ink": false}</code>.</td></tr>
+  <tr><td>Your own phone drawing</td><td><code>"figure": {"src": fig, "narrow": phone_fig}</code>; <code>"narrow": False</code> makes none.</td></tr>
+  <tr><td>A file</td><td><code>"figure": "charts/trend.svg"</code> in <code>build()</code> copies the file into the project. From the command line: <code>dstory scene my-story trend --figure chart.svg</code> (and <code>--narrow phone.svg</code>).</td></tr>
+  <tr><td>The project</td><td>Keeps each figure as it was saved, in <code>figures/&lt;scene id&gt;.svg</code>, and data.json names it. The restyled copy exists only inside <code>story.html</code>. Replace the file and run <code>dstory bundle</code> to change the picture.</td></tr>
+  <tr><td>Scene kinds</td><td>Every kind except <code>vizzu</code>, and slide decks. With a <code>dataset</code> the scene gets its data table, and its claims are checked against those rows.</td></tr>
+  <tr><td>A scene script</td><td><code>window.STORY.figure(mount, scene)</code> puts the figure in the mount and returns the <code>&lt;svg&gt;</code>, ready for D3.</td></tr>
+</table>
+<p><code>dstory vet</code> checks a figure like any chart: it must show at every width, fit its
+card, and keep its text readable and its lines visible against the page. It fails a figure with no
+<code>alt</code> text, and a figure file that changed after the story was bundled. Three limits to
+know. A figure shown as drawn is checked against its own background: matplotlib&rsquo;s default
+orange line on white has a contrast of 2.5:1 and fails the 3:1 floor, while every colour of every
+bundled theme clears it. The vetter does not read numbers printed inside a figure, so a wrong
+annotation typed into the figure is not caught (the <a href="evidence/index.html">vetter
+benchmark</a> lists it as a miss). And <code>dstory preview</code> shows the figure as drawn: the
+restyle happens at bundle time. Altair and Plotly figures, and a different figure for each step of
+a scrolly scene, are not supported yet. matplotlib is not a dependency of dstory:
+<code>build()</code> uses the one you drew the figure with.</p>
+
 <h2 id="scenes">Scene kinds</h2>
 <p>A story is a sequence of scenes in <code>data.json</code>; each declares its <code>kind</code>:</p>
 <table>
@@ -275,7 +326,8 @@ dstory scene my-story scene-growth --from line-reveal <span class="c-com"># copy
 </table>
 <p>Per scene: <code>width</code> (<code>narrow / default / wide / full</code>), <code>chrome: false</code>
 to drop the auto-generated headline/commentary elements, and <code>alt</code> for the
-chart's screen-reader description.</p>
+chart's screen-reader description. From 0.17, <code>figure</code> shows a picture you already
+have in any kind except <code>vizzu</code>: see <a href="#figure">Bring your own figure</a>.</p>
 
 <h2 id="themes">Brand &amp; themes</h2>
 <p>A brand is a TOML file defining color tokens, typography, motion personality,
@@ -435,7 +487,7 @@ without them become fully self-contained, and the bundler tells you either way.<
 <h2 id="cli-ref">CLI reference</h2>
 <table>
   <tr><td><code>dstory init</code></td><td>Scaffold a project — <code>--theme</code> (preset or TOML path), <code>--audience</code>, <code>--mode</code>, <code>--title</code>.</td></tr>
-  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
+  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
   <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks, <code>--no-receipts</code> to leave the numbers in the text as plain text.</td></tr>

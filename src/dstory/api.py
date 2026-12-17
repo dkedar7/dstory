@@ -76,7 +76,11 @@ def build(
                must name a bundled preset (an unknown name raises ValueError
                listing the presets). Pass brand= to use a custom Brand.
         scenes: optional {scene_id: js_source} of custom renderers to write
-                and wire. Vizzu scenes don't need one.
+                and wire. Vizzu scenes don't need one, and neither does a
+                scene with a "figure": a matplotlib Figure or Axes, a seaborn
+                grid, a plotnine plot, or the path of an SVG or PNG file. The
+                figure is saved to <path>/figures/ and inlined, restyled to
+                the theme ("restyle": False keeps it as drawn).
         vendor: inline the CDN runtime libs for a fully offline bundle
                 (needs network at build time; see bundle()).
         vet: run the vetter on the result and attach the Report.
@@ -101,7 +105,12 @@ def build(
     """
     from .draft import _maybe_draft  # a pandas DataFrame → dstory.draft() first
     story, scenes = _maybe_draft(story, path, brand=brand, scenes=scenes, vendor=vendor)
-    story_obj = story if isinstance(story, Story) else Story.model_validate(story)
+    # A scene's "figure" may be the figure object itself (matplotlib, seaborn,
+    # plotnine): save it as SVG now, write it into the project below (#77).
+    from .figure import extract_figures, place_figures
+    story, pending_figures = extract_figures(story)
+    story_obj = (story.model_copy(deep=True) if isinstance(story, Story)
+                 else Story.model_validate(story))
     meta = story_obj.meta
 
     if brand is None:
@@ -118,6 +127,7 @@ def build(
         path, brand=brand, audience=meta.audience, mode=meta.mode,
         title=meta.title, overwrite=overwrite,
     )
+    story_obj = place_figures(project, story_obj, pending_figures)
     (project / "data.json").write_text(
         story_obj.model_dump_json(indent=2, exclude_none=True, by_alias=True), encoding="utf-8"
     )
