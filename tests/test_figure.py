@@ -183,6 +183,20 @@ def test_nothing_that_runs_or_loads_survives():
     assert any("evil.example" in o for o in info["outside"])
 
 
+def test_a_stylesheet_cannot_leave_its_figure_and_titles_are_words_only():
+    svg = ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' xml:base='https://evil.example/' "
+           "xml:lang='en'><title>Coal <a href='https://example.org'>and <style>p{}</style>wind</a></title>"
+           "<desc>x<image href='data:image/png;base64,AAAA'/></desc>{style}<rect width='9' height='9'/></svg>")
+    out, info = process_svg(svg.replace("{style}", "<style>rect { fill: red } } body { display: none } .x {</style>"), "s")
+    assert "display" not in out and "<style" not in out and info["removed"] == ["style"]
+    assert "<title>Coal and p{}wind</title>" in out and "<desc>x</desc>" in out
+    assert "xml:base" not in out and "evil.example" not in out and 'xml:lang="en"' in out
+    # A brace inside a string or a comment is not a block ending; an unclosed block stays inside.
+    ok, info = process_svg(svg.replace("{style}", "<style>/* } */ text::after { content: '}' } @media print { rect { fill: red }</style>"), "s")
+    assert "#fig-s { /* } */ text::after { content: '}' } @media print { rect { fill: red } }" in ok
+    assert info["removed"] == []
+
+
 def test_entities_and_broken_files_are_refused_with_a_reason():
     with pytest.raises(FigureError, match="entities"):
         process_svg('<!DOCTYPE svg [<!ENTITY a "aaaa">]><svg xmlns="http://www.w3.org/2000/svg" '
@@ -361,12 +375,13 @@ def test_axes_grids_and_small_figures(tmp_path, plt):
     fig, ax = line_figure(plt, figsize=(4, 3))                   # already phone-sized
     _, axs = plt.subplots(1, 2)
     wide_fig, _ = line_figure(plt)
+    wide_too, _ = line_figure(plt)
     mine, _ = line_figure(plt, figsize=(3.5, 4))
     r = dstory.build(story([
         {"id": "small", "headline": "Small", "figure": ax, "alt": ALT},          # an Axes
         {"id": "grid", "headline": "Grid", "figure": axs, "alt": ALT},           # an array of Axes
         {"id": "once", "headline": "Once", "figure": {"src": wide_fig, "narrow": False}, "alt": ALT},
-        {"id": "own", "headline": "Own", "figure": {"src": wide_fig, "narrow": mine}, "alt": ALT},
+        {"id": "own", "headline": "Own", "figure": {"src": wide_too, "narrow": mine}, "alt": ALT},
     ]), tmp_path / "p")
     figs = {s["id"]: s["figure"] for s in json.loads((r.project / "data.json").read_text())["scenes"]}
     assert figs == {"small": "figures/small.svg",
@@ -736,3 +751,55 @@ def test_vet_fails_a_figure_that_never_shows_and_notes_tiny_text(pw, tmp_path):
     tiny = [n for n in notes if "'wide'" in n and "too small to read" in n]
     assert len(tiny) == 1 and '"narrow"' in tiny[0]                # said once, with the way out
     assert not report.passed
+
+
+def test_two_scenes_given_one_figure_get_a_warning(tmp_path, plt):
+    """pyplot draws on the current figure: a second plot made without a new
+    figure lands on the first, and both scenes would show the same picture."""
+    fig, ax = line_figure(plt)
+    ax.barh(["a", "b"], [1, 2])                                  # meant as a second chart
+    with pytest.warns(UserWarning, match=r"Scenes 'one' and 'two' were given the same matplotlib figure.*plt\.subplots\(\)"):
+        dstory.build(story([{"id": "one", "headline": "One", "figure": fig, "alt": ALT},
+                            {"id": "two", "headline": "Two", "figure": ax, "alt": ALT}]), tmp_path / "p")
+    other, _ = line_figure(plt)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")                           # two figures: nothing to say
+        dstory.build(story([{"id": "one", "headline": "One", "figure": fig, "alt": ALT},
+                            {"id": "two", "headline": "Two", "figure": other, "alt": ALT}]), tmp_path / "q")
+
+
+def test_every_theme_colour_a_figure_can_take_is_visible_on_its_card():
+    """The README says a restyled line clears the 3:1 floor in every bundled
+    theme: each of the seven colours, the ink, and matplotlib's mid grey
+    (which becomes an even mix of ink and card)."""
+    try:
+        import tomllib
+    except ImportError:                                          # Python 3.10
+        import tomli as tomllib
+    def rgb(colour: str) -> tuple:
+        return tuple(int(colour.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))
+    themes = sorted((Path(dstory.__file__).parent / "themes").glob("*.toml"))
+    assert len(themes) == 8
+    for path in themes:
+        colors = tomllib.loads(path.read_text(encoding="utf-8"))["colors"]
+        card, ink = rgb(colors["bg_elev"]), rgb(colors["ink"])
+        grey = tuple((a + b) / 2 for a, b in zip(card, ink))
+        for name, colour in [("ink", ink), ("grey", grey)] + [
+                (f"cat-{i}", rgb(c)) for i, c in enumerate(colors["categorical"]["palette"], 1)]:
+            assert vet._contrast_ratio(colour, card) >= 3, (path.stem, name)
+
+
+def test_the_readme_example_runs_as_written(tmp_path, monkeypatch, plt):
+    """The first code block of the README's figure section, run in an empty
+    folder: it must write a story that vets, in ten lines."""
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Bring your own figure", 1)[1]
+    code = re.search(r"```python\n(.*?)```", section, re.S).group(1)
+    assert len([ln for ln in code.splitlines() if ln.strip()]) <= 10
+    monkeypatch.chdir(tmp_path)
+    exec(compile(code, "README.md", "exec"), {"__name__": "readme"})
+    project = tmp_path / "coal-to-wind"
+    html = (project / "dist" / "story.html").read_text(encoding="utf-8")
+    assert 'data-dstory-figure="crossing"' in html and ">Wind</text>" in html
+    report = vet.vet(project / "dist" / "story.html", data=project / "data.json", browser=False)
+    assert report.passed, [i for d in report.dimensions for i in d.issues]

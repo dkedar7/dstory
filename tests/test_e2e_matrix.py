@@ -1228,6 +1228,9 @@ def test_scroll_every_kind_shows_its_figure(pw, figure_stories, extras, w, h):
         panels = sec.locator("details.scene-data").count() + page.locator(
             f'[data-scene-tools="{s["id"]}"] details.scene-data').count()
         assert (panels > 0) == (extras and s["id"] == "f-data"), (s["id"], panels)
+        # The keyboard explorer reads the dataset, not the chart: a figure gets it too.
+        explorer = page.get_attribute(f'[data-mount="{s["id"]}"]', "tabindex")
+        assert (explorer == "0") == (extras and s["id"] == "f-data"), (s["id"], explorer)
     narrow = page.evaluate("[...document.querySelectorAll('#f-scrolly .figure')]"
                            ".find(f => f.getBoundingClientRect().width > 0).id")
     assert narrow == ("fig-f-scrolly-narrow" if w < 560 else "fig-f-scrolly-wide")

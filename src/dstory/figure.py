@@ -28,6 +28,7 @@ import hashlib
 import io
 import re
 import shutil
+import warnings
 from html import escape
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
@@ -228,6 +229,7 @@ def extract_figures(story: Any) -> tuple[Any, dict[str, dict[str, Any]]]:
     if not isinstance(story, dict) or not isinstance(story.get("scenes"), list):
         return story, pending
     scenes = []
+    drawn: dict[int, str] = {}
     for sc in story["scenes"]:
         spec = figure_spec(sc.get("figure")) if isinstance(sc, dict) else None
         if not spec:
@@ -235,6 +237,19 @@ def extract_figures(story: Any) -> tuple[Any, dict[str, dict[str, Any]]]:
             continue
         sid = str(sc.get("id") or "scene")
         out: dict[str, Any] = {}
+        # pyplot draws on "the current figure", so a second plot made without a
+        # new figure lands on the first one, and two scenes get one picture.
+        fig = _mpl_figure(spec.get("src"))
+        if fig is not None:
+            if id(fig) in drawn:
+                warnings.warn(
+                    f"Scenes {drawn[id(fig)]!r} and {sid!r} were given the same matplotlib "
+                    "figure, so they show the same picture. If that is not what you meant, "
+                    "the second plot was drawn onto the first: start it with "
+                    "`fig, ax = plt.subplots()` and plot on that `ax` (a pandas "
+                    "`Series.plot()` draws on the current axes unless you pass `ax=`).",
+                    stacklevel=3)
+            drawn.setdefault(id(fig), sid)
         if (spec.get("narrow") is None and is_figure_object(spec.get("src"))
                 and wants_narrow(spec["src"])):
             rel = f"{FIGURES_DIR}/{sid}.narrow.svg"
@@ -436,6 +451,23 @@ def _bare(url: str) -> str:
     return re.sub(r"[\t\n\r]", "", url).lstrip("".join(map(chr, range(0x21))))
 
 
+def _escapes_scope(css: str) -> bool:
+    """True when a stylesheet closes a block it never opened. The figure's
+    stylesheet is nested under the figure's id; a stray "}" would end that
+    block early and let the rest restyle the whole page."""
+    bare = re.sub(r"/\*.*?(?:\*/|$)", "", css, flags=re.S)
+    bare = re.sub(r"""(["'])(?:\\.|(?!\1).)*(?:\1|$)""", "", bare, flags=re.S)
+    depth = 0
+    for ch in bare:
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth < 0:
+                return True
+    return False
+
+
 def _clean_css(css: str, notes: dict[str, set]) -> str:
     """CSS that loads nothing from outside the file."""
     if re.search(r"@import", css, re.I):
@@ -465,9 +497,20 @@ def _clean(el: ET.Element, notes: dict[str, set]) -> None:
             _drop(el, child)
             continue
         if name == "style":
-            child.text = _clean_css(child.text or "", notes)
+            css = _clean_css("".join(child.itertext()), notes)
+            if _escapes_scope(css):
+                notes["removed"].add("style")
+                _drop(el, child)
+                continue
             for sub in list(child):
                 child.remove(sub)
+            child.text = css
+        elif name in ("title", "desc"):
+            # A browser reads what is inside these as HTML: keep the words only.
+            words = "".join(child.itertext())
+            for sub in list(child):
+                child.remove(sub)
+            child.text = words
         _clean(child, notes)
 
 
@@ -481,6 +524,8 @@ def _clean_attrs(el: ET.Element, name: str, notes: dict[str, set]) -> bool:
         if ns == XLINK_NS:
             out = "xlink:" + local
         elif ns == XML_NS:
+            if local not in ("space", "lang"):
+                continue                              # xml:base would re-point every link
             out = "xml:" + local
         elif ns in ("", SVG_NS):
             out = local

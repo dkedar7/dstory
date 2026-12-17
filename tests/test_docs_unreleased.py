@@ -31,7 +31,7 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
     readme = (root / "README.md").read_text(encoding="utf-8")
-    for page in ("stories",):
+    for page in ("stories", "figures"):
         url = f"dkedar7.github.io/dstory/{page}/"
         assert url in readme
         waiting = url in unreleased
@@ -58,3 +58,25 @@ def test_docs_say_receipts_are_unreleased_until_they_ship():
         assert has_note is not released, (
             f"{name}: remove the 'Coming in 0.17' notes now that 0.17 is out" if released
             else f"{name}: documents receipts without saying they are not on PyPI yet")
+
+
+def test_docs_say_figures_are_unreleased_until_they_ship():
+    """#77: the README and the docs home describe figure scenes while they
+    are on main and not on PyPI. Each must carry a "Coming in 0.17" note in
+    its figure section until 0.17, and lose it in the release commit."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 17)
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Bring your own figure", 1)[1].split("\n## ", 1)[0]
+    home = (root / "docs" / "index.html").read_text(encoding="utf-8")
+    part = home.split('<h2 id="figure">', 1)[1].split("<h2 ", 1)[0]
+    for name, text in (("README.md", section), ("docs/index.html", part)):
+        assert '"figure": fig' in text
+        has_note = "coming in 0.17" in text.lower()
+        assert has_note is not released, (
+            f"{name}: remove the 'Coming in 0.17' note now that 0.17 is out" if released
+            else f"{name}: documents figure scenes without saying they are not on PyPI yet")

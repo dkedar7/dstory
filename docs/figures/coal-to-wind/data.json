@@ -1,0 +1,379 @@
+{
+  "meta": {
+    "title": "Wind took coal's place",
+    "subtitle": "",
+    "deck": "",
+    "author": "",
+    "published": "2026-12-17",
+    "theme": "warm-print",
+    "audience": "general-public",
+    "mode": "scroll",
+    "sources": [
+      {
+        "name": "Our World in Data, from Ember and the Energy Institute",
+        "url": "https://ourworldindata.org/grapher/share-elec-by-source"
+      }
+    ],
+    "lang": "en",
+    "dir": "ltr",
+    "description": ""
+  },
+  "claims": [
+    {
+      "id": "c-coal",
+      "text": "Coal's share of Britain's electricity fell 31.1 percentage points between 2000 and 2024",
+      "value": -31.1,
+      "unit": "pp",
+      "scene": "crossing",
+      "from": {
+        "op": "pp",
+        "after": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Coal",
+            "year": 2024
+          }
+        },
+        "before": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Coal",
+            "year": 2000
+          }
+        }
+      }
+    },
+    {
+      "id": "c-wind",
+      "text": "Wind rose 29.1 percentage points over the same years",
+      "value": 29.1,
+      "unit": "pp",
+      "scene": "crossing",
+      "from": {
+        "op": "pp",
+        "after": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Wind",
+            "year": 2024
+          }
+        },
+        "before": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Wind",
+            "year": 2000
+          }
+        }
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "crossing",
+      "kind": "simple",
+      "headline": "Coal's share of Britain's electricity fell 31.1 percentage points between 2000 and 2024",
+      "commentary": "Wind rose 29.1 percentage points over the same years, and passed coal in 2016.",
+      "source_line": "Source: Our World in Data, from Ember and the Energy Institute.",
+      "dataset": "shares",
+      "alt": "Line chart of two shares of UK electricity from 2000 to 2024. Coal holds near a third until 2012, then drops to almost nothing. Wind climbs from almost nothing to more than a quarter. The lines cross in 2016.",
+      "figure": {
+        "src": "figures/crossing.svg",
+        "narrow": "figures/crossing.narrow.svg"
+      },
+      "width": "default",
+      "chrome": true
+    },
+    {
+      "id": "now",
+      "kind": "simple",
+      "headline": "Wind is now a close second to gas",
+      "commentary": "Coal, the largest source in 2012, is the smallest of the five.",
+      "source_line": "Source: Our World in Data, from Ember and the Energy Institute.",
+      "dataset": "now",
+      "alt": "Bar chart of UK electricity by source in 2024, largest first: gas, wind, nuclear, solar, coal. Only the wind bar is coloured.",
+      "figure": {
+        "src": "figures/now.svg",
+        "narrow": "figures/now.narrow.svg"
+      },
+      "width": "default",
+      "chrome": true
+    }
+  ],
+  "datasets": {
+    "shares": [
+      {
+        "year": 2000,
+        "source": "Coal",
+        "share_pct": 31.8
+      },
+      {
+        "year": 2000,
+        "source": "Wind",
+        "share_pct": 0.2
+      },
+      {
+        "year": 2001,
+        "source": "Coal",
+        "share_pct": 34.2
+      },
+      {
+        "year": 2001,
+        "source": "Wind",
+        "share_pct": 0.2
+      },
+      {
+        "year": 2002,
+        "source": "Coal",
+        "share_pct": 32.1
+      },
+      {
+        "year": 2002,
+        "source": "Wind",
+        "share_pct": 0.3
+      },
+      {
+        "year": 2003,
+        "source": "Coal",
+        "share_pct": 34.8
+      },
+      {
+        "year": 2003,
+        "source": "Wind",
+        "share_pct": 0.3
+      },
+      {
+        "year": 2004,
+        "source": "Coal",
+        "share_pct": 33.5
+      },
+      {
+        "year": 2004,
+        "source": "Wind",
+        "share_pct": 0.5
+      },
+      {
+        "year": 2005,
+        "source": "Coal",
+        "share_pct": 33.8
+      },
+      {
+        "year": 2005,
+        "source": "Wind",
+        "share_pct": 0.7
+      },
+      {
+        "year": 2006,
+        "source": "Coal",
+        "share_pct": 37.5
+      },
+      {
+        "year": 2006,
+        "source": "Wind",
+        "share_pct": 1.1
+      },
+      {
+        "year": 2007,
+        "source": "Coal",
+        "share_pct": 34.3
+      },
+      {
+        "year": 2007,
+        "source": "Wind",
+        "share_pct": 1.3
+      },
+      {
+        "year": 2008,
+        "source": "Coal",
+        "share_pct": 32.0
+      },
+      {
+        "year": 2008,
+        "source": "Wind",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2009,
+        "source": "Coal",
+        "share_pct": 27.3
+      },
+      {
+        "year": 2009,
+        "source": "Wind",
+        "share_pct": 2.5
+      },
+      {
+        "year": 2010,
+        "source": "Coal",
+        "share_pct": 28.2
+      },
+      {
+        "year": 2010,
+        "source": "Wind",
+        "share_pct": 2.7
+      },
+      {
+        "year": 2011,
+        "source": "Coal",
+        "share_pct": 29.5
+      },
+      {
+        "year": 2011,
+        "source": "Wind",
+        "share_pct": 4.3
+      },
+      {
+        "year": 2012,
+        "source": "Coal",
+        "share_pct": 39.2
+      },
+      {
+        "year": 2012,
+        "source": "Wind",
+        "share_pct": 5.5
+      },
+      {
+        "year": 2013,
+        "source": "Coal",
+        "share_pct": 36.4
+      },
+      {
+        "year": 2013,
+        "source": "Wind",
+        "share_pct": 7.9
+      },
+      {
+        "year": 2014,
+        "source": "Coal",
+        "share_pct": 29.6
+      },
+      {
+        "year": 2014,
+        "source": "Wind",
+        "share_pct": 9.5
+      },
+      {
+        "year": 2015,
+        "source": "Coal",
+        "share_pct": 22.4
+      },
+      {
+        "year": 2015,
+        "source": "Wind",
+        "share_pct": 11.9
+      },
+      {
+        "year": 2016,
+        "source": "Coal",
+        "share_pct": 9.0
+      },
+      {
+        "year": 2016,
+        "source": "Wind",
+        "share_pct": 11.0
+      },
+      {
+        "year": 2017,
+        "source": "Coal",
+        "share_pct": 6.7
+      },
+      {
+        "year": 2017,
+        "source": "Wind",
+        "share_pct": 14.7
+      },
+      {
+        "year": 2018,
+        "source": "Coal",
+        "share_pct": 5.0
+      },
+      {
+        "year": 2018,
+        "source": "Wind",
+        "share_pct": 17.1
+      },
+      {
+        "year": 2019,
+        "source": "Coal",
+        "share_pct": 2.1
+      },
+      {
+        "year": 2019,
+        "source": "Wind",
+        "share_pct": 19.5
+      },
+      {
+        "year": 2020,
+        "source": "Coal",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2020,
+        "source": "Wind",
+        "share_pct": 24.4
+      },
+      {
+        "year": 2021,
+        "source": "Coal",
+        "share_pct": 2.2
+      },
+      {
+        "year": 2021,
+        "source": "Wind",
+        "share_pct": 21.1
+      },
+      {
+        "year": 2022,
+        "source": "Coal",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2022,
+        "source": "Wind",
+        "share_pct": 24.7
+      },
+      {
+        "year": 2023,
+        "source": "Coal",
+        "share_pct": 1.3
+      },
+      {
+        "year": 2023,
+        "source": "Wind",
+        "share_pct": 28.1
+      },
+      {
+        "year": 2024,
+        "source": "Coal",
+        "share_pct": 0.7
+      },
+      {
+        "year": 2024,
+        "source": "Wind",
+        "share_pct": 29.3
+      }
+    ],
+    "now": [
+      {
+        "source": "Gas",
+        "share_pct": 30.4
+      },
+      {
+        "source": "Wind",
+        "share_pct": 29.3
+      },
+      {
+        "source": "Nuclear",
+        "share_pct": 14.3
+      },
+      {
+        "source": "Solar",
+        "share_pct": 5.2
+      },
+      {
+        "source": "Coal",
+        "share_pct": 0.7
+      }
+    ]
+  }
+}

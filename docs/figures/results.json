@@ -1,0 +1,157 @@
+{
+  "dstory": "0.16.1",
+  "browser": true,
+  "title": "Wind took coal's place",
+  "claims": 2,
+  "scenes": 2,
+  "figures": [
+    {
+      "scene": "crossing",
+      "headline": "Coal's share of Britain's electricity fell 31.1 percentage points between 2000 and 2024",
+      "file": "figures/crossing.svg",
+      "kb": 11.3,
+      "width_px": 598,
+      "text_labels": 15,
+      "theme_colours": [
+        "1",
+        "2"
+      ],
+      "kept_colours": [],
+      "narrow": {
+        "file": "figures/crossing.narrow.svg",
+        "width_px": 391,
+        "kb": 11.3
+      }
+    },
+    {
+      "scene": "now",
+      "headline": "Wind is now a close second to gas",
+      "file": "figures/now.svg",
+      "kb": 9.6,
+      "width_px": 601,
+      "text_labels": 13,
+      "theme_colours": [
+        "2"
+      ],
+      "kept_colours": [],
+      "narrow": {
+        "file": "figures/now.narrow.svg",
+        "width_px": 392,
+        "kb": 9.6
+      }
+    }
+  ],
+  "stories": [
+    {
+      "theme": "warm-print",
+      "file": "coal-to-wind.warm-print.html",
+      "size_kb": 160.1,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "theme": "editorial-noir",
+      "file": "coal-to-wind.editorial-noir.html",
+      "size_kb": 160.1,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "theme": "data-fi",
+      "file": "coal-to-wind.data-fi.html",
+      "size_kb": 160.1,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    }
+  ]
+}

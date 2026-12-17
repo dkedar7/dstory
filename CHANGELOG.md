@@ -7,6 +7,52 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **Bring your own figure** (#77, milestone 1). A scene can show a picture
+  you already have in place of a chart script: `"figure": fig` in `build()`
+  takes a matplotlib `Figure` or `Axes` (so pandas and seaborn plots), a
+  seaborn grid or a plotnine plot, and `"figure": "figures/trend.svg"` in
+  data.json names an SVG, PNG, JPEG, GIF or WebP file. No JavaScript, and
+  matplotlib does not become a dependency.
+  - The figure is inlined in the single HTML file and restyled to the theme:
+    labels stay text and take the story's font; black, white and grey become
+    the theme's ink and card colour; colours from matplotlib's and seaborn's
+    default cycles become the theme's colours in the same position. A colour
+    the author chose is left alone, and a figure that uses more default
+    colours than the theme has keeps them all, with a note from `bundle`.
+  - A figure wider than a phone is drawn a second time, 4.2 inches wide, and
+    the page shows that drawing under 560 px, so labels stay readable.
+  - Escape hatches: `"restyle": false` (or `{"palette": false}`,
+    `{"fonts": false}`, `{"ink": false}`); `{"src": fig, "narrow": phone_fig}`
+    or `"narrow": False`; the project keeps each figure as saved in
+    `figures/`, and the restyled copy exists only in `story.html`; a scene
+    script can build on the figure with `window.STORY.figure(mount, scene)`.
+  - `dstory scene SLUG ID --figure FILE [--narrow FILE]` copies a file in and
+    adds the scene to data.json.
+  - Works in every scene kind except `vizzu`, and in slide decks. With a
+    `dataset` the scene keeps its data table, claims and receipts.
+  - An SVG is cleaned before it is inlined: scripts, event handlers, embedded
+    HTML, animation and anything that loads from another site are cut, and
+    `bundle` lists what it cut. Its ids and stylesheet are scoped to the
+    figure, so two figures never restyle each other or the page.
+  - `dstory vet` checks a figure like any chart (it shows, fits, is readable
+    and visible at three widths) and adds: a figure with no `alt` text and no
+    data table fails; a figure file changed after the bundle fails; a figure
+    the page never shows fails; text saved as outlines is noted; text too
+    small on a phone is noted with the way out. A figure shown as drawn is
+    contrast-checked against its own background.
+  - `build()` warns when two scenes are given the same matplotlib figure (a
+    second plot drawn onto the first, as a pandas `Series.plot()` does
+    without `ax=`).
+  - Live example: [dkedar7.github.io/dstory/figures](https://dkedar7.github.io/dstory/figures/),
+    one script on Our World in Data's UK electricity series, with the figures
+    as matplotlib drew them and the story in three themes. On the site from
+    the next release.
+  - The vetter benchmark has a fifth story (one with a figure) and 5 new
+    cases: 2 blocked, 2 noted and 1 missed. The miss is published: the vetter
+    does not read numbers printed inside a figure. It now stands at 54 of 57
+    caught (95%).
+  - Not yet: Altair and Plotly figures, a figure per step of a scrolly
+    scene, and the restyle in `dstory preview` (it shows the figure as drawn).
 - **Receipts: click a number, see where it comes from** (#76, milestone 1).
   The figure each claim with a `from` states ("31 points", "99.9%",
   "halved", "29-fold") is a small dotted link in the story. A click, or
