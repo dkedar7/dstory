@@ -72,4 +72,5 @@ dev = [
     "greenlet<3.2; sys_platform == 'win32'",
     "markdown>=3.10.2",
     "pandas>=2.0",
+    "matplotlib>=3.7",
 ]

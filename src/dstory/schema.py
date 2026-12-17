@@ -51,6 +51,26 @@ class A11yOptions(BaseModel):
     receipts: Optional[bool] = None   # a claim's figure is a link to its rows and arithmetic (#76)
 
 
+class FigureSpec(BaseModel):
+    """A scene's figure with a second drawing for phones (#77):
+    {"src": "figures/trend.svg", "narrow": "figures/trend.narrow.svg"}. The
+    narrow one is shown on screens under 560 px wide."""
+    model_config = ConfigDict(extra="forbid")
+    src: str
+    narrow: Optional[str] = None
+
+
+class RestyleOptions(BaseModel):
+    """What the theme restyle of an SVG figure covers; each defaults to on.
+    fonts: the text uses the story's body font. ink: black, white and greys
+    follow the theme's ink and surface. palette: colours from matplotlib's
+    or seaborn's default cycle become the theme's categorical colours."""
+    model_config = ConfigDict(extra="forbid")
+    fonts: Optional[bool] = None
+    ink: Optional[bool] = None
+    palette: Optional[bool] = None
+
+
 class VetOptions(BaseModel):
     """Per-story vetter settings (meta.vet)."""
     model_config = ConfigDict(extra="forbid")
@@ -171,6 +191,15 @@ class Scene(BaseModel):
     # e.g. "Line chart: monthly users tripled from 1,000 to 2,900 over Q1."
     alt: Optional[str] = None
 
+    # figure: a picture of your own as the scene's chart (#77): the project
+    # path of an SVG, PNG, JPEG, GIF or WebP file ("figures/trend.svg"), or
+    # {"src": ..., "narrow": ...} with a second drawing for phones. build()
+    # also takes a matplotlib figure here and saves it for you. It is inlined
+    # at bundle time; an SVG is restyled to the theme unless restyle is false
+    # (or {"fonts": ..., "ink": ..., "palette": ...} to pick).
+    figure: Optional[Union[str, FigureSpec]] = None
+    restyle: Optional[Union[bool, RestyleOptions]] = None
+
     # Layout controls
     # width: per-scene column width override.
     #   "narrow" = ~36rem (intimate text), "default" = ~56rem, "wide" = ~78rem, "full" = 100vw
@@ -264,10 +293,30 @@ class Story(BaseModel):
                     if rows and missing:
                         issues.append(f"Scene {s.id!r} {field} {missing} are not columns of "
                                       f"dataset {s.dataset!r} (it has {sorted(present)}).")
+            issues.extend(_figure_issues(s))
             issues.extend(_vizzu_channel_issues(s))
             if s.id not in own_renderer:
                 issues.extend(_vizzu_series_issues(s, self.datasets)[0])
         return issues
+
+
+def _figure_issues(scene: "Scene") -> list[str]:
+    """A figure that cannot be a scene's chart: on a Vizzu scene (which draws
+    its own), or a file that is not a picture."""
+    if scene.figure is None:
+        return []
+    from .figure import figure_spec, path_issue
+    if scene.kind == "vizzu":
+        return [f"Scene {scene.id!r} is kind 'vizzu' and has a figure. A Vizzu scene draws its "
+                "own chart from series and frames; use kind 'simple' (or 'scrolly') for a figure."]
+    spec = figure_spec(scene.figure) or {}
+    issues = []
+    for key in ("src", "narrow"):
+        if spec.get(key) is not None:
+            issue = path_issue(spec[key], f"Scene {scene.id!r} figure" + ("" if key == "src" else ".narrow"))
+            if issue:
+                issues.append(issue)
+    return issues
 
 
 def vizzu_channel_series(value: Any) -> list[str]:
@@ -402,7 +451,9 @@ _SCENE_ALIASES = {"source": "source_line", "sources": "source_line", "source_not
                   "alt_text": "alt", "alttext": "alt", "description": "alt", "aria_label": "alt",
                   "title": "headline", "heading": "headline", "subtitle": "commentary",
                   "text": "commentary", "body": "commentary", "caption": "commentary",
-                  "data": "dataset", "type": "kind", "step": "steps"}
+                  "data": "dataset", "type": "kind", "step": "steps",
+                  "image": "figure", "img": "figure", "fig": "figure", "picture": "figure",
+                  "plot": "figure", "svg": "figure"}
 _STEP_ALIASES = {"text": "commentary", "body": "commentary", "description": "commentary",
                  "caption": "commentary", "title": "headline", "heading": "headline"}
 

@@ -309,11 +309,21 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
 @click.option("--from", "-f", "recipe",
               help="Start from a cookbook recipe instead of a blank stub "
                    "(see `dstory recipes`). Overrides --kind.")
+@click.option("--figure", "figure", type=click.Path(exists=True, dir_okay=False),
+              help="Use a picture of your own as the scene's chart: an SVG, PNG, JPEG, GIF "
+                   "or WebP file. It is copied to SLUG/figures/ and the scene is added to "
+                   "data.json; no script is written.")
+@click.option("--narrow", "narrow", type=click.Path(exists=True, dir_okay=False),
+              help="With --figure: a second, narrower drawing shown on phones.")
 @click.option("--force", is_flag=True,
               help="Replace a scene file that is already there and differs (edited, or "
                    "another recipe). It is saved to .dstory-backup/ first.")
-def scene(slug: str, scene_id: str, kind: str, recipe: str | None, force: bool) -> None:
+def scene(slug: str, scene_id: str, kind: str, recipe: str | None, figure: str | None,
+          narrow: str | None, force: bool) -> None:
     """Write a scene script at SLUG/scenes/SCENE_ID.js and wire it.
+
+    With --figure there is no script: the scene shows your own SVG or PNG,
+    restyled to the theme at bundle time.
 
     By default writes a blank stub with the correct renderer contract for
     --kind (scrolly returns onStep, pinned returns onProgress, ...). With
@@ -323,6 +333,12 @@ def scene(slug: str, scene_id: str, kind: str, recipe: str | None, force: bool) 
     A scene file you have edited is never replaced unless you pass --force,
     and then your copy is saved to SLUG/.dstory-backup/scenes/ first.
     """
+    if narrow and not figure:
+        console.print(f"[red]{CROSS}[/red] --narrow goes with --figure.")
+        sys.exit(1)
+    if figure:
+        _figure_scene(slug, scene_id, kind, recipe, figure, narrow)
+        return
     if kind == "vizzu" and not recipe:
         # Vizzu scenes are declarative: a JS file would override (and blank)
         # the built-in renderer, so write nothing and show the data.json shape.
@@ -377,6 +393,73 @@ def scene(slug: str, scene_id: str, kind: str, recipe: str | None, force: bool) 
     console.print(f'[dim]Next:[/dim] add {{"id": "{scene_id}", "kind": "{kind}", ...}} to scenes[] in {slug}/data.json')
     if recipe:
         console.print(f"[dim]The recipe header in {target} documents its dataset columns and config options.[/dim]")
+
+
+def _figure_scene(slug: str, scene_id: str, kind: str, recipe: str | None,
+                  figure: str, narrow: str | None) -> None:
+    """`dstory scene --figure`: copy the picture into the project and point
+    the scene at it in data.json (the scene is added when it is new)."""
+    import shutil
+    from .figure import FIGURES_DIR, path_issue
+    project = Path(slug)
+    data_path = project / "data.json"
+    try:
+        if recipe:
+            raise ValueError("--figure and --from do not go together: a figure is the scene's "
+                             "chart, a recipe draws one.")
+        if kind == "vizzu":
+            raise ValueError("A Vizzu scene draws its own chart. Use --kind simple (or scrolly) "
+                             "for a figure.")
+        if not data_path.is_file():
+            raise FileNotFoundError(f"{project} is not a dstory project (no data.json).")
+        if not scene_id or not all(c.isalnum() or c in "-_" for c in scene_id):
+            raise ValueError(f"Scene id {scene_id!r} must be a slug (letters, digits, "
+                             "hyphens, underscores).")
+        rels: dict[str, str] = {}
+        for key, given, tag in (("src", figure, ""), ("narrow", narrow, ".narrow")):
+            if not given:
+                continue
+            issue = path_issue(given, "--figure" if key == "src" else "--narrow")
+            if issue:
+                raise ValueError(issue)
+            src = Path(given)
+            try:
+                rels[key] = src.resolve().relative_to(project.resolve()).as_posix()
+            except ValueError:
+                rels[key] = f"{FIGURES_DIR}/{scene_id}{tag}{src.suffix.lower()}"
+                target = project / rels[key]
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, target)
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+        scenes = data.setdefault("scenes", [])
+        value: object = rels if "narrow" in rels else rels["src"]
+        entry = next((s for s in scenes if isinstance(s, dict) and s.get("id") == scene_id), None)
+        added = entry is None
+        if entry is None:
+            entry = {"id": scene_id, "kind": kind, "headline": "", "figure": value, "alt": ""}
+            scenes.append(entry)
+        else:
+            if entry.get("kind") == "vizzu":
+                raise ValueError(f"Scene {scene_id!r} is a Vizzu scene, which draws its own "
+                                 "chart. Give the figure a scene of its own.")
+            entry["figure"] = value
+        data_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    except (FileNotFoundError, ValueError, OSError) as e:
+        console.print(f"[red]{CROSS}[/red] {escape(str(e))}")
+        sys.exit(1)
+    console.print(f"[green]{CHECK}[/green] Scene [bold]{escape(scene_id)}[/bold] now shows "
+                  f"{escape(rels['src'])}"
+                  + (f" (and {escape(rels['narrow'])} on phones)" if "narrow" in rels else "")
+                  + (f"; added it to {escape(data_path.as_posix())}." if added else "."),
+                  highlight=False)
+    if added or not entry.get("alt"):
+        console.print(f"[dim]Next:[/dim] write its \"headline\" and \"alt\" (one sentence saying "
+                      f"what the figure shows) in {escape(data_path.as_posix())}, then: "
+                      f"dstory bundle {escape(slug)}", highlight=False)
+    if (project / "scenes" / f"{scene_id}.js").is_file():
+        console.print(f"  [yellow]{WARN}[/yellow] scenes/{escape(scene_id)}.js is this scene's "
+                      "own script, and it draws the scene. Call window.STORY.figure(mount, scene) "
+                      "in it to show the figure, or delete the file.", highlight=False)
 
 
 @cli.command()

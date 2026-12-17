@@ -21,7 +21,66 @@ const inView  = (target, fn, opts) =>
 function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
-window.STORY = { register };
+
+// ---------- figure scenes (#77) ----------
+// scene.figure names a picture of the author's own: a matplotlib figure saved
+// as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
+// second drawing for phones). `dstory bundle` inlines it as an inert
+// <template data-dstory-figure="scene-id">, cleaned and restyled to the theme;
+// this puts it into the scene's mount. In dev mode (`dstory preview`) there is
+// no template, so the file is fetched from the project and shown as drawn.
+// A scene script of your own can call window.STORY.figure(mount, scene) and
+// then draw on top of it.
+function mountFigure(mount, scene) {
+  if (!mount || !scene || !scene.figure) return null;
+  const cover = scene.kind === "bleed";   // a bleed figure fills the scene
+  const fit = (node) => {
+    if (cover && node.tagName.toLowerCase() === "svg") {
+      node.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    }
+    return node;
+  };
+  const tpl = Array.from(document.querySelectorAll("template[data-dstory-figure]"))
+    .find(t => t.getAttribute("data-dstory-figure") === scene.id);
+  if (tpl) {
+    const nodes = Array.from(tpl.content.cloneNode(true).children).map(fit);
+    mount.append(...nodes);
+    return nodes[0] || null;
+  }
+  const spec = typeof scene.figure === "string" ? { src: scene.figure } : scene.figure;
+  const fallback = () => {
+    if (scene.alt && !mount.childElementCount) {
+      mount.append(el("p", { class: "scene__fallback" }, scene.alt));
+    }
+  };
+  for (const [key, variant] of [["src", spec.narrow ? "wide" : ""], ["narrow", "narrow"]]) {
+    const src = spec[key];
+    if (typeof src !== "string" || !src) continue;
+    const cls = "figure" + (variant ? ` figure--${variant}` : "");
+    if (!/\.svg$/i.test(src)) {
+      mount.append(el("img", { class: cls, src, alt: scene.alt || "", "data-figure": scene.id }));
+      continue;
+    }
+    fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(text => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (!svg || svg.tagName.toLowerCase() !== "svg") throw new Error("not an SVG");
+      svg.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+      const w = parseFloat(svg.getAttribute("width")), h = parseFloat(svg.getAttribute("height"));
+      if (!svg.getAttribute("viewBox") && w > 0 && h > 0) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      if (w > 0) svg.style.setProperty("--figure-w", `${/pt\s*$/.test(svg.getAttribute("width")) ? w * 4 / 3 : w}px`);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.setAttribute("class", cls);
+      svg.setAttribute("data-figure", scene.id);
+      mount.append(fit(document.importNode(svg, true)));
+    }).catch(err => {
+      console.warn(`[dstory] figure "${src}" for scene "${scene.id}" could not be shown:`, err?.message || err);
+      fallback();
+    });
+  }
+  return null;
+}
+window.STORY = { register, figure: mountFigure };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -673,6 +732,13 @@ async function init() {
     story.append(node);
     return { node, scene: s, ctrl: null };
   });
+
+  // A figure scene with no script of its own is drawn by the figure itself.
+  for (const s of data.scenes || []) {
+    if (s && s.figure && !SCENE_RENDERERS[s.id]) {
+      SCENE_RENDERERS[s.id] = (mount, _data, scene) => { mountFigure(mount, scene); return null; };
+    }
+  }
 
   // Wait one frame so layout settles before activating renderers.
   // We use setTimeout(16) rather than requestAnimationFrame because rAF can
