@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dstory: 8 live stories on public data, one command each</title>
-<meta name="description" content="8 data stories on public data. Each is the output of one dstory draft command, embedded as the real single HTML file, with its data, build time, size and vet report.">
+<title>dstory: 9 live stories on public data, one command each</title>
+<meta name="description" content="9 data stories on public data. Each is the output of one dstory draft command, embedded as the real single HTML file, with its data, build time, size and vet report.">
 <style>
   :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
   body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
@@ -55,7 +55,7 @@
 </head>
 <body>
 <main>
-<h1>8 stories on public data, one command each</h1>
+<h1>9 stories on public data, one command each</h1>
 <p>Every story below is what <code>dstory draft</code> wrote from a small public CSV: the charts it
 picked, the headlines, the alt text, the data table under each chart and the claims the vetter
 checks. Nobody edited anything between the command and this page. Each story is embedded as the
@@ -68,7 +68,7 @@ recomputes the result in your browser from the data inside the file.</p>
 rebuilds this page from scratch. A test runs every command again and fails if what it writes no
 longer matches the file here.</p>
 <p>The stories use 8 of the bundled themes and both modes (scroll and slides). Together
-the 8 files weigh 1669 KB.</p>
+the 9 files weigh 2718 KB.</p>
 
 <div class="scroll"><table>
 <thead><tr><th>Story</th><th>Topic</th><th>Theme</th><th>Mode</th><th>Scenes</th><th>Claims</th>
@@ -82,6 +82,7 @@ the 8 files weigh 1669 KB.</p>
 <tr><td><a href='#marathon-record'>The marathon record fell below two hours</a></td><td>Sport</td><td>brutalist</td><td>slides</td><td class='num'>1</td><td class='num'>2</td><td class='num'>409 KB</td><td class='num'>0.8 s</td><td>PASS</td></tr>
 <tr><td><a href='#co2-per-person'>An American emits 29 times what a Nigerian does</a></td><td>Climate</td><td>playful-pastel</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>433 KB</td><td class='num'>0.7 s</td><td>PASS</td></tr>
 <tr><td><a href='#life-expectancy-g7'>Japan went from last to first</a></td><td>Health</td><td>editorial-noir</td><td>scroll</td><td class='num'>1</td><td class='num'>2</td><td class='num'>128 KB</td><td class='num'>0.2 s</td><td>PASS</td></tr>
+<tr><td><a href='#wind-took-coals-place'>Wind took coal&#x27;s place in Britain&#x27;s electricity</a></td><td>Energy</td><td>editorial-noir</td><td>scroll</td><td class='num'>2</td><td class='num'>5</td><td class='num'>1049 KB</td><td class='num'>1.7 s</td><td>PASS</td></tr>
 </tbody></table></div>
 
 <section id="britain-quit-coal" class="story">
@@ -329,6 +330,37 @@ the 8 files weigh 1669 KB.</p>
         <a href="life-expectancy-g7.html">Open full page</a>
       </div>
       <div class="frame"><iframe src="life-expectancy-g7.html" loading="lazy" title="Japan went from last to first: the story, live"></iframe></div>
+    </div>
+  </div>
+</section>
+<section id="wind-took-coals-place" class="story">
+  <p class="topic">Energy &middot; editorial-noir &middot; scroll</p>
+  <h2>Wind took coal&#x27;s place in Britain&#x27;s electricity</h2>
+  <p class="about">Electricity generated in the United Kingdom by source, in terawatt-hours, every fifth year from 2000 to 2025. Source: Our World in Data, from Ember and the Energy Institute.</p>
+  <pre class="cmd"><code>dstory draft uk-generation.csv --title &quot;Wind took coal&#x27;s place in Britain&#x27;s electricity&quot; --source &quot;Our World in Data, from Ember and the Energy Institute&quot; --theme editorial-noir --vendor</code></pre>
+  <div class="cols">
+    <div class="facts">
+      <dl>
+        <dt>Data</dt><dd><a href="../stories/data/uk-generation.csv">uk-generation.csv</a>, 42 rows, 3 columns</dd>
+        <dt>What it wrote</dt><dd>2 scenes (vizzu, slope-chart), 5 checked claims</dd>
+        <dt>Receipts</dt><dd>5 numbers in the text open their rows and arithmetic, recomputed in your browser: click one with a dotted underline.</dd>
+        <dt>File</dt><dd><a href="wind-took-coals-place.html">wind-took-coals-place.html</a>, 1049 KB, one file. Opens with no network: the chart libraries are inside the file (<code>--vendor</code>), and so are Vizzu and its WebAssembly, so the animated opener plays offline too. Save the file, turn off Wi-Fi and open it. Only the web fonts are fetched; without them the system's fonts stand in.</dd>
+        <dt>Time</dt><dd>Drafted and bundled in 1.7 s. Vetted in 12.1 s in a real browser, at desktop, tablet and phone widths.</dd>
+      </dl>
+      <p class="label">Headlines it wrote</p>
+      <ul class="heads"><li>Wind rose 95-fold between 2000 and 2025</li></ul>
+      <p class="label">Vet report</p>
+      <ul class="dims"><li><span class='ok'>&#10003;</span> Renders correctly</li><li><span class='ok'>&#10003;</span> Data fidelity</li><li><span class='ok'>&#10003;</span> Editorial integrity</li><li><span class='ok'>&#10003;</span> Visual quality</li><li><span class='ok'>&#10003;</span> Accessibility &amp; ethics (static)</li></ul>
+      
+    </div>
+    <div class="live">
+      <div class="bar">
+        <span class="label">Live</span>
+        <button type="button" data-size="desktop" aria-pressed="true">Desktop</button>
+        <button type="button" data-size="phone" aria-pressed="false">Phone</button>
+        <a href="wind-took-coals-place.html">Open full page</a>
+      </div>
+      <div class="frame"><iframe src="wind-took-coals-place.html" loading="lazy" title="Wind took coal&#x27;s place in Britain&#x27;s electricity: the story, live"></iframe></div>
     </div>
   </div>
 </section>

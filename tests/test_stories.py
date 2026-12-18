@@ -35,7 +35,7 @@ def committed(slug: str) -> str:
 
 def test_the_gallery_covers_what_it_says():
     stories = bs.STORIES
-    assert 6 <= len(stories) <= 8 and len(set(IDS)) == len(IDS)
+    assert 6 <= len(stories) <= 10 and len(set(IDS)) == len(IDS)
     assert {s["mode"] for s in stories} == {"scroll", "slides"}
     assert len({s["theme"] for s in stories}) >= 5
     assert len({s["topic"] for s in stories}) >= 5

@@ -68,7 +68,7 @@ def test_overflow_audit_catches_an_overflowing_chart(pw, tmp_path: Path):
     page.close()
 
 
-def test_vizzu_scene_does_not_block_later_charts_offline(pw, tmp_path: Path):
+def test_vizzu_scene_does_not_block_later_charts_offline(pw, tmp_path: Path, monkeypatch):
     dm = recipe_demo("line-reveal")
     story = {
         "meta": META,
@@ -82,8 +82,18 @@ def test_vizzu_scene_does_not_block_later_charts_offline(pw, tmp_path: Path):
             dict(id="scene-trend", dataset="trend", **dm["scene"]),
         ],
     }
+    # A file whose Vizzu still comes from the CDN, opened with no network:
+    # what 0.16 wrote for every --vendor build, and what 0.17 writes when the
+    # download of Vizzu fails at bundle time (#30).
+    import importlib
+    bundle_mod = importlib.import_module("dstory.bundle")
+
+    def unreachable(block):
+        raise OSError("no route to the CDN")
+    monkeypatch.setattr(bundle_mod, "_vendor_vizzu", unreachable)
     res = build(story, tmp_path / "rp", scenes={"scene-trend": recipe_js("line-reveal", "scene-trend")},
                 vendor=True)
+    assert any("Vizzu could not be inlined" in w for w in res.bundle.warnings)
     ctx = pw.new_context()
     ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith("file:") else route.abort())
     page = ctx.new_page()

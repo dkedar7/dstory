@@ -178,7 +178,7 @@ and a reader can click a number in a headline to see <a href="#receipts">the row
 arithmetic behind it</a>.
 Each chart ships with a data table, a CSV download, a keyboard explorer for screen readers and
 a Listen button. Add <code>--theme</code> for a look, <code>--mode slides</code> for a deck and
-<code>--vendor</code> for a file that opens with no network. In a notebook the same thing is
+<code>--vendor</code> for <a href="#vendor">a file whose charts work with no network</a>. In a notebook the same thing is
 <code>dstory.build(pd.read_csv("sales.csv"), "sales")</code>. To make the story yours, edit
 <code>sales/data.json</code> and run <code>dstory bundle sales</code>.</p>
 <p><strong>What does it write?</strong> The <a href="stories/index.html">live stories page</a>
@@ -478,11 +478,21 @@ directory the server starts in). The same JSON is available without MCP:
 so CI can read it too.</p>
 
 <h2 id="vendor">Offline bundles</h2>
-<p><code>dstory bundle --vendor</code> downloads and inlines the CDN runtime libraries
-(d3, scrollama, Motion), so the single HTML file works with <strong>no network at
-all</strong> — on a plane, behind a proxy, in ten years. Adds ~300&nbsp;KB. Vizzu
-scenes are the one exception (the library streams WebAssembly at runtime); stories
-without them become fully self-contained, and the bundler tells you either way.</p>
+<p><code>dstory bundle --vendor</code> (also <code>dstory draft --vendor</code> and
+<code>build(..., vendor=True)</code>) downloads the CDN runtime libraries (d3, scrollama,
+Motion) and puts them in the file, so the charts work with <strong>no network</strong>: on a
+plane, behind a proxy, in ten years. Adds about 300&nbsp;KB.</p>
+<p><em>Coming in 0.17.</em> When a scene is <code>kind: "vizzu"</code>, Vizzu and its
+WebAssembly are inlined too (about 615&nbsp;KB more), so the animated scene draws and morphs
+with Wi-Fi off, and <code>dstory draft --vendor</code> keeps its animated opener. A story
+with no Vizzu scene gets no Vizzu at all. The bundle lists what went in
+(<code>d3@7, scrollama, motion@10, vizzu 0.18.0 (wasm)</code>). In 0.16 a Vizzu scene still
+needs the network, and an offline draft uses a line chart in place of the opener.</p>
+<p>Still fetched for now: the theme's web fonts. Without them the system's fonts stand in.
+A file built without <code>--vendor</code> and opened offline shows each Vizzu scene's
+description in place of the chart. The ninth of the
+<a href="stories/index.html">live stories</a> is built with <code>--vendor</code> and opens
+with the animated scene: save it, turn off Wi-Fi and open it.</p>
 
 <h2 id="cli-ref">CLI reference</h2>
 <table>

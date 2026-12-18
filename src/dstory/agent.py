@@ -79,7 +79,7 @@ def draft_story(path: str, *, root: str | Path = ".", out: Optional[str] = None,
     if title is None:
         title = src.stem.replace("_", " ").replace("-", " ").strip().capitalize() or "Untitled story"
     d = draft(df, title=title, theme=theme, audience=audience, mode=mode,
-              max_scenes=max_scenes, source=source, opener=opener and not vendor)
+              max_scenes=max_scenes, source=source, opener=opener)
     result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=True,
                    browser=browser, overwrite=True)
     return {

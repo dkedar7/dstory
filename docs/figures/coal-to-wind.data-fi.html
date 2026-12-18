@@ -656,7 +656,8 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   body.story-mode--slides .scene--pinned > .scene__lede { padding: 1.5rem 1rem 0; }
 }
 
-/* Shown in a Vizzu mount when the library can't load (offline bundle). */
+/* Shown in a Vizzu mount when the library can't load (offline, not built
+   with --vendor). */
 .scene__fallback {
   margin: auto;
   max-width: 42ch;
@@ -664,6 +665,10 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   color: var(--ink-soft);
   text-align: center;
 }
+/* The same words while the library is still loading: held back for a
+   moment, so a normal load never flashes text before the chart. */
+.scene__fallback--waiting { animation: fallback-in 0.01s linear 0.7s both; }
+@keyframes fallback-in { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Bleed in slides mode is already viewport-filling; just no extra padding. */
 body.story-mode--slides .scene--bleed { padding: 0; }
@@ -1627,17 +1632,28 @@ function buildVizzuStyle() {
 }
 
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
+  // Words, never an empty box: the chart's description stands in while the
+  // library loads, and stays when it cannot (offline, not built with
+  // --vendor). It is in the page from the first moment, so a deck opened
+  // offline has it on the scene's first slide too (#30); the stylesheet
+  // keeps it out of sight for the first instants, so a normal load shows
+  // no flash of text before the chart.
+  const waitingMount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  let waiting = null;
+  if (!window.Vizzu && waitingMount && scene.alt && !waitingMount.childElementCount) {
+    waiting = el("p", { class: "scene__fallback scene__fallback--waiting" }, scene.alt);
+    waitingMount.append(waiting);
+  }
   const Vizzu = await waitForVizzu();
   if (!Vizzu) {
     console.warn("Vizzu not available — scene", scene.id, "will be inert.");
-    // Degrade to words, not an empty box: show the chart's description.
-    const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
-    if (mount && scene.alt && !mount.childElementCount) {
-      mount.append(el("p", { class: "scene__fallback" },
-        `${scene.alt} (The animated chart needs an internet connection.)`));
+    if (waiting) {
+      waiting.classList.remove("scene__fallback--waiting");
+      waiting.textContent = `${scene.alt} (The animated chart needs an internet connection.)`;
     }
     return null;
   }
+  if (waiting) waiting.remove();
   const records = data.datasets?.[scene.dataset];
   if (!Array.isArray(records) || records.length === 0) {
     console.warn("Vizzu scene", scene.id, "missing dataset:", scene.dataset);

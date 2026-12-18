@@ -575,7 +575,8 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   body.story-mode--slides .scene--pinned > .scene__lede { padding: 1.5rem 1rem 0; }
 }
 
-/* Shown in a Vizzu mount when the library can't load (offline bundle). */
+/* Shown in a Vizzu mount when the library can't load (offline, not built
+   with --vendor). */
 .scene__fallback {
   margin: auto;
   max-width: 42ch;
@@ -583,6 +584,10 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   color: var(--ink-soft);
   text-align: center;
 }
+/* The same words while the library is still loading: held back for a
+   moment, so a normal load never flashes text before the chart. */
+.scene__fallback--waiting { animation: fallback-in 0.01s linear 0.7s both; }
+@keyframes fallback-in { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Bleed in slides mode is already viewport-filling; just no extra padding. */
 body.story-mode--slides .scene--bleed { padding: 0; }

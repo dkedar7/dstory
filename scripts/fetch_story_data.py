@@ -100,6 +100,22 @@ def renewables(cache):
     write("renewable-electricity.csv", wide[["country", "2000", "2024"]])
 
 
+def generation(cache):
+    """Electricity generated in the United Kingdom by source, terawatt-hours,
+    every fifth year from 2000 to 2025. Hydro, oil and other renewables,
+    each a few percent at most, are added up as "Other"."""
+    df = owid("electricity-prod-source-stacked", cache)
+    df = df[(df["entity"] == "United Kingdom") & df["year"].isin(range(2000, 2026, 5))].sort_values("year")
+    cols = {"Coal": ["coal_generation__twh"], "Gas": ["gas_generation__twh"],
+            "Nuclear": ["nuclear_generation__twh"], "Wind": ["wind_generation__twh"],
+            "Solar": ["solar_generation__twh"], "Bioenergy": ["bioenergy_stacked_generation__twh"],
+            "Other": ["hydro_generation__twh", "oil_generation__twh", "other_renewables_generation__twh"]}
+    rows = [{"year": int(r["year"]), "source": name,
+             "terawatt_hours": round(float(sum(r[c] for c in parts)), 1)}
+            for _, r in df.iterrows() for name, parts in cols.items()]
+    write("uk-generation.csv", pd.DataFrame(rows))
+
+
 _MONTHS = ("January|February|March|April|May|June|July|August|September|October|November|December")
 
 
@@ -127,7 +143,7 @@ def marathon(cache):
     write("marathon-record.csv", pd.DataFrame(rows))
 
 
-ALL = [solar, inflation, fertility, renewables, marathon]
+ALL = [solar, inflation, fertility, renewables, marathon, generation]
 
 
 def main(argv=None) -> int:

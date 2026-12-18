@@ -7,6 +7,36 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **`--vendor` inlines Vizzu and its WebAssembly** (#30, milestone 1). A
+  story with a `kind: "vizzu"` scene, bundled with `--vendor` (or
+  `vendor=True`), now draws and morphs that scene with no network. Until now
+  the bundle said "Vizzu can't be inlined" and the scene showed its alt text
+  offline.
+  - The library is imported from a `data:` URL and told where its `.wasm` is
+    with `Vizzu.options({wasmUrl})`, also a `data:` URL. Nothing is fetched
+    when the story opens. The `.wasm` is the one for the exact version the
+    CDN served for `vizzu@0.18`. About 615 KB more; a story with no Vizzu
+    scene gets no Vizzu at all, as before.
+  - `dstory draft --vendor`, `build(df, vendor=True)` and the MCP
+    `draft_story(vendor=True)` keep the animated opener. They used to drop
+    it for an offline build.
+  - `dstory bundle` lists what it inlined (`d3@7, scrollama, motion@10,
+    vizzu 0.18.0 (wasm)`), and `BundleResult.vendored` holds the same list.
+  - Each library is downloaded once per process, not once per bundle.
+  - If Vizzu cannot be downloaded, or the download is not what the rewrite
+    needs, the bundle keeps the CDN loader and says so. It never writes half
+    of the pair.
+  - Checked with every network request refused in Chromium, Firefox 148 and
+    WebKit 26.4: the opener drew and morphed in all three. The Chromium
+    check runs in CI (`tests/test_offline_vizzu.py`, and four more
+    combinations in `tests/test_e2e_matrix.py`).
+  - Theme fonts still come from Google Fonts. Inlining them and a
+    "self-contained" check are milestone 2.
+  - Evidence: a ninth [live story](https://dkedar7.github.io/dstory/stories/),
+    UK electricity generation by source (Our World in Data), one
+    `dstory draft --vendor` command, 1,049 KB, with the animated opener.
+    `python scripts/build_stories.py --only SLUG` rebuilds one story and
+    keeps the others' recorded results.
 - **Bring your own figure** (#77, milestone 1). A scene can show a picture
   you already have in place of a chart script: `"figure": fig` in `build()`
   takes a matplotlib `Figure` or `Axes` (so pandas and seaborn plots), a
@@ -103,6 +133,12 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- A deck opened with no network no longer starts a Vizzu scene on an empty
+  slide (#30). When Vizzu is not in the file, the scene's description now
+  stands in from its first frame, in decks and in scroll stories, and
+  "(The animated chart needs an internet connection.)" is added once the
+  runtime has given up on the library. The description used to appear only
+  after a 4 second wait, so the scene's first slide was blank.
 - A Vizzu scene whose `series` names a column its dataset does not have (a
   typo: `valeu` for `value`) is refused at build time, with the column named
   and the nearest one suggested (#84). It used to bundle with no warning and
