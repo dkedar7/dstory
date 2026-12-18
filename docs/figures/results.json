@@ -45,7 +45,7 @@
     {
       "theme": "warm-print",
       "file": "coal-to-wind.warm-print.html",
-      "size_kb": 161.0,
+      "size_kb": 163.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -82,7 +82,7 @@
     {
       "theme": "editorial-noir",
       "file": "coal-to-wind.editorial-noir.html",
-      "size_kb": 161.0,
+      "size_kb": 163.1,
       "vet": [
         {
           "name": "Renders correctly",
@@ -119,7 +119,7 @@
     {
       "theme": "data-fi",
       "file": "coal-to-wind.data-fi.html",
-      "size_kb": 161.0,
+      "size_kb": 163.1,
       "vet": [
         {
           "name": "Renders correctly",

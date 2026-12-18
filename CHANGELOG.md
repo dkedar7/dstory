@@ -34,7 +34,7 @@ All notable changes to `dstory` are documented here. This project adheres to
     "self-contained" check are milestone 2.
   - Evidence: a ninth [live story](https://dkedar7.github.io/dstory/stories/),
     UK electricity generation by source (Our World in Data), one
-    `dstory draft --vendor` command, 1,049 KB, with the animated opener.
+    `dstory draft --vendor` command, 1,051 KB, with the animated opener.
     `python scripts/build_stories.py --only SLUG` rebuilds one story and
     keeps the others' recorded results.
 - **Bring your own figure** (#77, milestone 1). A scene can show a picture
@@ -77,9 +77,12 @@ All notable changes to `dstory` are documented here. This project adheres to
     one script on Our World in Data's UK electricity series, with the figures
     as matplotlib drew them and the story in three themes. On the site from
     the next release.
-  - The vetter benchmark has a fifth story (one with a figure) and 5 new
-    cases: 2 blocked, 2 noted and 1 missed. The miss is published: the vetter
-    does not read numbers printed inside a figure. It now stands at 54 of 57
+  - The vetter benchmark has a fifth story (one with a figure) and 8 new
+    cases: 4 blocked, 3 noted and 1 missed. Three of them need a browser to
+    see: a scene script that never shows the figure (blocked), a wide figure
+    with no drawing for phones (noted) and a figure kept as drawn with a
+    line too pale to see (blocked). The miss is published: the vetter does
+    not read numbers printed inside a figure. It now stands at 57 of 60
     caught (95%).
   - Not yet: Altair and Plotly figures, a figure per step of a scrolly
     scene, and the restyle in `dstory preview` (it shows the figure as drawn).
@@ -139,6 +142,23 @@ All notable changes to `dstory` are documented here. This project adheres to
   "(The animated chart needs an internet connection.)" is added once the
   runtime has given up on the library. The description used to appear only
   after a 4 second wait, so the scene's first slide was blank.
+- A Vizzu scene with many periods no longer runs its axis labels into each
+  other on a phone (#86). Vizzu writes a label under every category and
+  turns them when they are tight; thirteen years in a 390 px screen still
+  collided. The runtime now skips a label that would touch the one before
+  it, so the axis reads 2000, 2004, 2008 and so on. Where there is room,
+  every label is drawn, as before. The labels are measured as Vizzu draws
+  them, so a scene `style` that makes them smaller or steeper gets more of
+  them. The scene's mount records the count as `data-axis-labels="7/13"`.
+- The drafted opener's value axis is titled as its headline is worded
+  ("terawatt hours"), not with the raw column name (`terawatt_hours`) (#86).
+  A column that is already words keeps the plain channel, so its `data.json`
+  is unchanged.
+- The drafted opener's description keeps an acronym's capitals: a column
+  named `TWh` was described as "total twh" (#86).
+- A category that starts at exactly zero is said to start there ("Solar
+  started from zero in 2000."), not to have "turned positive" (#86). A real
+  change of sign is still worded as one.
 - A Vizzu scene whose `series` names a column its dataset does not have (a
   typo: `valeu` for `value`) is refused at build time, with the column named
   and the nearest one suggested (#84). It used to bundle with no warning and

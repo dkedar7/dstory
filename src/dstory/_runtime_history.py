@@ -7,6 +7,7 @@ KNOWN = {
     'story.js': frozenset({
         '062db9277ea9ef37',
         '08ae875049e14143',
+        '12f2c83afef26e00',
         '6f18d0ec218d0902',
         '72f319d7a70beb88',
         '7b02084465535082',

@@ -91,8 +91,9 @@ GROUPS = [
      "does not draw or cannot be read, and text the page shows that data.json does not say."),
     ("figure", "A figure the author brought goes wrong",
      "A scene shows the author's own picture, here a matplotlib figure saved as SVG. The "
-     "file can change after the build, carry something it should not, or say something "
-     "the data does not."),
+     "file can change after the build, carry something it should not, say something "
+     "the data does not, or be unreadable where it is shown. Some of these need a "
+     "browser to see."),
 ]
 
 
@@ -451,6 +452,26 @@ def c_fig_annotation(ctx):
     _edit_figure(ctx, lambda svg: svg.replace("2016: wind passes coal", "2014: wind passes coal"))
 
 
+def c_fig_never(ctx):
+    ctx.show("no scene script: dstory shows the figure itself",
+             "a scene script is added for the scene, and it never calls "
+             "window.STORY.figure(mount, scene)")
+    ctx.scenes[FIGURE_ID] = (f'window.STORY.register("{FIGURE_ID}", (mount, data, scene) => {{\n'
+                             "  return null;\n});\n")
+
+
+def c_fig_tiny(ctx):
+    ctx.show("two drawings: 7 inches wide, and 4.2 inches for phones",
+             "only the 7-inch drawing, as a file (no narrow drawing)")
+    ctx.scene(FIGURE_ID)["figure"] = str(FIGURES / "crossing.svg")
+
+
+def c_fig_pale(ctx):
+    ctx.show("restyled to the theme (the default)",
+             '"restyle": false: shown as drawn, matplotlib\'s default orange line on white')
+    ctx.scene(FIGURE_ID)["restyle"] = False
+
+
 CASES: list[Case] = [
     # --- a number in the prose is wrong
     Case("flip-direction", "prose", "electricity", "Direction flipped in a headline", c_flip),
@@ -527,6 +548,12 @@ CASES: list[Case] = [
          c_fig_outlines),
     Case("figure-wrong-annotation", "figure", "figure", "A wrong year typed into the figure itself",
          c_fig_annotation),
+    Case("figure-never-shown", "figure", "figure", "A scene script that never shows the figure",
+         c_fig_never, browser=True),
+    Case("figure-tiny-on-phone", "figure", "figure", "A wide figure with no drawing for phones",
+         c_fig_tiny, browser=True),
+    Case("figure-pale-line", "figure", "figure", "A figure kept as drawn, with a line too pale to see",
+         c_fig_pale, browser=True),
 ]
 
 

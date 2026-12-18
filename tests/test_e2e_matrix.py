@@ -1433,3 +1433,100 @@ def test_online_a_vizzu_scene_shows_no_stand_in_text_before_the_chart(pw, offlin
     assert page.locator(".scene__fallback").count() == 0
     page.close()
 
+
+
+# ---- #86: a Vizzu axis with many periods, on a phone -------------------------
+#
+# Vizzu writes one label per category and turns them when they are tight.
+# Thirteen years in a phone's plot still ran into each other. The runtime
+# now skips a label that would touch the one before it, and the mount says
+# how many it drew: data-axis-labels="7/13".
+
+MANY_YEARS = [str(y) for y in range(2000, 2025, 2)]
+MANY = [{"year": y, "source": s, "value": 100 + 9 * i + k * (i - 1) * 6}
+        for k, y in enumerate(MANY_YEARS) for i, s in enumerate(("Solar", "Coal", "Gas"))]
+
+
+def _many_scene(dataset):
+    return {"id": "o-many", "kind": "vizzu", "dataset": dataset, "headline": "Year by year",
+            "alt": "Bars by year and source.", "source_line": "Test data",
+            "series": [{"name": "year", "type": "dimension"},
+                       {"name": "source", "type": "dimension"},
+                       {"name": "value", "type": "measure"}],
+            "frames": [{"headline": "Stacked by year",
+                        "config": {"channels": {"x": "year", "y": ["source", "value"],
+                                                "color": "source"}, "geometry": "rectangle"}},
+                       {"headline": "One line each",
+                        "config": {"channels": {"x": "year", "y": "value", "color": "source"},
+                                   "geometry": "line"}}]}
+
+
+@pytest.fixture(scope="module")
+def many_period_stories(tmp_path_factory):
+    """{(periods, mode, extras): html}: a Vizzu scene with 13 periods, and
+    the same scene with 2, in a file that carries Vizzu (so no network)."""
+    out = {}
+    for periods, rows in ((13, MANY), (2, LONG3)):
+        for mode in ("scroll", "slides"):
+            for extras in (True, False):
+                story = {"meta": dict(META, mode=mode), "scenes": [_many_scene("rows")],
+                         "datasets": {"rows": rows}}
+                d = tmp_path_factory.mktemp(f"many-{periods}-{mode}-{extras}")
+                res = build(story, d / "p", vendor=True, a11y_extras=extras, check_claims=False)
+                lost = [w for w in res.bundle.warnings if "Vendor:" in w]
+                if lost:
+                    pytest.skip(f"vendoring needs the network at build time: {lost}")
+                out[periods, mode, extras] = res.html
+    return out
+
+
+LABELS_JS = """() => {
+  const said = document.querySelector('[data-mount="o-many"]').dataset.axisLabels || '';
+  const m = said.match(/^(\\d+)\\/(\\d+)$/);
+  return m ? [Number(m[1]), Number(m[2])] : null;
+}"""
+
+
+def _axis_labels(pw, html, mode, w, h=844):
+    """[drawn, of] for the scene's first frame, then for its second."""
+    page, errors, _ = _open_offline(pw, html, w=w, h=h)
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        page.keyboard.press("ArrowRight")
+    else:
+        page.evaluate("document.getElementById('o-many').scrollIntoView()")
+    page.wait_for_function(f"() => ({LABELS_JS})() !== null", timeout=20000)
+    page.wait_for_timeout(1500)
+    first = page.evaluate(LABELS_JS)
+    if mode == "slides":
+        page.keyboard.press("ArrowRight")
+    else:
+        page.evaluate("document.querySelectorAll('#o-many .step')[1].scrollIntoView({block: 'center'})")
+    page.wait_for_timeout(2500)                              # the morph, then the last draw
+    second = page.evaluate(LABELS_JS)
+    assert not errors, errors
+    page.close()
+    return first, second
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_on_a_phone_a_vizzu_axis_with_many_periods_drops_labels_that_would_touch(
+        pw, many_period_stories, mode, extras):
+    first, second = _axis_labels(pw, many_period_stories[13, mode, extras], mode, w=390)
+    for drawn, of in (first, second):
+        assert of == 13
+        # Not all thirteen (they overlapped), and not so few the axis says nothing.
+        assert 4 <= drawn <= 9, (first, second)
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_where_there_is_room_every_vizzu_axis_label_is_drawn(pw, many_period_stories, mode):
+    first, second = _axis_labels(pw, many_period_stories[13, mode, True], mode, w=1280, h=800)
+    assert first == [13, 13] and second == [13, 13], (first, second)
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_on_a_phone_a_vizzu_axis_with_two_periods_keeps_both_labels(pw, many_period_stories, mode):
+    first, second = _axis_labels(pw, many_period_stories[2, mode, False], mode, w=390)
+    assert first == [2, 2] and second == [2, 2], (first, second)

@@ -1631,6 +1631,48 @@ function buildVizzuStyle() {
   };
 }
 
+// Vizzu writes a label under every category on the x axis and turns the
+// labels when they are tight. With many periods on a phone that is not
+// enough: thirteen years in 140 px run into each other (#86). So a label
+// that would touch the last one drawn is skipped, which leaves every second
+// or third year, as an axis drawn by hand would have. The labels' boxes
+// come from Vizzu's own draw events, so an author's label style (a steeper
+// angle, a smaller size) is measured as drawn. The mount records what was
+// drawn as data-axis-labels="7/13".
+function thinAxisLabels(chart, mount) {
+  let last = null, lineY = null, drawn = 0, total = 0;
+  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  chart.on("plot-axis-label-draw", (event) => {
+    try {
+      if (event.target?.parent?.id !== "x") return;
+      const outer = event.detail?.outerRect, inner = event.detail?.innerRect;
+      const t = outer?.transform;
+      if (!t || !inner?.size || !outer.size) return;
+      const cos = t[0][0], sin = t[1][0], y = t[1][2];
+      if (lineY === null) lineY = y;
+      if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
+      total++;
+      const flat = Math.abs(sin) < 0.05;
+      const w = inner.size.x, h = inner.size.y;
+      // Flat labels are compared by their centres, turned ones by where they start.
+      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
+      if (last) {
+        const gap = Math.abs(at - last.at);
+        const need = flat ? (w + last.w) / 2 + 4
+          : Math.min((h + 2) / Math.abs(sin),
+                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
+        if (gap < need) { event.preventDefault(); return; }
+      }
+      last = { at, w };
+      drawn++;
+    } catch (_) { /* a Vizzu build with other event details: draw every label */ }
+  });
+  chart.on("draw-complete", () => {
+    const said = total ? `${drawn}/${total}` : "";
+    if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+  });
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   // Words, never an empty box: the chart's description stands in while the
   // library loads, and stays when it cannot (offline, not built with
@@ -1678,6 +1720,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   const userStyle  = scene.style || {};
 
   await chart.initializing;
+  try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({

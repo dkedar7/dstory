@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 154.0,
-      "draft_seconds": 0.3,
-      "vet_seconds": 10.4,
+      "size_kb": 162.8,
+      "draft_seconds": 0.4,
+      "vet_seconds": 13.3,
       "vet": [
         {
           "name": "Renders correctly",
@@ -505,9 +505,9 @@
       "headlines": [
         "Wind rose 95-fold between 2000 and 2025"
       ],
-      "size_kb": 1049.0,
+      "size_kb": 1051.2,
       "draft_seconds": 1.7,
-      "vet_seconds": 12.1,
+      "vet_seconds": 11.9,
       "vet": [
         {
           "name": "Renders correctly",
