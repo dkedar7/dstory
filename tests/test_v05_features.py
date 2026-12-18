@@ -201,7 +201,7 @@ def test_vendor_inlines_cdn_libs(tmp_path: Path):
 
 
 @pytest.mark.skipif(not _network_available(), reason="no network for CDN fetch")
-def test_vendor_keeps_vizzu_with_warning_when_used(tmp_path: Path):
+def test_vendor_inlines_vizzu_and_its_wasm_when_used(tmp_path: Path):
     dest = init(tmp_path / "demo", brand="editorial-noir")
     data = json.loads((dest / "data.json").read_text(encoding="utf-8"))
     data["scenes"] = [{
@@ -213,5 +213,11 @@ def test_vendor_keeps_vizzu_with_warning_when_used(tmp_path: Path):
     (dest / "data.json").write_text(json.dumps(data), encoding="utf-8")
     result = bundle(dest, validate=False, vendor=True)
     html = result.out.read_text(encoding="utf-8")
-    assert "import Vizzu" in html  # loader kept
-    assert any("Vizzu" in w and "network" in w for w in result.warnings)
+    # The loader stays, but it imports the library from inside the file and
+    # tells it where its WebAssembly is: nothing is fetched at read time (#30).
+    assert 'import Vizzu from "data:text/javascript;base64,' in html
+    assert 'Vizzu.options({ wasmUrl: "data:application/wasm;base64,' in html
+    assert "cdn.jsdelivr.net/npm/vizzu@0.18/" not in html
+    assert not any("Vendor:" in w for w in result.warnings), result.warnings
+    assert any(v.startswith("vizzu 0.18.") and v.endswith("(wasm)") for v in result.vendored)
+    assert result.vendored[:3] == ["d3@7", "scrollama", "motion@10"]

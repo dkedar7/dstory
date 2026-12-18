@@ -481,6 +481,65 @@
           "notes": []
         }
       ]
+    },
+    {
+      "slug": "wind-took-coals-place",
+      "topic": "Energy",
+      "csv": "stories/data/uk-generation.csv",
+      "title": "Wind took coal's place in Britain's electricity",
+      "theme": "editorial-noir",
+      "mode": "scroll",
+      "source": "Our World in Data, from Ember and the Energy Institute",
+      "about": "Electricity generated in the United Kingdom by source, in terawatt-hours, every fifth year from 2000 to 2025",
+      "command": "dstory draft uk-generation.csv --title \"Wind took coal's place in Britain's electricity\" --source \"Our World in Data, from Ember and the Energy Institute\" --theme editorial-noir --vendor",
+      "offline": true,
+      "rows": 42,
+      "columns": 3,
+      "scenes": 2,
+      "claims": 5,
+      "receipts": 5,
+      "charts": [
+        "vizzu",
+        "slope-chart"
+      ],
+      "headlines": [
+        "Wind rose 95-fold between 2000 and 2025"
+      ],
+      "size_kb": 1049.0,
+      "draft_seconds": 1.7,
+      "vet_seconds": 12.1,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
     }
   ]
 }

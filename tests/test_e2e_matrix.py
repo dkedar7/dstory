@@ -91,8 +91,9 @@ def _open(pw, html, w=1280, h=800):
     page = pw.new_page(viewport={"width": w, "height": h})
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    # Offline: only the file itself. Vizzu cannot load; nothing else may break.
-    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    # Offline: only the file itself, which since #30 holds Vizzu too.
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("file:", "data:"))
+               else r.abort())
     page.goto(html.as_uri(), wait_until="load")
     page.wait_for_selector("#s-custom .matrix-mark", state="attached", timeout=15000)
     return page, errors
@@ -1258,3 +1259,177 @@ def test_slides_every_kind_shows_its_figure_inside_the_slide(pw, figure_stories,
     assert page.text_content("[data-slide-indicator]") == f"{total} / {total}"
     assert not errors, errors
     page.close()
+
+
+# ---- #30: a Vizzu scene with no network, in the file or out of reach ----------
+#
+# `--vendor` puts Vizzu and its WebAssembly in the file, so the scene draws
+# and morphs with the network cut. When Vizzu is not in the file (no
+# --vendor, or its download failed at bundle time) the scene falls back to
+# its description. That fallback has to be on the scene's first slide too:
+# 0.16 added it only after a 4 s wait, so a deck opened offline started on
+# an empty card.
+
+OFFLINE_SCENES = [
+    {"id": "o-vizzu", "kind": "vizzu", "dataset": "long3", "headline": "Solar caught up",
+     "alt": "Bars by year and source: solar rises, coal falls.", "source_line": "Test data",
+     "series": [{"name": "year", "type": "dimension"}, {"name": "source", "type": "dimension"},
+                {"name": "value", "type": "measure"}],
+     "frames": [{"headline": "Stacked by year",
+                 "config": {"channels": {"x": "year", "y": ["value", "source"], "color": "source"},
+                            "geometry": "rectangle"}},
+                {"headline": "Side by side",
+                 "config": {"channels": {"x": ["year", "source"], "y": "value", "color": "source"},
+                            "geometry": "rectangle"}}]},
+    {"id": "o-line", "kind": "simple", "dataset": "line", "headline": "Output rose",
+     "alt": "Line rising from 5 to 15.", "source_line": "Test data"},
+]
+LONG3 = [{"year": y, "source": s, "value": v}
+         for y, vals in (("2019", (40, 300, 90)), ("2024", (120, 150, 110)))
+         for s, v in zip(("Solar", "Coal", "Gas"), vals)]
+CANVAS_JS = """() => {
+  const c = document.querySelector('[data-mount="o-vizzu"] canvas');
+  if (!c || !c.width) return null;
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const colours = new Set(); let h = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13) >>> 0;
+    if (i % 388 === 0) colours.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ',' + d[i + 3]);
+  }
+  return { hash: h, colours: colours.size };
+}"""
+
+
+@pytest.fixture(scope="module")
+def offline_stories(tmp_path_factory):
+    """{(vizzu in the file?, mode, extras): html}. "Out of reach" is a
+    --vendor build whose Vizzu download failed, as on a network that blocks
+    the CDN: the same file 0.16 wrote for every --vendor build."""
+    import importlib
+    bundle_mod = importlib.import_module("dstory.bundle")
+    real = bundle_mod._vendor_vizzu
+
+    def unreachable(block):
+        raise OSError("no route to the CDN")
+
+    out = {}
+    try:
+        for inside in (True, False):
+            bundle_mod._vendor_vizzu = real if inside else unreachable
+            for mode in ("scroll", "slides"):
+                for extras in (True, False):
+                    story = {"meta": dict(META, mode=mode), "scenes": OFFLINE_SCENES,
+                             "datasets": {"long3": LONG3, "line": LINE}}
+                    d = tmp_path_factory.mktemp(f"o-{inside}-{mode}-{extras}")
+                    res = build(story, d / "p", scenes={"o-line": recipe_js("line-reveal", "o-line")},
+                                vendor=True, a11y_extras=extras, check_claims=False)
+                    lost = [w for w in res.bundle.warnings if "Vendor:" in w]
+                    if inside and lost:
+                        pytest.skip(f"vendoring needs the network at build time: {lost}")
+                    assert bool(lost) != inside, res.bundle.warnings
+                    assert any(v.startswith("vizzu") for v in res.bundle.vendored) == inside
+                    out[inside, mode, extras] = res.html
+    finally:
+        bundle_mod._vendor_vizzu = real
+    return out
+
+
+def _open_offline(pw, html, w=1280, h=800):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors, blocked = [], []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def route(r):
+        if r.request.url.startswith(("file:", "data:", "blob:")):
+            return r.continue_()
+        blocked.append(r.request.url)
+        return r.abort()
+    page.route("**/*", route)
+    page.goto(html.as_uri(), wait_until="load")
+    return page, errors, blocked
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_offline_a_vendored_vizzu_scene_draws_and_morphs(pw, offline_stories, mode, extras):
+    page, errors, blocked = _open_offline(pw, offline_stories[True, mode, extras])
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        page.keyboard.press("ArrowRight")                    # the scene's first frame
+    else:                                                    # its top edge: the first step
+        page.evaluate("document.getElementById('o-vizzu').scrollIntoView()")
+    page.wait_for_function("(js) => { const r = eval(js)(); return !!r && r.colours >= 4; }",
+                           arg=CANVAS_JS, timeout=20000)
+    page.wait_for_timeout(1500)                              # let the first frame settle
+    first = page.evaluate(CANVAS_JS)
+    if mode == "slides":
+        page.keyboard.press("ArrowRight")                    # its second frame
+    else:
+        page.evaluate("document.querySelectorAll('#o-vizzu .step')[1].scrollIntoView({block: 'center'})")
+    page.wait_for_function("([js, was]) => { const r = eval(js)(); return !!r && r.hash !== was; }",
+                           arg=[CANVAS_JS, first["hash"]], timeout=15000)
+    assert page.locator('[data-mount="o-vizzu"] .scene__fallback').count() == 0
+    assert page.evaluate("typeof window.Vizzu") == "function"
+    # The chart libraries are all in the file. Only the web fonts are asked for.
+    assert not [u for u in blocked if "fonts.googleapis" not in u and "fonts.gstatic" not in u], blocked
+    assert not errors, errors
+    page.close()
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_offline_without_vizzu_the_description_stands_in_from_the_first_frame(
+        pw, offline_stories, mode, extras):
+    page, errors, blocked = _open_offline(pw, offline_stories[False, mode, extras])
+    assert any("vizzu" in u for u in blocked), blocked
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        page.keyboard.press("ArrowRight")                    # the scene's first frame
+        assert page.locator(".is-current").first.get_attribute("id") == "o-vizzu"
+    else:
+        page.locator("#o-vizzu").scroll_into_view_if_needed()
+    fallback = page.locator('[data-mount="o-vizzu"] .scene__fallback')
+    # Well inside the 4 s the runtime waits for the library: the words are
+    # already there, and visible.
+    fallback.wait_for(state="visible", timeout=2500)
+    assert "Bars by year and source" in fallback.inner_text()
+    box = fallback.bounding_box()
+    assert box and box["width"] > 100 and 0 <= box["y"] <= 800, box
+    # Once the runtime gives up on the library, the words say why.
+    page.wait_for_function(
+        """() => document.querySelector('[data-mount="o-vizzu"] .scene__fallback')
+                 .textContent.includes('needs an internet connection')""", timeout=8000)
+    assert page.locator('[data-mount="o-vizzu"] .scene__fallback').count() == 1
+    if mode == "slides":                                      # and on the second frame's slide too
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(200)
+        assert page.locator(".is-current").first.get_attribute("id") == "o-vizzu"
+        assert fallback.is_visible()
+    # The chart after it never waited on Vizzu.
+    if mode == "slides":
+        page.keyboard.press("ArrowRight")
+    else:
+        page.locator("#o-line").scroll_into_view_if_needed()
+    page.wait_for_selector('[data-mount="o-line"] svg path', state="attached", timeout=5000)
+    assert not errors, errors
+    page.close()
+
+
+def test_online_a_vizzu_scene_shows_no_stand_in_text_before_the_chart(pw, offline_stories):
+    """The description that stands in while Vizzu loads is held back for a
+    moment, so a normal load never flashes text where the chart will be."""
+    page = pw.new_page(viewport={"width": 1280, "height": 800})
+    seen: list[str] = []
+    page.expose_function("sawFallback", lambda t: seen.append(t))
+    page.add_init_script("""new MutationObserver(() => {
+      const f = document.querySelector('.scene__fallback');
+      if (f && getComputedStyle(f).visibility === 'visible') window.sawFallback(f.textContent);
+    }).observe(document, {childList: true, subtree: true, attributes: true});""")
+    page.goto(offline_stories[True, "scroll", True].as_uri(), wait_until="load")
+    page.locator("#o-vizzu").scroll_into_view_if_needed()
+    page.wait_for_function("(js) => { const r = eval(js)(); return !!r && r.colours >= 4; }",
+                           arg=CANVAS_JS, timeout=20000)
+    assert seen == []
+    assert page.locator(".scene__fallback").count() == 0
+    page.close()
+

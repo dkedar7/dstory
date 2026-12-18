@@ -454,17 +454,28 @@ function buildVizzuStyle() {
 }
 
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
+  // Words, never an empty box: the chart's description stands in while the
+  // library loads, and stays when it cannot (offline, not built with
+  // --vendor). It is in the page from the first moment, so a deck opened
+  // offline has it on the scene's first slide too (#30); the stylesheet
+  // keeps it out of sight for the first instants, so a normal load shows
+  // no flash of text before the chart.
+  const waitingMount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  let waiting = null;
+  if (!window.Vizzu && waitingMount && scene.alt && !waitingMount.childElementCount) {
+    waiting = el("p", { class: "scene__fallback scene__fallback--waiting" }, scene.alt);
+    waitingMount.append(waiting);
+  }
   const Vizzu = await waitForVizzu();
   if (!Vizzu) {
     console.warn("Vizzu not available — scene", scene.id, "will be inert.");
-    // Degrade to words, not an empty box: show the chart's description.
-    const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
-    if (mount && scene.alt && !mount.childElementCount) {
-      mount.append(el("p", { class: "scene__fallback" },
-        `${scene.alt} (The animated chart needs an internet connection.)`));
+    if (waiting) {
+      waiting.classList.remove("scene__fallback--waiting");
+      waiting.textContent = `${scene.alt} (The animated chart needs an internet connection.)`;
     }
     return null;
   }
+  if (waiting) waiting.remove();
   const records = data.datasets?.[scene.dataset];
   if (!Array.isArray(records) || records.length === 0) {
     console.warn("Vizzu scene", scene.id, "missing dataset:", scene.dataset);

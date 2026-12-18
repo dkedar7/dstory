@@ -256,12 +256,16 @@ def test_vendored_offline_bundle_paints_every_scene(name, tmp_path):
     _need_browser()
     from playwright.sync_api import sync_playwright
 
-    # Vizzu streams WebAssembly and can't be vendored: offline means no opener.
-    d = draft(FIXTURES[name](), title="Offline", source="Synthetic", opener=False)
+    # The animated opener is kept: `vendor` inlines Vizzu and its WebAssembly (#30).
+    d = draft(FIXTURES[name](), title="Offline", source="Synthetic")
     try:
         result = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
     except Exception as e:  # vendoring downloads the libs at build time
         pytest.skip(f"vendoring needs network at build time: {e}")
+    if any("Vendor:" in w for w in result.bundle.warnings):
+        pytest.skip(f"vendoring needs network at build time: {result.bundle.warnings}")
+    kinds = {s["id"]: s.get("kind") for s in d.story["scenes"]}
+    assert ("vizzu" in kinds.values()) == (name == "timeseries-long")   # the one with an opener
 
     with sync_playwright() as p:
         try:
@@ -274,7 +278,7 @@ def test_vendored_offline_bundle_paints_every_scene(name, tmp_path):
         page.on("pageerror", lambda exc: errors.append(str(exc)))
 
         def block(route):
-            if not route.request.url.startswith("file:"):
+            if not route.request.url.startswith(("file:", "data:")):
                 blocked.append(route.request.url)
                 return route.abort()
             return route.continue_()
@@ -284,6 +288,18 @@ def test_vendored_offline_bundle_paints_every_scene(name, tmp_path):
         for s in d.story["scenes"]:
             mount = f'[data-mount="{s["id"]}"]'
             page.locator(mount).scroll_into_view_if_needed()
+            if kinds[s["id"]] == "vizzu":           # a canvas with a chart drawn on it
+                page.wait_for_function(
+                    "sel => { const c = document.querySelector(sel + ' canvas');"
+                    " if (!c || !c.width) return false;"
+                    " const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;"
+                    " const seen = new Set();"
+                    " for (let i = 0; i < d.length; i += 4 * 97)"
+                    "   seen.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2] + ',' + d[i + 3]);"
+                    " return seen.size >= 3; }",
+                    arg=mount, timeout=15000)
+                assert page.locator(mount + " .scene__fallback").count() == 0
+                continue
             page.wait_for_function(
                 "sel => { const m = document.querySelector(sel);"
                 " return !!m && !!m.querySelector('svg') &&"

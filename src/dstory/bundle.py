@@ -13,7 +13,7 @@ import base64
 import json
 import mimetypes
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
 
@@ -28,6 +28,9 @@ class BundleResult:
     inlined_scripts: int
     inlined_images: int
     warnings: list[str]
+    # What `vendor=True` put in the file, as a reader would name it:
+    # ["d3@7", "scrollama", "motion@10", "vizzu 0.18.0 (wasm)"].
+    vendored: list[str] = field(default_factory=list)
 
     @property
     def self_contained(self) -> bool:
@@ -53,11 +56,12 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         validate: if True (default), validate data.json against the Story schema
                   before bundling and raise on errors.
         vendor: if True, download the CDN-hosted runtime libraries (d3,
-                scrollama, Motion) and inline them, so the story works fully
-                offline. Vizzu can't be vendored (it fetches WebAssembly at
-                runtime); its loader is dropped when the story has no vizzu
-                scenes, or kept with a warning when it does. Requires network
-                at bundle time; adds ~300 KB.
+                scrollama, Motion) and inline them, so the charts work with
+                no network. A story with a vizzu scene also gets Vizzu and
+                its WebAssembly inlined (about 615 KB more), so the animated
+                scene plays offline too; a story without one gets no Vizzu
+                at all. Requires network at bundle time; adds ~300 KB.
+                Theme fonts still come from Google Fonts for now.
         check_claims: if True (default), run the static claim cross-check
                 and raise ClaimDriftError when a claim's text contradicts its
                 value. Nothing is written in that case.
@@ -343,8 +347,9 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         html = html.replace("</head>", f"{social}\n</head>", 1)
 
     # 8. Vendor CDN runtime libraries for full offline self-containment.
+    vendored: list[str] = []
     if vendor:
-        html = _vendor_remote_scripts(html, raw_data, warnings)
+        html = _vendor_remote_scripts(html, raw_data, warnings, vendored)
 
     # 9. Anything we inline (<script src>, stylesheet <link>, <img src>) that
     # still points at a local file means the inlining regexes missed it (odd
@@ -365,6 +370,8 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
 
     size = out.stat().st_size
     size_target_kb = 1500 if vendor else 500
+    if any(v.startswith("vizzu") for v in vendored):
+        size_target_kb += 650                      # Vizzu and its WebAssembly
     if size > size_target_kb * 1024:
         warnings.append(
             f"Bundle is {size/1024:.1f} KB — over {size_target_kb} KB target. "
@@ -377,6 +384,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         inlined_scripts=counts["scripts"],
         inlined_images=counts["images"],
         warnings=warnings,
+        vendored=vendored,
     )
 
 
@@ -612,21 +620,89 @@ _MOTION_BRIDGE = (
 )
 
 
+# One download per library per process: a session that bundles ten stories
+# (a notebook, the MCP server, a test run) asks the CDN once.
+_FETCHED: dict[str, tuple[bytes, dict[str, str]]] = {}
+
+
+def _fetch_bytes(url: str, timeout: float = 30.0) -> tuple[bytes, dict[str, str]]:
+    """(the bytes at `url`, its response headers in lower case)."""
+    if url not in _FETCHED:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": "dstory-bundler"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            _FETCHED[url] = (resp.read(), {k.lower(): v for k, v in resp.headers.items()})
+    return _FETCHED[url]
+
+
 def _fetch(url: str, timeout: float = 30.0) -> str:
-    import urllib.request
-    req = urllib.request.Request(url, headers={"User-Agent": "dstory-bundler"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return resp.read().decode("utf-8")
+    return _fetch_bytes(url, timeout)[0].decode("utf-8")
 
 
-def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str]) -> str:
+def _lib_name(url: str) -> str:
+    """"d3@7" for https://cdn.jsdelivr.net/npm/d3@7, "scrollama" for
+    https://unpkg.com/scrollama: what the bundle message calls a library."""
+    m = re.search(r"/(?:npm/)?((?:@[\w.-]+/)?[\w.-]+(?:@[\w.^~*-]+)?)(?:/|$)", url.split("//", 1)[-1])
+    return m.group(1) if m else url
+
+
+# `import Vizzu from "https://cdn.jsdelivr.net/npm/vizzu@0.18/dist/vizzu.min.js";`
+_VIZZU_IMPORT_RE = re.compile(
+    r"""import\s+(?P<name>[\w$]+)\s+from\s+(?P<q>["'])(?P<url>https?://[^"']*vizzu[^"']*\.m?js)(?P=q)\s*;?""")
+_VIZZU_LICENCE = "Apache-2.0, https://github.com/vizzuhq/vizzu-lib"
+
+
+def _vendor_vizzu(block: str) -> tuple[str, str]:
+    """(the Vizzu loader with the library and its WebAssembly inside it,
+    the version inlined). The module is imported from a data: URL and told
+    where its .wasm is with `Vizzu.options({wasmUrl})`, also a data: URL, so
+    nothing is fetched when the story opens (#30). Raises when the download
+    fails or is not what this rewrite needs; the caller keeps the CDN loader."""
+    m = _VIZZU_IMPORT_RE.search(block)
+    if not m:
+        raise ValueError("no `import Vizzu from \"https://...\"` line to rewrite")
+    url = m.group("url")
+    js, headers = _fetch_bytes(url)
+    if b"wasmUrl" not in js:
+        raise ValueError("this Vizzu build has no wasmUrl option (0.9 or later is needed)")
+    # "vizzu@0.18" is a range: ask for the .wasm of the exact version the
+    # CDN just served, so the two halves always match.
+    version = headers.get("x-jsd-version", "").strip()
+    exact = url
+    if re.fullmatch(r"\d+\.\d+\.\d+[\w.-]*", version):
+        exact = re.sub(r"(/vizzu@)[^/]+", lambda v: v.group(1) + version, url, count=1)
+    else:
+        version = (re.search(r"/vizzu@([^/]+)", url) or [None, ""])[1]
+    wasm_url = exact.rsplit("/", 1)[0] + "/cvizzu.wasm"
+    wasm, _ = _fetch_bytes(wasm_url)
+    if wasm[:4] != b"\0asm":
+        raise ValueError(f"{wasm_url} is not a WebAssembly file")
+    name = m.group("name")
+    loader = (
+        f'import {name} from "data:text/javascript;base64,{base64.b64encode(js).decode("ascii")}";\n'
+        f'    {name}.options({{ wasmUrl: "data:application/wasm;base64,'
+        f'{base64.b64encode(wasm).decode("ascii")}" }});'
+    )
+    out = block[:m.start()] + loader + block[m.end():]
+    out = re.sub(r"<script\s+type=\"module\">", lambda _m: (
+        f"<!-- Vizzu {version} ({_VIZZU_LICENCE}) and its WebAssembly, inlined by "
+        f"`dstory bundle --vendor`. -->\n  <script type=\"module\" data-vendored=\"{exact}\">"),
+        out, count=1)
+    return out, version
+
+
+def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str],
+                           vendored: Optional[list[str]] = None) -> str:
     """Inline CDN-hosted runtime libs so the bundle works offline.
 
     - UMD <script src="https://..."> tags (d3, scrollama): fetched and inlined.
     - The Motion ESM-bridge module: replaced with the UMD build + bridge.
-    - The Vizzu ESM module: can't be vendored (it streams a .wasm at runtime).
-      Dropped when the story has no vizzu scenes; kept with a warning when it does.
+    - The Vizzu ESM module: inlined with its WebAssembly when the story has a
+      vizzu scene (#30), dropped when it has none.
+    `vendored` collects the name of each library that went in.
     """
+    vendored = vendored if vendored is not None else []
+
     # 1. UMD scripts.
     def repl_remote(m: re.Match) -> str:
         url = m.group("src")
@@ -635,6 +711,7 @@ def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str]) -> st
         except Exception as e:
             warnings.append(f"Vendor: could not fetch {url} ({e}) — left as CDN reference.")
             return m.group(0)
+        vendored.append(_lib_name(url))
         return f'<script data-vendored="{url}">\n{js}\n</script>'
 
     html = re.sub(
@@ -657,18 +734,25 @@ def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str]) -> st
                     f"<script>\n{_MOTION_BRIDGE}\n</script>"
                 )
                 html = html.replace(block, replacement, 1)
+                vendored.append("motion@10")
             except Exception as e:
                 warnings.append(
                     f"Vendor: could not fetch Motion UMD build ({e}) — left as CDN module."
                 )
         elif "vizzu" in block.lower():
-            if has_vizzu_scenes:
-                warnings.append(
-                    "Vendor: Vizzu can't be inlined (it loads WebAssembly at runtime) — "
-                    "vizzu scenes still need network access."
-                )
-            else:
+            if not has_vizzu_scenes:
                 html = html.replace(block, "", 1)
+                continue
+            try:
+                replacement, version = _vendor_vizzu(block)
+            except Exception as e:
+                warnings.append(
+                    f"Vendor: Vizzu could not be inlined ({e}) — vizzu scenes still need "
+                    "network access."
+                )
+                continue
+            html = html.replace(block, replacement, 1)
+            vendored.append(f"vizzu {version} (wasm)".replace("  ", " "))
 
     return html
 

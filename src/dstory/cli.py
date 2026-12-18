@@ -97,8 +97,9 @@ def init(slug: str, theme: str, audience: str, mode: str, title: str, overwrite:
 @click.argument("slug")
 @click.option("--no-validate", is_flag=True, help="Skip data.json schema validation before bundling.")
 @click.option("--vendor", is_flag=True,
-              help="Inline the CDN runtime libs (d3, scrollama, Motion) so the "
-                   "story works fully offline. Needs network now; adds ~300 KB.")
+              help="Inline the CDN runtime libs (d3, scrollama, Motion, and Vizzu with "
+                   "its WebAssembly when a scene uses it) so the charts work with no "
+                   "network. Needs network now; adds ~300 KB, ~900 KB with Vizzu.")
 @click.option("--no-check-claims", is_flag=True,
               help="Bundle even when a claim's text contradicts its value.")
 @click.option("--no-a11y-extras", is_flag=True,
@@ -123,7 +124,9 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
         sys.exit(1)
 
     console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.out))} ({result.size_bytes/1024:.1f} KB)")
-    console.print(f"  inlined: {result.inlined_styles} styles, {result.inlined_scripts} scripts, {result.inlined_images} images")
+    libs = "".join(f", {escape(v)}" for v in result.vendored)
+    console.print(f"  inlined: {result.inlined_styles} styles, {result.inlined_scripts} scripts, "
+                  f"{result.inlined_images} images{libs}")
     for w in result.warnings:
         console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}")
     if not result.self_contained:
@@ -223,10 +226,10 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
               type=click.Choice(["executive", "general-public", "technical-peer", "student", "policymaker"]))
 @click.option("--source", default=None, help="Data citation, shown under each chart.")
 @click.option("--max-scenes", default=5, show_default=True, help="Cap on drafted scenes.")
-@click.option("--vendor", is_flag=True, help="Inline the runtime libs for a fully offline file.")
+@click.option("--vendor", is_flag=True,
+              help="Inline the runtime libs, Vizzu included, so the charts work with no network.")
 @click.option("--no-opener", is_flag=True,
-              help="Skip the animated Vizzu opener (always skipped with --vendor: "
-                   "Vizzu needs network).")
+              help="Skip the animated Vizzu opener.")
 @click.option("--compare", default="auto", show_default=True,
               type=click.Choice(["auto", "points", "percent"]),
               help="Word changes in percentage points or relative percent. auto: points "
@@ -281,7 +284,7 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
 
     try:
         d = draft_df(df, title=title, theme=theme, audience=audience, mode=mode,
-                     max_scenes=max_scenes, source=source, opener=opener and not vendor,
+                     max_scenes=max_scenes, source=source, opener=opener,
                      compare=compare)
     except (ValueError, TypeError) as e:
         console.print(f"[red]{CROSS} Draft failed:[/red] {escape(str(e))}")

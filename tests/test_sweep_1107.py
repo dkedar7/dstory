@@ -46,13 +46,15 @@ def test_opener_stacks_then_splits():
     assert check_data_fidelity("", d.story).passed
 
 
-def test_opener_can_be_turned_off_and_is_off_for_vendored_builds(tmp_path):
+def test_opener_can_be_turned_off_and_a_vendored_build_keeps_it(tmp_path):
     assert draft(_grid(), title="g", opener=False).story["scenes"][0]["id"] == "scene-trend"
     r = build(_grid(), tmp_path / "offline-grid", vendor=False)
     assert '"scene-opener"' in r.html.read_text(encoding="utf-8")
+    # Until 0.17 an offline build dropped the opener, because Vizzu could
+    # not be inlined. `vendor` inlines it now (#30), so the opener stays.
     from dstory.draft import _maybe_draft
     story, _ = _maybe_draft(_grid(), tmp_path / "x", brand=None, scenes=None, vendor=True)
-    assert story["scenes"][0]["id"] == "scene-trend"
+    assert story["scenes"][0]["id"] == "scene-opener"
 
 
 def test_no_opener_when_a_category_has_a_gap():

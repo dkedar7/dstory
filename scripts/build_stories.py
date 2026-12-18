@@ -12,6 +12,7 @@ from scripts/fetch_story_data.py (Our World in Data, Wikipedia).
 Usage:
   uv run --extra prep python scripts/build_stories.py             # rebuild docs/stories/
   uv run --extra prep python scripts/build_stories.py --no-browser  # static vet only; for a quick look, do not commit
+  uv run --extra prep python scripts/build_stories.py --only SLUG   # one story again (vetted in a browser); the rest as recorded
 
 tests/test_stories.py runs each command again and fails when what it writes
 no longer matches the committed file, so the page cannot go stale.
@@ -73,6 +74,14 @@ STORIES: list[dict[str, Any]] = [
      "title": "Japan went from last to first", "theme": "editorial-noir", "mode": "scroll",
      "source": f"{OWID}, from the UN and the Human Mortality Database",
      "about": "Life expectancy in the G7, 1960 and 2023", "flags": []},
+    # An additive measure, so the draft opens with the animated Vizzu scene;
+    # --vendor puts Vizzu and its WebAssembly in the file with the rest (#30).
+    {"slug": "wind-took-coals-place", "topic": "Energy", "csv": "stories/data/uk-generation.csv",
+     "title": "Wind took coal's place in Britain's electricity", "theme": "editorial-noir",
+     "mode": "scroll", "source": f"{OWID}, from Ember and the Energy Institute",
+     "about": "Electricity generated in the United Kingdom by source, in terawatt-hours, "
+              "every fifth year from 2000 to 2025",
+     "flags": ["--vendor"]},
 ]
 
 
@@ -155,14 +164,33 @@ def build_one(story: dict[str, Any], tmp: Path, browser: bool) -> dict[str, Any]
     }
 
 
-def build_all(browser: bool, tmp: Optional[Path] = None) -> dict[str, Any]:
+def build_all(browser: bool, tmp: Optional[Path] = None,
+              only: Optional[str] = None) -> dict[str, Any]:
+    """Draft, bundle and vet every story. With `only` (a slug), that story
+    alone is built again and the others keep what results.json recorded for
+    them: for adding a story, or a change that reaches one, on a machine
+    that should not hold eight browser runs in a row."""
     import dstory
     own = tmp is None
     tmp = tmp or Path(tempfile.mkdtemp(prefix="dstory-stories-"))
     OUT.mkdir(parents=True, exist_ok=True)
+    kept: dict[str, Any] = {}
+    if only is not None:
+        if only not in {s["slug"] for s in STORIES}:
+            raise SystemExit(f"no story named {only!r}")
+        was = json.loads(RESULTS.read_text(encoding="utf-8"))
+        if not was.get("browser") or not browser:
+            raise SystemExit("--only keeps the other stories' browser reports: run it with a browser")
+        kept = {s["slug"]: s for s in was["stories"]}
+        missing = [s["slug"] for s in STORIES if s["slug"] != only and s["slug"] not in kept]
+        if missing:
+            raise SystemExit(f"no recorded result for {', '.join(missing)}: run the full build")
     stories = []
     try:
         for s in STORIES:
+            if only is not None and s["slug"] != only:
+                stories.append(kept[s["slug"]])
+                continue
             r = build_one(s, tmp, browser)
             stories.append(r)
             print(f"  {r['slug']}: {r['scenes']} scene(s), {r['size_kb']:.0f} KB, drafted in "
@@ -207,7 +235,11 @@ def write_page(res: dict[str, Any]) -> None:
                       + "".join(f"<li>{esc(x)}</li>" for x in notes) + "</ul></details>") if notes else ""
         heads = "".join(f"<li>{esc(h)}</li>" for h in s["headlines"])
         offline = ("Opens with no network: the chart libraries are inside the file "
-                   "(<code>--vendor</code>). Only the web fonts are fetched; without them "
+                   "(<code>--vendor</code>)"
+                   + (", and so are Vizzu and its WebAssembly, so the animated opener "
+                      "plays offline too. Save the file, turn off Wi-Fi and open it"
+                      if "vizzu" in s["charts"] else "")
+                   + ". Only the web fonts are fetched; without them "
                    "the system's fonts stand in."
                    if s["offline"] else
                    "Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.")
@@ -367,6 +399,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                     help="static vet only (a quick look; do not commit the result)")
     ap.add_argument("--page", action="store_true",
                     help="write the page again from the recorded results: nothing is drafted or vetted")
+    ap.add_argument("--only", metavar="SLUG",
+                    help="build this one story again; the others keep their recorded results")
     args = ap.parse_args(argv)
     if args.page:
         write_page(json.loads(RESULTS.read_text(encoding="utf-8")))
@@ -377,7 +411,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         if not ok:
             print(f"No browser ({why}). Install it, or pass --no-browser.", file=sys.stderr)
             return 2
-    res = build_all(browser=not args.no_browser)
+    res = build_all(browser=not args.no_browser, only=args.only)
     write_page(res)
     return 0
 

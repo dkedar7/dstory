@@ -60,6 +60,30 @@ def test_docs_say_receipts_are_unreleased_until_they_ship():
             else f"{name}: documents receipts without saying they are not on PyPI yet")
 
 
+def test_docs_say_offline_vizzu_is_unreleased_until_it_ships():
+    """#30: the README and the docs home say `--vendor` inlines Vizzu while
+    that is on main and not on PyPI. Each must carry a "Coming in 0.17" note
+    in its section until 0.17, and lose it in the release commit."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 17)
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Works with no network: `--vendor`", 1)[1].split("\n## ", 1)[0]
+    home = (root / "docs" / "index.html").read_text(encoding="utf-8")
+    part = home.split('<h2 id="vendor">', 1)[1].split("<h2 ", 1)[0]
+    for name, text in (("README.md", section), ("docs/index.html", part)):
+        assert "WebAssembly" in text
+        has_note = "coming in 0.17" in text.lower()
+        assert has_note is not released, (
+            f"{name}: remove the 'Coming in 0.17' note now that 0.17 is out" if released
+            else f"{name}: says --vendor inlines Vizzu without saying that is not on PyPI yet")
+    # The draft section's own note about the opener goes at the same time.
+    assert ("coming\nin 0.17; until then an offline build" in readme) is not released
+
+
 def test_docs_say_figures_are_unreleased_until_they_ship():
     """#77: the README and the docs home describe figure scenes while they
     are on main and not on PyPI. Each must carry a "Coming in 0.17" note in

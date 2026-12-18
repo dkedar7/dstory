@@ -14,6 +14,7 @@ KNOWN = {
         'a725fe8d28295773',
         'ba3115e800c45e8c',
         'df2a9c2481d04496',
+        'f1b793f56a1e1e01',
         'f2bfd18ce7f34587',
     }),
     'story.css': frozenset({
@@ -26,6 +27,7 @@ KNOWN = {
         'b4a3b5da4f75fad4',
         'b4c0ef458eb86a9a',
         'd8ee014685d98b8a',
+        'fd0539999d4e8ab7',
         'fd15944260cc0ce5',
     }),
 }

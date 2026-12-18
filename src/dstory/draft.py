@@ -229,9 +229,9 @@ def _maybe_draft(story: Any, path: str | Path, *, brand: Any,
         return story, scenes
     theme = brand if isinstance(brand, str) and brand in list_presets() else None
     title = re.sub(r"[-_]+", " ", Path(path).name).strip() or "Untitled story"
-    # Vizzu can't be inlined (it streams WebAssembly), so an offline build
-    # keeps the D3 line chart instead of the animated opener.
-    d = draft(story, title=_sentence_case(title), theme=theme, opener=not vendor)
+    # An offline build keeps the animated opener: `vendor` inlines Vizzu and
+    # its WebAssembly with the other libraries (#30).
+    d = draft(story, title=_sentence_case(title), theme=theme)
     return d.story, {**d.scenes, **(scenes or {})}
 
 

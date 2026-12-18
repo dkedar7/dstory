@@ -4,7 +4,7 @@
 
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
-**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — eight stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
+**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — nine stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
 **[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes (on the site from the next release) ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
@@ -23,7 +23,8 @@ dstory draft sales.csv            # -> sales/dist/story.html
 or, in a notebook, `dstory.build(pd.read_csv("sales.csv"), "sales")`.
 
 You get one HTML file to email or host (`--vendor` also inlines the chart
-libraries, so it works with no network). It picks the charts and writes the
+libraries, so [the charts work with no network](#works-with-no-network---vendor)).
+It picks the charts and writes the
 headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. A reader can click a number in a
 headline to see the rows and the arithmetic behind it, recomputed in their
@@ -31,7 +32,7 @@ browser (coming in 0.17). Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
 `dstory bundle sales` to make it yours. The
-[eight live stories on public data](#live-stories-on-public-data) show what
+[nine live stories on public data](#live-stories-on-public-data) show what
 that one command writes, each next to its command. The rest of this page covers authoring by
 hand.
 
@@ -197,10 +198,10 @@ The prose follows newsroom conventions so a reader can't be misled:
   panel is 10x the smallest (or the columns are separate series), each panel
   gets its own labelled scale and the text says "compare shapes, not heights".
 
-Vizzu loads WebAssembly from its CDN, so it can't be inlined. An offline
-build (`--vendor`, or `build(df, vendor=True)`) therefore keeps the D3 line
-chart instead of the opener. Pass `--no-opener` (`opener=False`) to always use
-the line chart.
+An offline build (`--vendor`, or `build(df, vendor=True)`) keeps the opener:
+Vizzu and its WebAssembly go into the file with the other libraries (coming
+in 0.17; until then an offline build uses the D3 line chart instead). Pass
+`--no-opener` (`opener=False`) to always use the line chart.
 
 The vetter enforces the same rules for hand-written claims:
 
@@ -217,12 +218,14 @@ extra (`pip install "dstory[prep]"`).
 
 ### Live stories on public data
 
-**[Eight stories](https://dkedar7.github.io/dstory/stories/)**, each written
+**[Nine stories](https://dkedar7.github.io/dstory/stories/)**, each written
 by one `dstory draft` command from a small public CSV (Our World in Data and
 Wikipedia): UK electricity, solar module prices, G7 inflation, births per
-woman, renewable electricity, the marathon record, CO2 per person and life
-expectancy. Between them they use all eight themes, both modes and six of the
-chart recipes.
+woman, renewable electricity, the marathon record, CO2 per person, life
+expectancy and UK electricity generation. Between them they use all eight
+themes, both modes and six of the chart recipes. The ninth opens with the
+animated Vizzu scene and is built with `--vendor`: save the file, turn off
+Wi-Fi, and it still plays.
 
 The page shows each story live in a frame, which you can switch to a phone
 width, next to its command, its CSV, the size of the file, the time the draft
@@ -374,7 +377,7 @@ dstory preview my-story
 
 # 4. Bundle to a single self-contained HTML file
 dstory bundle my-story --vendor
-# → my-story/dist/story.html  (--vendor inlines d3/scrollama/Motion: works offline)
+# → my-story/dist/story.html  (--vendor inlines the chart libraries: the charts work offline)
 
 # 5. Vet before delivery
 dstory vet my-story/dist/story.html --data my-story/data.json
@@ -399,6 +402,48 @@ fixes reach stories you made months ago. A copy you edited is kept, and the
 bundle tells you so; `dstory upgrade my-story --force` replaces it after saving
 yours to `.dstory-backup/`. `--no-upgrade` on `dstory bundle` (or
 `upgrade=False` in `bundle()`) keeps everything as it is.
+
+## Works with no network: `--vendor`
+
+*Coming in 0.17. In 0.16 `--vendor` inlines D3, scrollama and Motion, and a
+Vizzu scene still needs the network.*
+
+A story is one HTML file, but by default that file loads its chart libraries
+from a CDN. `--vendor` puts them in the file:
+
+```bash
+dstory draft sales.csv --vendor        # or: dstory bundle my-story --vendor
+```
+
+```python
+dstory.build(df, "sales", vendor=True)
+```
+
+- D3, scrollama and Motion are inlined (about 300 KB).
+- When a scene is `kind: "vizzu"`, Vizzu and its WebAssembly are inlined too
+  (about 615 KB more), so the animated scene draws and morphs with Wi-Fi
+  off. This includes the opener `dstory draft` writes, which an offline
+  build used to drop. A story with no Vizzu scene gets no Vizzu at all.
+- `dstory bundle` lists what went in:
+  `inlined: 2 styles, 2 scripts, 0 images, d3@7, scrollama, motion@10, vizzu 0.18.0 (wasm)`.
+- The libraries are downloaded when you bundle, once per session, so
+  bundling needs the network even though reading does not. If Vizzu cannot
+  be downloaded, the bundle says so and keeps the CDN loader.
+
+Still fetched for now: the theme's web fonts, from Google Fonts. Without
+them the system's fonts stand in. Inlining them, and a check that says
+"self-contained" or lists what is not, are the next milestone (#30).
+
+A file that was not built with `--vendor` and is opened with no network
+shows each Vizzu scene's `alt` text and "(The animated chart needs an
+internet connection.)" in place of the chart, from the first frame of the
+scene, in scroll stories and in decks.
+
+The ninth of the [live stories](https://dkedar7.github.io/dstory/stories/) is
+built this way. It was opened with every network request refused in
+Chromium, Firefox and WebKit: the opener drew and morphed in all three.
+`tests/test_offline_vizzu.py` and `tests/test_e2e_matrix.py` repeat the
+Chromium check on every change.
 
 ## Claims that can't drift from the data
 
