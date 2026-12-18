@@ -810,13 +810,21 @@ class _Drafter:
             self.featured.add(lead)
         else:
             frame2["headline"] = _sentence_case(f"Each {_humanize(C)} on its own")
-        stacked = {"channels": {"x": T, "y": [C, M], "color": C, "label": None},
+        # The axis title reads like the headline ("terawatt hours"), not like
+        # the column ("terawatt_hours"). A column that is already words is
+        # left as the plain channel it always was.
+        named = _humanize(M)
+
+        def measure(series: Any) -> Any:
+            return series if named == M else {"set": series, "title": named}
+        stacked = {"channels": {"x": T, "y": measure([C, M]), "color": C, "label": None},
                    "geometry": "rectangle"}
-        split = {"channels": {"x": T, "y": M, "color": C, "label": None}, "geometry": "line"}
+        split = {"channels": {"x": T, "y": measure(M), "color": C, "label": None},
+                 "geometry": "line"}
         rows = [{T: label(p), C: str(c), M: _clean(full.loc[p, c])}
                 for p in periods for c in full.columns]
         cname = _humanize(C)
-        alt = (f"Animated chart of {subject.lower()} by {T}, {t0} to {t1}, as bars stacked by "
+        alt = (f"Animated chart of total {named} by {T}, {t0} to {t1}, as bars stacked by "
                f"{cname} (from {_fmt_value(pts[0][1])} to {_fmt_value(pts[-1][1])}), which then "
                f"split into one line per {cname}"
                + (f"; in {t1} {lead} is the largest part" if total1 > 0 else "") + ".")
@@ -866,6 +874,9 @@ class _Drafter:
         complete = len(movers) == len(rows)
         crossers = [(lab, "negative" if e < 0 else "positive") for lab, s, e in rows
                     if (s >= 0 > e) or (s <= 0 < e)]
+        # A start at exactly zero is a beginning, not a change of sign: "Solar
+        # started from zero in 2000", not "Solar turned positive" (#86).
+        from_zero = {lab for lab, s, e in rows if s == 0 < e}
         cname = _humanize(C)
 
         def subj(lab: str) -> str:
@@ -909,7 +920,9 @@ class _Drafter:
             opposite = fresh or opposite
             if crossers:
                 lab, sign = crossers[0]
-                commentary = _sentence_case(f"{lab} turned {sign} by {t1}.")
+                commentary = _sentence_case(
+                    f"{lab} started from zero in {t0}." if lab in from_zero
+                    else f"{lab} turned {sign} by {t1}.")
                 highlight.append(lab)
             elif dips:
                 lab, (i0, _, side) = next(iter(dips.items()))
@@ -932,7 +945,9 @@ class _Drafter:
                 highlight.append(lab)
         elif crossers:
             lab, sign = crossers[0]
-            headline = _sentence_case(f"{lab} turned {sign} between {t0} and {t1}")
+            headline = _sentence_case(
+                f"{lab} grew from zero between {t0} and {t1}" if lab in from_zero
+                else f"{lab} turned {sign} between {t0} and {t1}")
             highlight.append(lab)
         elif dips:
             lab, (i0, _, side) = next(iter(dips.items()))
