@@ -100,4 +100,8 @@ def test_only_scripts_the_page_really_loads_are_counted():
     assert hosts('<a href="https://example.org/">x</a><link href="https://fonts.googleapis.com/css2" rel="stylesheet">') == []
     assert hosts('<script>/* d3 */ var u = "https://d3js.org"; s.src="https://x.test/a.js";</script>') == []
     assert hosts('<script>import("https://x.test/a.js")</script>') == []
+    # An inlined library keeps a note of where it came from; that is not a load either.
+    assert hosts('<script data-vendored="https://cdn.jsdelivr.net/npm/d3@7">/* d3 */</script>') == []
+    assert hosts('<script data-src="https://x.test/a.js">/* inlined */</script>') == []
+    assert hosts('<script defer src="https://unpkg.com/scrollama"></script>') == ["unpkg.com"]
     assert hosts("") == []

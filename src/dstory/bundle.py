@@ -769,7 +769,7 @@ def _remote_script_hosts(html: str) -> list[str]:
     hosts: set[str] = set()
     for m in re.finditer(r"<script\b([^>]*)>([\s\S]*?)</script>", html, flags=re.IGNORECASE):
         attrs, body = m.group(1), m.group(2)
-        src = re.search(r'\bsrc="https?://([^/"]+)', attrs, flags=re.IGNORECASE)
+        src = re.search(r'(?:^|\s)src="https?://([^/"]+)', attrs, flags=re.IGNORECASE)
         if src:
             hosts.add(src.group(1))
         elif re.search(r'\btype="module"', attrs, flags=re.IGNORECASE):
