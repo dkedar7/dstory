@@ -1,0 +1,292 @@
+{
+  "dstory": {
+    "tool": "dstory",
+    "versions": {
+      "dstory": "0.16.1"
+    },
+    "command": "dstory draft uk-electricity.csv --title \"Britain quit coal in twelve years\" --source \"Our World in Data, from Ember and the Energy Institute\" --theme warm-print --vendor",
+    "lines": {
+      "total": 1
+    },
+    "drafted": {
+      "scenes": 3,
+      "claims": 3
+    },
+    "build_seconds": [
+      17.4,
+      16.9,
+      17.1
+    ],
+    "build_median": 17.1,
+    "file": "dstory/britain-quit-coal.html",
+    "bytes": 482748,
+    "sha256": "4f577704bab24082667e30d291f622e383b82fa2f7ce3e7fd0bc73b5b6a3cce5",
+    "default": {
+      "files": 1,
+      "bytes": 166878,
+      "alone": {
+        "sentences": 3,
+        "charts": 0,
+        "charts_of": 3,
+        "styled": true,
+        "page_errors": 0,
+        "asked_network_for": [
+          "cdn.jsdelivr.net",
+          "fonts.googleapis.com",
+          "unpkg.com"
+        ],
+        "missing_files": 0,
+        "page_width": 1280,
+        "screen_width": 1280,
+        "smallest_chart_text_px": null
+      }
+    },
+    "seen": {
+      "desktop": {
+        "sentences": 3,
+        "charts": 3,
+        "charts_of": 3,
+        "styled": true,
+        "page_errors": 0,
+        "asked_network_for": [
+          "fonts.googleapis.com"
+        ],
+        "missing_files": 0,
+        "page_width": 1280,
+        "screen_width": 1280,
+        "smallest_chart_text_px": 13.7,
+        "axe": {
+          "violations": [],
+          "incomplete": 38,
+          "unsure": [
+            {
+              "id": "color-contrast",
+              "nodes": 38,
+              "why": [
+                "bgGradient",
+                "bgOverlap",
+                "imgNode"
+              ]
+            }
+          ],
+          "passes": 42
+        }
+      },
+      "phone": {
+        "sentences": 3,
+        "charts": 3,
+        "charts_of": 3,
+        "styled": true,
+        "page_errors": 0,
+        "asked_network_for": [
+          "fonts.googleapis.com"
+        ],
+        "missing_files": 0,
+        "page_width": 390,
+        "screen_width": 390,
+        "smallest_chart_text_px": 11,
+        "axe": {
+          "violations": [],
+          "incomplete": 36,
+          "unsure": [
+            {
+              "id": "color-contrast",
+              "nodes": 36,
+              "why": [
+                "bgGradient",
+                "bgOverlap",
+                "imgNode"
+              ]
+            }
+          ],
+          "passes": 42
+        }
+      }
+    },
+    "edits": [
+      {
+        "what": "The direction is flipped",
+        "before": "Gas share fell 8.9 points",
+        "after": "Gas share rose 8.9 points",
+        "verdict": "stopped",
+        "said": [
+          "Scene 'scene-trend' says \"rose 8.9 points\", but its claim(s) 'c-trend', 'c-trend-peak' change by -8.9 points, -15.6 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+        ]
+      },
+      {
+        "what": "Two digits are swapped",
+        "before": "Coal share fell 31 points",
+        "after": "Coal share fell 13 points",
+        "verdict": "stopped",
+        "said": [
+          "Scene 'scene-shift' says \"fell 13 points\", but its claim(s) 'c-shift' change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+        ]
+      },
+      {
+        "what": "The year is wrong",
+        "before": "It peaked in 2010",
+        "after": "It peaked in 2016",
+        "verdict": "noted",
+        "said": [
+          "Claim 'c-trend-peak' (\"It peaked in 2010, then fell 16 points by 2024.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+        ]
+      }
+    ]
+  },
+  "axe": "4.14.1",
+  "built": "2026-12-19",
+  "machine": "Windows, Python 3.10",
+  "closeread": {
+    "tool": "Closeread",
+    "versions": {
+      "quarto": "1.11.9",
+      "closeread": "1.0.1",
+      "matplotlib": "3.10.9",
+      "pandas": "2.3.3"
+    },
+    "source": "closeread/britain-quit-coal.qmd",
+    "source_sha256": "500223ffc450d432b85c61fe97a25a0e2bc9f2ebcf5c22df5321bbc886f587fd",
+    "lines": {
+      "settings": 10,
+      "prose": 7,
+      "code": 30,
+      "markup": 16,
+      "total": 63
+    },
+    "build_seconds": [
+      25.3,
+      45.1,
+      21.8
+    ],
+    "build_median": 25.3,
+    "file": "closeread/britain-quit-coal.html",
+    "bytes": 1526232,
+    "sha256": "2bd94bb0cc165d98c9212cc1a67ae692eeec854099e3137a3f38a3466cb0b714",
+    "default": {
+      "files": 20,
+      "bytes": 1168977,
+      "alone": {
+        "sentences": 3,
+        "charts": 0,
+        "charts_of": 3,
+        "styled": false,
+        "page_errors": 1,
+        "asked_network_for": [],
+        "missing_files": 19,
+        "page_width": 1280,
+        "screen_width": 1280,
+        "images": []
+      }
+    },
+    "figure": {
+      "dpi": 192.0,
+      "label_pt": 10.0
+    },
+    "seen": {
+      "desktop": {
+        "sentences": 3,
+        "charts": 3,
+        "charts_of": 3,
+        "styled": true,
+        "page_errors": 0,
+        "asked_network_for": [],
+        "missing_files": 0,
+        "page_width": 1280,
+        "screen_width": 1280,
+        "images": [
+          {
+            "natural": 1220,
+            "shown": 610
+          },
+          {
+            "natural": 1615,
+            "shown": 808
+          },
+          {
+            "natural": 1103,
+            "shown": 552
+          }
+        ],
+        "axe": {
+          "violations": [],
+          "incomplete": 0,
+          "unsure": [],
+          "passes": 33
+        },
+        "smallest_chart_text_px": 13.3
+      },
+      "phone": {
+        "sentences": 3,
+        "charts": 3,
+        "charts_of": 3,
+        "styled": true,
+        "page_errors": 0,
+        "asked_network_for": [],
+        "missing_files": 0,
+        "page_width": 390,
+        "screen_width": 390,
+        "images": [
+          {
+            "natural": 1220,
+            "shown": 390
+          },
+          {
+            "natural": 1615,
+            "shown": 390
+          },
+          {
+            "natural": 1103,
+            "shown": 390
+          }
+        ],
+        "axe": {
+          "violations": [
+            {
+              "id": "color-contrast",
+              "impact": "serious",
+              "help": "Elements must meet minimum color contrast ratio thresholds",
+              "nodes": 2,
+              "first": "div[data-focus-on=\"cr-trend\"] > .narrative > p"
+            }
+          ],
+          "incomplete": 2,
+          "unsure": [
+            {
+              "id": "color-contrast",
+              "nodes": 2,
+              "why": [
+                "imgNode"
+              ]
+            }
+          ],
+          "passes": 33
+        },
+        "smallest_chart_text_px": 6.4
+      }
+    },
+    "edits": [
+      {
+        "what": "The direction is flipped",
+        "before": "Gas share fell 8.9 points",
+        "after": "Gas share rose 8.9 points",
+        "verdict": "published",
+        "said": []
+      },
+      {
+        "what": "Two digits are swapped",
+        "before": "Coal share fell 31 points",
+        "after": "Coal share fell 13 points",
+        "verdict": "published",
+        "said": []
+      },
+      {
+        "what": "The year is wrong",
+        "before": "It peaked in 2010",
+        "after": "It peaked in 2016",
+        "verdict": "published",
+        "said": []
+      }
+    ],
+    "edits_exit_code": 0
+  }
+}

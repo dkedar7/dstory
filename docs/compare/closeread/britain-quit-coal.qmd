@@ -1,0 +1,74 @@
+---
+title: "Britain quit coal in twelve years"
+subtitle: "Share of UK electricity by source, 2000 to 2024"
+lang: en
+format:
+  closeread-html:
+    embed-resources: true
+    include-in-header:
+      text: "<style>.cr-section img { max-width: 100%; height: auto; }</style>"
+---
+
+```{python}
+import matplotlib.pyplot as plt
+import pandas as pd
+
+df = pd.read_csv("uk-electricity.csv")
+wide = df.pivot(index="year", columns="source", values="share_pct")
+```
+
+:::{.cr-section}
+
+**Gas share fell 8.9 points between 2000 and 2024.** It peaked in 2010, then
+fell 16 points by 2024. @cr-trend
+
+**Share by source from 2000 to 2024, one panel each.** All panels share one
+scale, so heights compare directly. @cr-panels
+
+**Coal share fell 31 points between 2000 and 2024, the biggest shift of any
+source.** Solar started from zero in 2000. @cr-shift
+
+:::{#cr-trend}
+```{python}
+#| fig-alt: "Line chart of Gas share from 2000 to 2024: it goes from 39.3 to 30.4, peaking at 46 in 2010."
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.plot(wide.index, wide["Gas"], linewidth=2.5)
+ax.set_ylabel("Share of electricity (%)")
+ax.spines[["top", "right"]].set_visible(False)
+plt.show()
+```
+:::
+
+:::{#cr-panels}
+```{python}
+#| fig-alt: "Small multiples, one line chart of share per source from 2000 to 2024: Coal goes from 31.8 to 0.70; Gas goes from 39.3 to 30.4; Nuclear goes from 22.6 to 14.3; Solar goes from 0 to 5.2; Wind goes from 0.20 to 29.3."
+fig, axes = plt.subplots(1, 5, figsize=(10, 3.2), sharey=True)
+for ax, source in zip(axes, wide.columns):
+    ax.plot(wide.index, wide[source], linewidth=2)
+    ax.set_title(source)
+    ax.spines[["top", "right"]].set_visible(False)
+axes[0].set_ylabel("Share of electricity (%)")
+plt.show()
+```
+:::
+
+:::{#cr-shift}
+```{python}
+#| fig-alt: "Slope chart of share by source, 2000 versus 2024: Coal goes from 31.8 to 0.70; Solar goes from 0 to 5.2."
+fig, ax = plt.subplots(figsize=(6, 5))
+for source in wide.columns:
+    bold = source in ("Coal", "Solar")
+    ax.plot([2000, 2024], wide.loc[[2000, 2024], source], marker="o",
+            color="C3" if bold else "0.7", linewidth=2.5 if bold else 1.2)
+    ax.annotate(source, (2024, wide.loc[2024, source]), xytext=(8, 0),
+                textcoords="offset points", va="center")
+ax.set_xticks([2000, 2024])
+ax.set_ylabel("Share of electricity (%)")
+ax.spines[["top", "right"]].set_visible(False)
+plt.show()
+```
+:::
+
+:::
+
+Source: Our World in Data, from Ember and the Energy Institute.

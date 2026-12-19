@@ -31,7 +31,7 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
     readme = (root / "README.md").read_text(encoding="utf-8")
-    for page in ("stories", "figures"):
+    for page in ("stories", "figures", "compare"):
         url = f"dkedar7.github.io/dstory/{page}/"
         assert url in readme
         waiting = url in unreleased

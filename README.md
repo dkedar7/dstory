@@ -7,6 +7,7 @@
 **[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — nine stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
 **[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes (on the site from the next release) ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
+**[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured (on the site from the next release) ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -634,13 +635,39 @@ shift of any source") gets the receipt of its number; the ranking is checked
 at build time and the panel says so. Slide decks, a story-wide count, a print
 version and receipts for rankings are the next milestones (#76).
 
+## Side by side with Closeread
+
+[Closeread](https://closeread.dev/) is a Quarto extension for scrollytelling.
+The **[comparison page](https://dkedar7.github.io/dstory/compare/)** builds one
+story twice from the same CSV, with the same three findings in the same words,
+and shows both files live next to what a script measured. It is on the site
+from the next release; until then it is `docs/compare/index.html` in this
+repository.
+
+| | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
+|---|---|---|
+| The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
+| Build time, median of 3 | 25 s | 17 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 471 KB (`--vendor`) |
+| That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
+| Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
+| axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
+| Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
+
+Measured on 2026-12-19 by `scripts/build_compare.py`. The Closeread document
+was written for the comparison and is in the repository
+(`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
+is a fair one. The page also lists what Closeread does that dstory does not:
+the story is a Markdown document, any chart library works, there are focus
+effects (zoom, pan, highlight), and its one-file build fetches nothing.
+
 ## How is this different from…?
 
 | | dstory |
 |------|------|
 | **Streamlit / Dash** | No server. The output is one HTML file that works from an email attachment. Narrative-first (scroll/slides), not dashboard-first. |
 | **ipyvizzu-story** | dstory's vizzu scenes cover the same ground, then add: 5 other scene kinds (scrolly D3, full-bleed, pinned…), a brand/theming system, claim-vs-data vetting, and a11y/editorial gates. |
-| **Quarto** | Quarto renders documents; dstory builds bespoke *graphics-led* stories with scroll-driven chart morphs, and vets the output in a real browser before you ship. |
+| **Quarto** | Quarto renders documents; dstory builds bespoke *graphics-led* stories with scroll-driven chart morphs, and vets the output in a real browser before you ship. For Closeread, Quarto's scrollytelling extension, see the [side by side](#side-by-side-with-closeread). |
 | **Flourish / Datawrapper** | Code-first and version-controlled; your data never leaves your machine; no per-seat licensing. But you bring the polish — dstory brings the rails. |
 
 ## Brand system

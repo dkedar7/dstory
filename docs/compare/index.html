@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory: the same story built with Closeread and with dstory</title>
+<meta name="description" content="One dataset and one story, built with Closeread on Quarto and with dstory. Both files are live on the page, next to what the author wrote, the build time, the size, what shows offline and on a phone, an axe-core audit, and what happens when the prose is wrong.">
+<style>
+  :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 26ch; }
+  h2 { font-size: 1.5rem; line-height: 1.2; margin: 3rem 0 0.5rem; }
+  p, li { color: #333; }
+  p { max-width: 72ch; }
+  a { color: inherit; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .mute { color: var(--mute); }
+  pre.cmd { background: #14110f; color: #f4efe6; padding: 0.85rem 1rem; border-radius: 6px;
+            white-space: pre-wrap; overflow-wrap: anywhere; margin: 0.5rem 0 1.25rem; font-size: 0.92rem; }
+  pre.src { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 0.85rem 1rem;
+            font-size: 0.8rem; line-height: 1.45; overflow-x: auto; max-height: 30rem; margin: 0.5rem 0 0; }
+  details { font-size: 0.92rem; margin: 0 0 1.25rem; }
+  summary { cursor: pointer; }
+  .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--mute);
+           margin: 0 0 0.4rem; }
+  .bar { display: flex; gap: 0.6rem; align-items: center; margin: 1.5rem 0 0.75rem; flex-wrap: wrap; }
+  .bar button { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.7rem; border-radius: 999px;
+                border: 1px solid #bbb3a6; background: #fff; color: var(--ink); cursor: pointer; }
+  .bar button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; }
+  .sides.desktop { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 860px) { .sides { grid-template-columns: minmax(0, 1fr); } }
+  .frame { border: 1px solid #bbb3a6; border-radius: 8px; overflow: hidden; background: #fff;
+           height: 640px; max-width: 100%; }
+  .frame.phone { width: 390px; height: 720px; margin: 0 auto; border-radius: 22px; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; margin: 1rem 0 0; min-width: 44rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.7rem 0.8rem; border-bottom: 1px solid var(--line); }
+  thead th { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--mute); }
+  tbody th { font-weight: 600; width: 22%; }
+  td { width: 39%; color: #333; }
+  td ol, td ul { margin: 0; padding-left: 1.2rem; }
+  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; }
+  @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .two h3 { font-size: 1.05rem; margin: 0 0 0.4rem; }
+  .two ul { margin: 0; padding-left: 1.2rem; }
+  footer { margin: 4rem 0 0; color: var(--mute); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>The same story, built with Closeread and with dstory</h1>
+<p><a href="https://closeread.dev/">Closeread</a> is a Quarto extension for scrollytelling. This
+page takes one small public dataset (the share of UK electricity by source, 2000 to 2024,
+<a href="../evidence/data/uk-electricity.csv">125 rows</a>) and one story (three charts, three
+findings, the same sentences) and builds it with both. The two files are below, live. Under them
+is what a script measured.</p>
+<p>The Closeread document was written by the dstory project for this page, so check it. If it is
+not a fair use of Closeread, <a href="https://github.com/dkedar7/dstory/issues">say so</a> and
+this page will be rebuilt. Each tool is given the one option that makes a single file.</p>
+
+<div class="two">
+<div>
+<p class="label">Closeread: what the author wrote</p>
+<p><a href="https://github.com/dkedar7/dstory/blob/main/docs/compare/closeread/britain-quit-coal.qmd">britain-quit-coal.qmd</a>,
+63 lines, and then</p>
+<pre class="cmd"><code>quarto render britain-quit-coal.qmd</code></pre>
+<details><summary>Read the 63 lines</summary>
+<pre class="src"><code>---
+title: &quot;Britain quit coal in twelve years&quot;
+subtitle: &quot;Share of UK electricity by source, 2000 to 2024&quot;
+lang: en
+format:
+  closeread-html:
+    embed-resources: true
+    include-in-header:
+      text: &quot;&lt;style&gt;.cr-section img { max-width: 100%; height: auto; }&lt;/style&gt;&quot;
+---
+
+```{python}
+import matplotlib.pyplot as plt
+import pandas as pd
+
+df = pd.read_csv(&quot;uk-electricity.csv&quot;)
+wide = df.pivot(index=&quot;year&quot;, columns=&quot;source&quot;, values=&quot;share_pct&quot;)
+```
+
+:::{.cr-section}
+
+**Gas share fell 8.9 points between 2000 and 2024.** It peaked in 2010, then
+fell 16 points by 2024. @cr-trend
+
+**Share by source from 2000 to 2024, one panel each.** All panels share one
+scale, so heights compare directly. @cr-panels
+
+**Coal share fell 31 points between 2000 and 2024, the biggest shift of any
+source.** Solar started from zero in 2000. @cr-shift
+
+:::{#cr-trend}
+```{python}
+#| fig-alt: &quot;Line chart of Gas share from 2000 to 2024: it goes from 39.3 to 30.4, peaking at 46 in 2010.&quot;
+fig, ax = plt.subplots(figsize=(7, 5))
+ax.plot(wide.index, wide[&quot;Gas&quot;], linewidth=2.5)
+ax.set_ylabel(&quot;Share of electricity (%)&quot;)
+ax.spines[[&quot;top&quot;, &quot;right&quot;]].set_visible(False)
+plt.show()
+```
+:::
+
+:::{#cr-panels}
+```{python}
+#| fig-alt: &quot;Small multiples, one line chart of share per source from 2000 to 2024: Coal goes from 31.8 to 0.70; Gas goes from 39.3 to 30.4; Nuclear goes from 22.6 to 14.3; Solar goes from 0 to 5.2; Wind goes from 0.20 to 29.3.&quot;
+fig, axes = plt.subplots(1, 5, figsize=(10, 3.2), sharey=True)
+for ax, source in zip(axes, wide.columns):
+    ax.plot(wide.index, wide[source], linewidth=2)
+    ax.set_title(source)
+    ax.spines[[&quot;top&quot;, &quot;right&quot;]].set_visible(False)
+axes[0].set_ylabel(&quot;Share of electricity (%)&quot;)
+plt.show()
+```
+:::
+
+:::{#cr-shift}
+```{python}
+#| fig-alt: &quot;Slope chart of share by source, 2000 versus 2024: Coal goes from 31.8 to 0.70; Solar goes from 0 to 5.2.&quot;
+fig, ax = plt.subplots(figsize=(6, 5))
+for source in wide.columns:
+    bold = source in (&quot;Coal&quot;, &quot;Solar&quot;)
+    ax.plot([2000, 2024], wide.loc[[2000, 2024], source], marker=&quot;o&quot;,
+            color=&quot;C3&quot; if bold else &quot;0.7&quot;, linewidth=2.5 if bold else 1.2)
+    ax.annotate(source, (2024, wide.loc[2024, source]), xytext=(8, 0),
+                textcoords=&quot;offset points&quot;, va=&quot;center&quot;)
+ax.set_xticks([2000, 2024])
+ax.set_ylabel(&quot;Share of electricity (%)&quot;)
+ax.spines[[&quot;top&quot;, &quot;right&quot;]].set_visible(False)
+plt.show()
+```
+:::
+
+:::
+
+Source: Our World in Data, from Ember and the Energy Institute.
+</code></pre></details>
+</div>
+<div>
+<p class="label">dstory: what the author wrote</p>
+<pre class="cmd"><code>dstory draft uk-electricity.csv --title &quot;Britain quit coal in twelve years&quot; --source &quot;Our World in Data, from Ember and the Energy Institute&quot; --theme warm-print --vendor</code></pre>
+</div>
+</div>
+
+<div class="bar" role="group" aria-label="Screen size">
+  <button type="button" data-view="phone" aria-pressed="true">Phone</button>
+  <button type="button" data-view="desktop" aria-pressed="false">Desktop</button>
+  <span class="mute">Scroll inside each frame.</span>
+</div>
+<div class="sides" id="sides">
+    <div class="side">
+      <p class="label">Closeread &middot; 1,490 KB &middot; <a href="closeread/britain-quit-coal.html">open full page</a></p>
+      <div class="frame phone"><iframe src="closeread/britain-quit-coal.html" loading="lazy" title="The story built with Closeread, live"></iframe></div>
+    </div>
+    <div class="side">
+      <p class="label">dstory &middot; 471 KB &middot; <a href="dstory/britain-quit-coal.html">open full page</a></p>
+      <div class="frame phone"><iframe src="dstory/britain-quit-coal.html" loading="lazy" title="The story built with dstory, live"></iframe></div>
+    </div>
+</div>
+
+<h2>What was measured</h2>
+<div class="scroll">
+<table>
+<thead><tr><th scope="col"></th><th scope="col">Closeread 1.0.1 on Quarto 1.11.9</th><th scope="col">dstory 0.16.1</th></tr></thead>
+<tbody>
+<tr><th scope='row'>What the author writes</th><td>63 lines in one .qmd file (shown above): 30 of Python (with the alt text), 7 of prose, 10 of settings and 16 of markup.</td><td>1 command. dstory picks the charts and writes the headlines, the alt text and the claims from the CSV (3 scenes, 3 claims). They are text in <code>data.json</code>, to edit.</td></tr>
+<tr><th scope='row'>Steps, from a machine with Python</th><td><ol><li>Install Quarto (its own installer, or <code>pip install quarto-cli</code>)</li><li><code>pip install jupyter matplotlib pandas</code></li><li><code>quarto add qmd-lab/closeread</code></li><li>Write the document: the prose, the alt text and the plotting code</li><li><code>quarto render britain-quit-coal.qmd</code></li></ol></td><td><ol><li><code>pip install "dstory[all]"</code></li><li><code>playwright install chromium</code> (for the checks in a browser)</li><li>The command above</li></ol></td></tr>
+<tr><th scope='row'>Build time (median of 3, after a warm-up run)</th><td>25.3 s for <code>quarto render</code>.</td><td>17.1 s for <code>dstory draft</code>, which also opens the story in a browser at three widths and checks it.</td></tr>
+<tr><th scope='row'>What comes out, with no option</th><td>20 files, 1,142 KB. A page and a folder beside it. Sent on its own, as an email attachment would be, the page has lost its styles, scripts and figures: it shows 3 of 3 findings and 0 of 3 charts.</td><td>1 file, 163 KB. Its chart libraries come from a CDN, so with no network it shows 3 of 3 findings and 0 of 3 charts.</td></tr>
+<tr><th scope='row'>As one file</th><td><code>embed-resources: true</code>: 1,490 KB.</td><td><code>--vendor</code>: 471 KB.</td></tr>
+<tr><th scope='row'>That file, opened with no network</th><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for nothing.</td><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for: <code>fonts.googleapis.com</code>. Those are the theme's web fonts: without them the system's fonts stand in. Putting the fonts in the file is planned.</td></tr>
+<tr><th scope='row'>On a 390 px phone</th><td>Fits the screen. Smallest chart label: about 6.4 px. The figures are pictures, so their labels shrink with them (calculated; see the notes). Without the style line in the document's settings the page is wider than the screen.</td><td>Fits the screen. Smallest chart label: about 11 px. The charts are drawn again for the width, and <code>dstory draft</code> stops when a label would be too small to read.</td></tr>
+<tr><th scope='row'>Accessibility audit (axe-core 4.14.1)</th><td><strong>Desktop:</strong> no failures. 33 rules passed.<br><strong>Phone:</strong> 1 rule failed on 2 elements (color-contrast, serious). 33 rules passed, 2 elements it could not judge.</td><td><strong>Desktop:</strong> no failures. 42 rules passed, 38 elements it could not judge.<br><strong>Phone:</strong> no failures. 42 rules passed, 36 elements it could not judge.</td></tr>
+<tr><th scope='row'>A wrong word or number in the prose (see below)</th><td><ol><li><strong>Published.</strong> The page says &ldquo;Gas share rose 8.9 points&rdquo;, and nothing is reported.</li><li><strong>Published.</strong> The page says &ldquo;Coal share fell 13 points&rdquo;, and nothing is reported.</li><li><strong>Published.</strong> The page says &ldquo;It peaked in 2016&rdquo;, and nothing is reported.</li></ol></td><td><ol><li><strong>Stopped.</strong> No file is written. <span class='mute'>Scene &#x27;scene-trend&#x27; says &quot;rose 8.9 points&quot;, but its claim(s) &#x27;c-trend&#x27;, &#x27;c-trend-peak&#x27; change by -8.9 points, -15.6 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states).</span></li><li><strong>Stopped.</strong> No file is written. <span class='mute'>Scene &#x27;scene-shift&#x27; says &quot;fell 13 points&quot;, but its claim(s) &#x27;c-shift&#x27; change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states).</span></li><li><strong>Built, with a note.</strong> The page says &ldquo;It peaked in 2016&rdquo;; <code>dstory vet</code> says: <span class='mute'>Claim &#x27;c-trend-peak&#x27; (&quot;It peaked in 2010, then fell 16 points by 2024.&quot;) is not in any reader-facing text; the story may say something else. Check the headline and commentary.</span></li></ol></td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>When the prose is wrong</h2>
+<p>Three errors of the kind an edit leaves behind, typed into the prose of each story, one at a
+time for dstory and together for Quarto:</p>
+<ol><li>The direction is flipped: &ldquo;Gas share fell 8.9 points&rdquo; becomes &ldquo;Gas share rose 8.9 points&rdquo;</li><li>Two digits are swapped: &ldquo;Coal share fell 31 points&rdquo; becomes &ldquo;Coal share fell 13 points&rdquo;</li><li>The year is wrong: &ldquo;It peaked in 2010&rdquo; becomes &ldquo;It peaked in 2016&rdquo;</li></ol>
+<p>Quarto renders what the author typed: exit code 0, and 3 of the 3 wrong sentences are on the page. It has a way to avoid typing a number at all: an
+<a href="https://quarto.org/docs/computations/inline-code.html">inline expression</a> such as
+<code>`{python} change`</code> prints a value computed in a code cell. That keeps a figure in step
+with the data. It does not check the words around it (&ldquo;fell&rdquo;, &ldquo;the biggest
+shift&rdquo;, &ldquo;peaked in&rdquo;), or a number the author still types.</p>
+<p>dstory registers a claim for each finding it drafts, with the rows it comes from, and checks
+every scene's words against its claims each time the story is built. Here it stopped 2 of the 3 builds and built 1 with a note that the claim's sentence is no longer in the story. A note is weaker than a stop: the file is written. The
+<a href="../evidence/index.html">vetter benchmark</a> has the full list of what it catches and
+what it misses.</p>
+
+<h2>What each does that the other does not</h2>
+<p>This part is not measured. It is here so the table above is not read as the whole picture.</p>
+<div class="two">
+<div>
+<h3>Closeread</h3>
+<ul>
+<li>The story is a Markdown document. Any figure R, Python, Julia or Observable can draw goes in
+it, with code blocks, equations, citations and everything else Quarto renders.</li>
+<li>Focus effects: zoom into part of a figure, pan across it, highlight lines of code or text as
+the reader scrolls. Scroll progress is available to Observable code.</li>
+<li>It is a Quarto document, so it can be a page of a Quarto website or book.</li>
+<li>Its one-file build asks the network for nothing. dstory's still fetches its fonts.</li>
+</ul>
+</div>
+<div>
+<h3>dstory</h3>
+<ul>
+<li>A first draft from the data: charts, headlines, alt text and claims, from one command.</li>
+<li>Checks before the file is written: the prose against the data, the layout at three widths in
+a browser, alt text, sources, leftovers.</li>
+<li>Charts drawn in the page, so they are redrawn for a phone, and each one carries its data as
+a table a screen reader can use.</li>
+<li>The same story as a slide deck (<code>--mode slides</code>), and eight themes.</li>
+</ul>
+</div>
+</div>
+<p>dstory does not have Markdown authoring or focus effects yet. Both are planned.</p>
+
+<h2>How this was measured</h2>
+<ul>
+<li><a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_compare.py"><code>scripts/build_compare.py</code></a>
+builds both stories, times each build 3 times after a warm-up run, and opens the files in headless Chromium with
+the network switched off, at 1280 and 390 px. <a href="results.json">results.json</a> has every
+number on this page.</li>
+<li>Versions: Quarto 1.11.9, Closeread 1.0.1, matplotlib
+3.10.9, pandas 2.3.3, dstory 0.16.1, axe-core
+4.14.1. Built on 2026-12-19 on Windows, Python 3.10. Build times depend on
+the machine; the other numbers do not.</li>
+<li>The audit is <a href="https://github.com/dequelabs/axe-core">axe-core</a> with its default
+rules, run after scrolling through each story. axe-core cannot read text inside a picture, so it
+does not judge the labels of a matplotlib figure. The elements it could not judge in the dstory
+file are chart labels drawn as SVG text and the title over the hero's gradient.</li>
+<li>The label size in a Closeread figure is calculated: matplotlib's default label is
+10 points, the picture is saved at 192 dots per inch, and on the
+phone it is shown at 24% of its pixels. The dstory figure is read from the page.</li>
+<li>Running this audit on dstory's own file found a real failure: the date in the footer was
+3.9:1 against its background, under the 4.5:1 that WCAG asks for. It is fixed in the version
+measured here.</li>
+</ul>
+
+<footer>
+<p>Closeread is by Andrew Bray and James Goldie (MIT). Quarto is by Posit (MIT). The data is from
+Our World in Data, from Ember and the Energy Institute (CC BY 4.0). See also the
+<a href="../stories/index.html">live stories</a>, the <a href="../evidence/index.html">vetter
+benchmark</a> and the <a href="../index.html">docs</a>.</p>
+</footer>
+</main>
+<script>
+  const sides = document.getElementById("sides");
+  for (const b of document.querySelectorAll(".bar button")) b.addEventListener("click", () => {
+    const phone = b.dataset.view === "phone";
+    sides.classList.toggle("desktop", !phone);
+    for (const f of sides.querySelectorAll(".frame")) f.classList.toggle("phone", phone);
+    for (const o of document.querySelectorAll(".bar button")) o.setAttribute("aria-pressed", String(o === b));
+  });
+</script>
+</body>
+</html>
