@@ -11,6 +11,7 @@ work without it. CLI/Python-API: pass `browser=False` to skip browser checks.
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from dataclasses import dataclass, field
@@ -718,6 +719,7 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
         r.note(f"{UNTIED_CLAIMS_NOTE} {shown}: an edit to data.json will not be checked "
                "against them. Re-run `dstory draft`, or add `from` (README: \"Claims that can't "
                "drift from the data\").")
+    mistyped = {cid: (named, close) for cid, named, close in dangling_claims(data)}
     for c in claims:
         if not isinstance(c, dict) or not isinstance(c.get("from"), dict):
             continue
@@ -726,7 +728,18 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
         ds = spec.get("dataset") or scene_ds.get(c.get("scene"))
         rows = datasets.get(ds) if ds else None
         if not isinstance(rows, list):
-            r.fail(f"{where}: its `from` names dataset {ds!r}, which is not in data.json.")
+            if ds is None and str(cid) in mistyped:
+                # The recipe reads its scene's dataset, and the scene id is a typo (#89).
+                named, close = mistyped[str(cid)]
+                hint = f" (did you mean {close!r}?)" if close else ""
+                r.fail(f"Claim {cid!r} names scene {named!r}, which is not a scene in "
+                       f"data.json{hint}, so its `from` has no dataset to read.")
+            elif ds is None:
+                r.fail(f"{where}: its `from` names no dataset"
+                       + (" and its scene has none" if c.get("scene") else "")
+                       + ". Add \"dataset\" to the claim's `from`.")
+            else:
+                r.fail(f"{where}: its `from` names dataset {ds!r}, which is not in data.json.")
             continue
         try:
             got, problem = recompute_claim(spec, rows)
@@ -1064,6 +1077,29 @@ def _stated_change(m: "re.Match") -> tuple[float, float]:
 # Start the notes for prose no claim checks (#71); bundle repeats them.
 UNCHECKED_PROSE_NOTE = "Changes no claim checks:"
 SCENELESS_CLAIMS_NOTE = "Claims tied to no scene:"
+# A claim whose `scene` is a typo checks nothing, and says nothing (#89).
+DANGLING_CLAIM_NOTE = "Claims tied to a scene that does not exist:"
+
+
+def dangling_claims(data: dict[str, Any]) -> list[tuple[str, str, Optional[str]]]:
+    """(claim id, the scene it names, the scene it probably means or None) for
+    every claim whose `scene` is not the id of a scene. Such a claim ties
+    nothing: the scene it was written for goes unchecked (#89)."""
+    ids = [str(s["id"]) for s in data.get("scenes") or []
+           if isinstance(s, dict) and s.get("id")]
+    if not ids:
+        return []
+    by_fold = {i.casefold(): i for i in ids}
+    out: list[tuple[str, str, Optional[str]]] = []
+    for c in data.get("claims") or []:
+        if not isinstance(c, dict) or not c.get("scene"):
+            continue
+        named = str(c["scene"])
+        if named in ids:
+            continue
+        close = difflib.get_close_matches(named.casefold(), list(by_fold), n=1, cutoff=0.6)
+        out.append((str(c.get("id", "?")), named, by_fold[close[0]] if close else None))
+    return out
 
 
 def stated_changes(prose: str) -> list[str]:
@@ -1091,6 +1127,15 @@ def _note_unchecked_prose(r: "Dimension", data: dict[str, Any],
     checked: "Median rent tripled" over a +13% dataset would pass. Note
     each such scene, and every claim with no `scene` (which ties none),
     so the author knows what went unchecked (#71)."""
+    dangling = dangling_claims(data)
+    meant: dict[str, list[tuple[str, str]]] = {}
+    for cid, named, close in dangling:
+        hint = f" (did you mean {close!r}?)" if close else ""
+        r.note(f"{DANGLING_CLAIM_NOTE} claim {cid!r} names scene {named!r}, which is not a "
+               f"scene in data.json{hint}. Until it names a real scene, no headline or "
+               "commentary is checked against it.")
+        if close:
+            meant.setdefault(close, []).append((cid, named))
     for s in data.get("scenes") or []:
         if not isinstance(s, dict) or not s.get("id") or str(s["id"]) in tied:
             continue
@@ -1100,8 +1145,17 @@ def _note_unchecked_prose(r: "Dimension", data: dict[str, Any],
         sid = str(s["id"])
         shown = " and ".join(f'"{x}"' for x in said[:3]) + (
             f" (and {len(said) - 3} more)" if len(said) > 3 else "")
+        them = "them" if len(said) > 1 else "it"
+        if sid in meant:
+            # The author did register a claim; its `scene` is mistyped (#89).
+            cid, named = meant[sid][0]
+            r.note(f"{UNCHECKED_PROSE_NOTE} scene {sid!r} says {shown}, but no claim is tied "
+                   f"to it, so the data never checks {them}. Claim {cid!r} names scene "
+                   f"{named!r}, which does not exist: if it was written for this scene, "
+                   f"change its `scene` to {sid!r}.")
+            continue
         r.note(f"{UNCHECKED_PROSE_NOTE} scene {sid!r} says {shown}, but no claim is tied to "
-               f"it, so the data never checks {'them' if len(said) > 1 else 'it'}. Register "
+               f"it, so the data never checks {them}. Register "
                f"a claim with scene={sid!r} (compute_claim(..., scene={sid!r})) for each "
                "change it states.")
     loose = [str(c.get("id", "?")) for c in claims

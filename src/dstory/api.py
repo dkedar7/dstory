@@ -138,9 +138,11 @@ def build(
                                    check_claims=check_claims, a11y_extras=a11y_extras,
                                    receipts=receipts)
 
-    # Mistyped scene/step keys ("headine", "alt_text") never reach the page (#34).
+    # Mistyped scene/step keys ("headine", "alt_text") never reach the page (#34),
+    # and a claim whose `scene` names no scene checks nothing (#89).
+    from .vet import DANGLING_CLAIM_NOTE
     for hint in bundle_result.warnings:
-        if "(did you mean " in hint:
+        if "(did you mean " in hint or hint.startswith(DANGLING_CLAIM_NOTE):
             warnings.warn(hint, UserWarning, stacklevel=2)
 
     report: Optional[Report] = None

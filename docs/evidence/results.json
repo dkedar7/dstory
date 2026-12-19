@@ -247,6 +247,21 @@
       ]
     },
     {
+      "id": "claim-scene-typo",
+      "group": "prose",
+      "base": "china",
+      "error": "A typo in a claim's scene id unties it, then the headline is edited",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person quintupled between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-trend' names scene 'scene-trned', which is not a scene in data.json (did you mean 'scene-trend'?), so its `from` has no dataset to read.",
+        "Claim 'c-trend-step' names scene 'scene-trned', which is not a scene in data.json (did you mean 'scene-trend'?), so its `from` has no dataset to read."
+      ]
+    },
+    {
       "id": "wrong-entity",
       "group": "prose",
       "base": "life",

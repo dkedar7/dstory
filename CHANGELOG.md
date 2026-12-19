@@ -82,8 +82,9 @@ All notable changes to `dstory` are documented here. This project adheres to
     see: a scene script that never shows the figure (blocked), a wide figure
     with no drawing for phones (noted) and a figure kept as drawn with a
     line too pale to see (blocked). The miss is published: the vetter does
-    not read numbers printed inside a figure. It now stands at 57 of 60
-    caught (95%).
+    not read numbers printed inside a figure. With one more case (a typo in
+    a claim's scene id, then an edited headline: blocked) it stands at 58
+    of 61 caught (95%).
   - Not yet: Altair and Plotly figures, a figure per step of a scrolly
     scene, and the restyle in `dstory preview` (it shows the figure as drawn).
 - **Receipts: click a number, see where it comes from** (#76, milestone 1).
@@ -136,6 +137,16 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- A claim whose `scene` names no scene is no longer passed over in silence
+  (#89). A typo there (`scene-sales` for `scene-saels`) left the scene
+  checked against nothing, and the only note told the author to "register a
+  claim" they had already registered. `dstory bundle`, `dstory vet` and
+  `build()` now name the claim and the scene it probably means:
+  `claim 'c' names scene 'scene-sales', which is not a scene in data.json
+  (did you mean 'scene-saels'?)`. The story still builds, so an old project
+  with a stale claim keeps working. A claim with a `from` recipe and no
+  dataset of its own already stopped the build in this case; its message
+  said "names dataset None" and now names the scene too.
 - A deck opened with no network no longer starts a Vizzu scene on an empty
   slide (#30). When Vizzu is not in the file, the scene's description now
   stands in from its first frame, in decks and in scroll stories, and
