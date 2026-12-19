@@ -236,6 +236,15 @@ def c_unclaimed(ctx):
     s["commentary"] += " Wind's share doubled."
 
 
+# A typo in a claim's `scene` unties it without a word; then the headline
+# it used to check is edited (#89).
+def c_claim_scene_typo(ctx):
+    for c in ctx.story["claims"]:
+        if c.get("scene") == "scene-trend":
+            c["scene"] = "scene-trned"
+    ctx.edit_prose("scene-trend", "tripled", "quintupled")
+
+
 def c_row(ctx):       _set_row(ctx, "shift", {"source": "Coal"}, "end", 7.0)
 def c_rank(ctx):      _set_row(ctx, "shift", {"country": "Italy"}, "end", 93.7)
 
@@ -489,6 +498,8 @@ CASES: list[Case] = [
          "A change edited by find-and-replace (prose and claim text)", c_claimtext),
     Case("rounded-too-far", "prose", "china", "A number rounded up past the truth", c_rounded),
     Case("unclaimed-scene", "prose", "electricity", "A false change added to a scene with no claim", c_unclaimed),
+    Case("claim-scene-typo", "prose", "china",
+         "A typo in a claim's scene id unties it, then the headline is edited", c_claim_scene_typo),
     Case("wrong-entity", "prose", "life", "The right number, pinned on the wrong country", c_entity),
     Case("wrong-leader", "prose", "co2", "The wrong country named as the leader", c_leader),
     Case("wrong-lowest", "prose", "co2",

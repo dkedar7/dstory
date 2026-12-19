@@ -7,6 +7,40 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **Side by side with Closeread** (#74, milestone 3). `docs/compare/` builds
+  one story twice from the same CSV, with the same three findings in the same
+  words: as a Closeread 1.0.1 document rendered by Quarto 1.11.9, and with
+  `dstory draft`. Both files are live on the page, next to what
+  `scripts/build_compare.py` measured:
+  - the author writes 63 lines (30 of them Python), or one command;
+  - the build takes 21 s, or 19 s with dstory's browser checks included
+    (timed one after the other; the page shows each run);
+  - as one file it is 1,490 KB (`embed-resources: true`) or 471 KB
+    (`--vendor`). With no network both draw all three charts. The Closeread
+    file asks the network for nothing; dstory's asks for its web fonts;
+  - on a 390 px phone the smallest chart label is about 6.4 px in the
+    Closeread figures, which are pictures, and about 11 px in dstory's;
+  - axe-core 4.14.1 finds no failures at desktop width in either file. On a
+    phone it finds one in the Closeread file (the contrast of the text boxes
+    over the figure) and none in dstory's;
+  - of three errors typed into the prose, Quarto publishes all three. dstory
+    stops two builds and writes the third with a note.
+
+  The page also says what Closeread does that dstory does not: the story is a
+  Markdown document, any chart library works, there are focus effects, and
+  its one-file build fetches nothing. The Closeread document is in the
+  repository (`docs/compare/closeread/britain-quit-coal.qmd`) and shown on
+  the page, so anyone can check that it is a fair one. Live at
+  [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/)
+  from the next release.
+- `dstory draft` and `dstory bundle` say when the file they wrote needs the
+  network. Without `--vendor` a story is one file whose charts load their
+  libraries from a CDN, so opened with no network it shows the text and no
+  charts, and nothing told the author. The command now ends with two lines:
+  which hosts the charts load from, and the command that writes a file that
+  works offline (`dstory bundle my-story --vendor`). In Python,
+  `BundleResult.remote` lists the hosts (empty for a vendored file). Found
+  by the side by side with Closeread.
 - **`--vendor` inlines Vizzu and its WebAssembly** (#30, milestone 1). A
   story with a `kind: "vizzu"` scene, bundled with `--vendor` (or
   `vendor=True`), now draws and morphs that scene with no network. Until now
@@ -82,8 +116,9 @@ All notable changes to `dstory` are documented here. This project adheres to
     see: a scene script that never shows the figure (blocked), a wide figure
     with no drawing for phones (noted) and a figure kept as drawn with a
     line too pale to see (blocked). The miss is published: the vetter does
-    not read numbers printed inside a figure. It now stands at 57 of 60
-    caught (95%).
+    not read numbers printed inside a figure. With one more case (a typo in
+    a claim's scene id, then an edited headline: blocked) it stands at 58
+    of 61 caught (95%).
   - Not yet: Altair and Plotly figures, a figure per step of a scrolly
     scene, and the restyle in `dstory preview` (it shows the figure as drawn).
 - **Receipts: click a number, see where it comes from** (#76, milestone 1).
@@ -136,6 +171,23 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- The small text of a story can be read in every theme. The byline, the
+  scroll cue, the source line under a chart and the credits were set in
+  `--ink-faint`, which is under the 4.5:1 that WCAG asks of text in seven of
+  the eight bundled themes (2.4:1 in playful-pastel). They are now set in
+  `--ink-soft`, which is 6.9:1 or better in all eight. An axe-core audit, run
+  for the side by side with Closeread, found it; the vetter's own contrast
+  check reads chart text only.
+- A claim whose `scene` names no scene is no longer passed over in silence
+  (#89). A typo there (`scene-sales` for `scene-saels`) left the scene
+  checked against nothing, and the only note told the author to "register a
+  claim" they had already registered. `dstory bundle`, `dstory vet` and
+  `build()` now name the claim and the scene it probably means:
+  `claim 'c' names scene 'scene-sales', which is not a scene in data.json
+  (did you mean 'scene-saels'?)`. The story still builds, so an old project
+  with a stale claim keeps working. A claim with a `from` recipe and no
+  dataset of its own already stopped the build in this case; its message
+  said "names dataset None" and now names the scene too.
 - A deck opened with no network no longer starts a Vizzu scene on an empty
   slide (#30). When Vizzu is not in the file, the scene's description now
   stands in from its first frame, in decks and in scroll stories, and
