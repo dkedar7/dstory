@@ -1530,3 +1530,47 @@ def test_where_there_is_room_every_vizzu_axis_label_is_drawn(pw, many_period_sto
 def test_on_a_phone_a_vizzu_axis_with_two_periods_keeps_both_labels(pw, many_period_stories, mode):
     first, second = _axis_labels(pw, many_period_stories[2, mode, False], mode, w=390)
     assert first == [2, 2] and second == [2, 2], (first, second)
+
+
+# ---- the page's small text can be read in every theme (WCAG 1.4.3) ----
+#
+# The byline, the scroll cue, the source line under a scene and the credits
+# were set in --ink-faint, which is under 4.5:1 on the page background in
+# seven of the eight bundled themes (2.4:1 in playful-pastel). An axe-core
+# audit of a gallery story found it on 2026-12-19, building the side by side
+# with Closeread; the vetter's contrast check reads chart text only.
+
+CONTRAST_JS = r"""() => {
+  const rgb = s => { const m = s.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const behind = el => { for (let e = el; e; e = e.parentElement) {
+    const b = rgb(getComputedStyle(e).backgroundColor); if (b.a > 0.99) return b.c; } return [255, 255, 255]; };
+  const out = {};
+  for (const sel of [".hero__author", ".hero__date", ".hero__scrollcue span", ".scene__source",
+                     "#credits-author", "#credits-published"]) {
+    const el = [...document.querySelectorAll(sel)].find(e => e.textContent.trim());
+    if (!el) { out[sel] = null; continue; }
+    const a = lum(rgb(getComputedStyle(el).color).c), b = lum(behind(el));
+    out[sel] = Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100;
+  }
+  return out;
+}"""
+THEMES = ["brutalist", "data-fi", "editorial-noir", "minimal-light", "playful-pastel",
+          "scientific-bright", "tech-glow", "warm-print"]
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_small_text_of_every_theme_meets_wcag_aa(pw, tmp_path, theme):
+    meta = {"title": "Small text", "theme": theme, "author": "A. Writer", "published": "2026-12-19",
+            "sources": [{"name": "Test data"}]}
+    story = {"meta": meta, "scenes": [SCENES[0], SCENES[5]], "datasets": {"line": LINE}}
+    html = build(story, tmp_path / "p", scenes={k: JS[k] for k in ("s-simple", "s-custom")},
+                 vendor=True, check_claims=False).html
+    page, errors = _open(pw, html)
+    got = page.evaluate(CONTRAST_JS)
+    page.close()
+    assert not errors, errors
+    assert all(v is not None for v in got.values()), got       # every one of them is on the page
+    low = {sel: v for sel, v in got.items() if v < 4.5}
+    assert not low, f"{theme}: under 4.5:1 {low}"

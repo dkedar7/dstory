@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 162.8,
+      "size_kb": 163.0,
       "draft_seconds": 0.4,
-      "vet_seconds": 13.3,
+      "vet_seconds": 12.9,
       "vet": [
         {
           "name": "Renders correctly",
@@ -86,9 +86,9 @@
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 127.5,
-      "draft_seconds": 0.2,
-      "vet_seconds": 9.5,
+      "size_kb": 136.5,
+      "draft_seconds": 0.3,
+      "vet_seconds": 9.6,
       "vet": [
         {
           "name": "Renders correctly",
@@ -150,9 +150,9 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 137.0,
-      "draft_seconds": 0.4,
-      "vet_seconds": 15.7,
+      "size_kb": 145.9,
+      "draft_seconds": 0.5,
+      "vet_seconds": 17.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest shift of any country"
       ],
-      "size_kb": 152.8,
-      "draft_seconds": 0.3,
-      "vet_seconds": 10.4,
+      "size_kb": 161.8,
+      "draft_seconds": 0.5,
+      "vet_seconds": 10.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -270,9 +270,9 @@
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 126.7,
-      "draft_seconds": 0.2,
-      "vet_seconds": 8.8,
+      "size_kb": 135.6,
+      "draft_seconds": 0.4,
+      "vet_seconds": 8.3,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,9 +328,9 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 409.4,
-      "draft_seconds": 0.8,
-      "vet_seconds": 17.5,
+      "size_kb": 418.3,
+      "draft_seconds": 1.1,
+      "vet_seconds": 15.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -386,9 +386,9 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 433.4,
-      "draft_seconds": 0.7,
-      "vet_seconds": 8.4,
+      "size_kb": 442.4,
+      "draft_seconds": 1.0,
+      "vet_seconds": 8.6,
       "vet": [
         {
           "name": "Renders correctly",
@@ -446,8 +446,8 @@
       "headlines": [
         "Japan rose 25% between 1960 and 2023, the biggest shift of any country"
       ],
-      "size_kb": 128.5,
-      "draft_seconds": 0.2,
+      "size_kb": 137.5,
+      "draft_seconds": 0.4,
       "vet_seconds": 9.5,
       "vet": [
         {
@@ -505,9 +505,9 @@
       "headlines": [
         "Wind rose 95-fold between 2000 and 2025"
       ],
-      "size_kb": 1051.2,
-      "draft_seconds": 1.7,
-      "vet_seconds": 11.9,
+      "size_kb": 1051.4,
+      "draft_seconds": 1.4,
+      "vet_seconds": 14.5,
       "vet": [
         {
           "name": "Renders correctly",

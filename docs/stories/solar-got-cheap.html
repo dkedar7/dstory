@@ -202,7 +202,7 @@ body.story-mode--slides .progress-rail { display: none; }
 .hero__byline {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   display: flex;
   gap: 1rem;
   align-items: center;
@@ -217,7 +217,7 @@ body.story-mode--slides .progress-rail { display: none; }
   display: flex; align-items: center; gap: 0.5rem;
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   letter-spacing: 0.14em; text-transform: uppercase;
   animation: cue 2.4s ease-in-out infinite;
 }
@@ -371,6 +371,63 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   text-wrap: pretty;
 }
 
+/* Figure scenes (#77): the author's own picture (a matplotlib figure, an SVG
+   or PNG file), inlined by `dstory bundle`. It is shown at the size it was
+   drawn, never larger, and scales down to the column; a deck scales it up to
+   the slide. --figure-ink and --figure-bg are what the theme restyle maps
+   black and white to: the ink and the surface the chart sits on. */
+.figure {
+  --figure-ink: var(--ink);
+  --figure-bg: var(--bg-elev);
+  display: block;
+  width: 100%;
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  margin: 0 auto;
+}
+svg.figure { overflow: visible; }
+svg.figure--ink { fill: var(--figure-ink); }
+svg.figure--fonts text, svg.figure--fonts tspan { font-family: var(--font-body) !important; }
+/* A PNG or JPEG is shown at its own pixel size, never stretched past it. */
+img.figure { width: auto; object-fit: contain; }
+.scene--scrolly .scene__graphic > .figure {
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  max-height: 100%;
+}
+.scene__pin > .figure { --figure-bg: var(--bg); max-height: 90vh; padding: 0 1.5rem; }
+.scene__bleedbg > .figure {
+  --figure-ink: var(--ink-invert);
+  --figure-bg: var(--bg-deep);
+  width: 100%; height: 100%; max-width: none;
+  object-fit: cover;
+  opacity: 0.4;                 /* the headline is read over it */
+}
+/* A card of fixed height gives its one row that height, so a tall figure is
+   fitted to the card and not to its own width. */
+.scene--scrolly .scene__graphic:has(> .figure),
+body.story-mode--slides .scene--pinned > .scene__pin:has(> .figure) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A second drawing for phones: {"src": ..., "narrow": ...}. */
+.figure--narrow { display: none; }
+@media (max-width: 560px) {
+  .figure--wide { display: none; }
+  .figure--narrow { display: block; }
+}
+body.story-mode--slides .scene .figure { max-width: 100%; }
+body.story-mode--slides .scene--simple .scene__graphic > img.figure {
+  flex: 1 1 0; min-height: 0; width: 100%; height: auto;
+}
+body.story-mode--slides .scene--scrolly .scene__graphic > .figure { width: 100%; height: 100%; }
+/* In a custom scene the figure is never taller than the screen or the slide. */
+.scene--custom > .figure { max-height: 100vh; }
+body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100%; }
+/* A pinned figure takes the room the slide leaves under its headline. */
+body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
+body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
+
 /* Full-bleed cinematic */
 .scene--bleed {
   min-height: 100vh;
@@ -426,11 +483,14 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
-/* Source line under each scene with data */
+/* Source line under each scene with data. Small text is set in --ink-soft:
+   --ink-faint is for rules and marks, and is under 4.5:1 on the page
+   background in most themes (WCAG 1.4.3). The same holds for the byline,
+   the scroll cue and the credits. */
 .scene__source {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 1.5rem 0 0;
 }
 
@@ -448,7 +508,7 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
 .outro__credits {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 0;
 }
 
@@ -599,7 +659,8 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   body.story-mode--slides .scene--pinned > .scene__lede { padding: 1.5rem 1rem 0; }
 }
 
-/* Shown in a Vizzu mount when the library can't load (offline bundle). */
+/* Shown in a Vizzu mount when the library can't load (offline, not built
+   with --vendor). */
 .scene__fallback {
   margin: auto;
   max-width: 42ch;
@@ -607,6 +668,10 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   color: var(--ink-soft);
   text-align: center;
 }
+/* The same words while the library is still loading: held back for a
+   moment, so a normal load never flashes text before the chart. */
+.scene__fallback--waiting { animation: fallback-in 0.01s linear 0.7s both; }
+@keyframes fallback-in { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Bleed in slides mode is already viewport-filling; just no extra padding. */
 body.story-mode--slides .scene--bleed { padding: 0; }
@@ -680,7 +745,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Solar power got cheap", "subtitle": "", "deck": "", "author": "", "published": "2026-12-16", "theme": "data-fi", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from IRENA and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Dollars per watt fell 99.9% between 1975 and 2025", "value": -99.9094, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "dollars_per_watt", "where": {"year": "2025-01-01"}}, "before": {"sum": "dollars_per_watt", "where": {"year": "1975-01-01"}}}}, {"id": "c-trend-step", "text": "The sharpest move came in 2024, when it halved from 2023.", "value": -51.8519, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "dollars_per_watt", "where": {"year": "2024-01-01"}}, "before": {"sum": "dollars_per_watt", "where": {"year": "2023-01-01"}}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Dollars per watt fell 99.9% between 1975 and 2025", "commentary": "The sharpest move came in 2024, when it halved from 2023.", "source_line": "Source: Our World in Data, from IRENA and others.", "dataset": "trend", "alt": "Line chart of dollars per watt from 1975 to 2025: it goes from 132 to 0.12.", "width": "default", "chrome": true, "config": {"x": "year", "y": "dollars_per_watt", "parse": "%Y-%m-%d", "format": ",.0f"}}], "datasets": {"trend": [{"year": "1975-01-01", "dollars_per_watt": 132.38}, {"year": "1976-01-01", "dollars_per_watt": 99.6}, {"year": "1977-01-01", "dollars_per_watt": 72.66}, {"year": "1978-01-01", "dollars_per_watt": 51.41}, {"year": "1979-01-01", "dollars_per_watt": 43.2}, {"year": "1980-01-01", "dollars_per_watt": 36.6}, {"year": "1981-01-01", "dollars_per_watt": 29.27}, {"year": "1982-01-01", "dollars_per_watt": 26.3}, {"year": "1983-01-01", "dollars_per_watt": 21.23}, {"year": "1984-01-01", "dollars_per_watt": 19.73}, {"year": "1985-01-01", "dollars_per_watt": 17.22}, {"year": "1986-01-01", "dollars_per_watt": 14.24}, {"year": "1987-01-01", "dollars_per_watt": 12.11}, {"year": "1988-01-01", "dollars_per_watt": 11.31}, {"year": "1989-01-01", "dollars_per_watt": 11.69}, {"year": "1990-01-01", "dollars_per_watt": 12.09}, {"year": "1991-01-01", "dollars_per_watt": 11.2}, {"year": "1992-01-01", "dollars_per_watt": 10.44}, {"year": "1993-01-01", "dollars_per_watt": 9.76}, {"year": "1994-01-01", "dollars_per_watt": 9.23}, {"year": "1995-01-01", "dollars_per_watt": 8.54}, {"year": "1996-01-01", "dollars_per_watt": 7.98}, {"year": "1997-01-01", "dollars_per_watt": 7.95}, {"year": "1998-01-01", "dollars_per_watt": 7.17}, {"year": "1999-01-01", "dollars_per_watt": 6.62}, {"year": "2000-01-01", "dollars_per_watt": 6.5}, {"year": "2001-01-01", "dollars_per_watt": 6.28}, {"year": "2002-01-01", "dollars_per_watt": 5.75}, {"year": "2003-01-01", "dollars_per_watt": 5.46}, {"year": "2004-01-01", "dollars_per_watt": 4.7}, {"year": "2005-01-01", "dollars_per_watt": 4.75}, {"year": "2006-01-01", "dollars_per_watt": 5.17}, {"year": "2007-01-01", "dollars_per_watt": 5.21}, {"year": "2008-01-01", "dollars_per_watt": 4.75}, {"year": "2009-01-01", "dollars_per_watt": 3.17}, {"year": "2010-01-01", "dollars_per_watt": 2.51}, {"year": "2011-01-01", "dollars_per_watt": 2.06}, {"year": "2012-01-01", "dollars_per_watt": 1.11}, {"year": "2013-01-01", "dollars_per_watt": 0.86}, {"year": "2014-01-01", "dollars_per_watt": 0.79}, {"year": "2015-01-01", "dollars_per_watt": 0.74}, {"year": "2016-01-01", "dollars_per_watt": 0.68}, {"year": "2017-01-01", "dollars_per_watt": 0.57}, {"year": "2018-01-01", "dollars_per_watt": 0.51}, {"year": "2019-01-01", "dollars_per_watt": 0.47}, {"year": "2020-01-01", "dollars_per_watt": 0.32}, {"year": "2021-01-01", "dollars_per_watt": 0.34}, {"year": "2022-01-01", "dollars_per_watt": 0.37}, {"year": "2023-01-01", "dollars_per_watt": 0.27}, {"year": "2024-01-01", "dollars_per_watt": 0.13}, {"year": "2025-01-01", "dollars_per_watt": 0.12}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Solar power got cheap", "subtitle": "", "deck": "", "author": "", "published": "2026-12-19", "theme": "data-fi", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from IRENA and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Dollars per watt fell 99.9% between 1975 and 2025", "value": -99.9094, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "dollars_per_watt", "where": {"year": "2025-01-01"}}, "before": {"sum": "dollars_per_watt", "where": {"year": "1975-01-01"}}}}, {"id": "c-trend-step", "text": "The sharpest move came in 2024, when it halved from 2023.", "value": -51.8519, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "dollars_per_watt", "where": {"year": "2024-01-01"}}, "before": {"sum": "dollars_per_watt", "where": {"year": "2023-01-01"}}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Dollars per watt fell 99.9% between 1975 and 2025", "commentary": "The sharpest move came in 2024, when it halved from 2023.", "source_line": "Source: Our World in Data, from IRENA and others.", "dataset": "trend", "alt": "Line chart of dollars per watt from 1975 to 2025: it goes from 132 to 0.12.", "width": "default", "chrome": true, "config": {"x": "year", "y": "dollars_per_watt", "parse": "%Y-%m-%d", "format": ",.0f"}}], "datasets": {"trend": [{"year": "1975-01-01", "dollars_per_watt": 132.38}, {"year": "1976-01-01", "dollars_per_watt": 99.6}, {"year": "1977-01-01", "dollars_per_watt": 72.66}, {"year": "1978-01-01", "dollars_per_watt": 51.41}, {"year": "1979-01-01", "dollars_per_watt": 43.2}, {"year": "1980-01-01", "dollars_per_watt": 36.6}, {"year": "1981-01-01", "dollars_per_watt": 29.27}, {"year": "1982-01-01", "dollars_per_watt": 26.3}, {"year": "1983-01-01", "dollars_per_watt": 21.23}, {"year": "1984-01-01", "dollars_per_watt": 19.73}, {"year": "1985-01-01", "dollars_per_watt": 17.22}, {"year": "1986-01-01", "dollars_per_watt": 14.24}, {"year": "1987-01-01", "dollars_per_watt": 12.11}, {"year": "1988-01-01", "dollars_per_watt": 11.31}, {"year": "1989-01-01", "dollars_per_watt": 11.69}, {"year": "1990-01-01", "dollars_per_watt": 12.09}, {"year": "1991-01-01", "dollars_per_watt": 11.2}, {"year": "1992-01-01", "dollars_per_watt": 10.44}, {"year": "1993-01-01", "dollars_per_watt": 9.76}, {"year": "1994-01-01", "dollars_per_watt": 9.23}, {"year": "1995-01-01", "dollars_per_watt": 8.54}, {"year": "1996-01-01", "dollars_per_watt": 7.98}, {"year": "1997-01-01", "dollars_per_watt": 7.95}, {"year": "1998-01-01", "dollars_per_watt": 7.17}, {"year": "1999-01-01", "dollars_per_watt": 6.62}, {"year": "2000-01-01", "dollars_per_watt": 6.5}, {"year": "2001-01-01", "dollars_per_watt": 6.28}, {"year": "2002-01-01", "dollars_per_watt": 5.75}, {"year": "2003-01-01", "dollars_per_watt": 5.46}, {"year": "2004-01-01", "dollars_per_watt": 4.7}, {"year": "2005-01-01", "dollars_per_watt": 4.75}, {"year": "2006-01-01", "dollars_per_watt": 5.17}, {"year": "2007-01-01", "dollars_per_watt": 5.21}, {"year": "2008-01-01", "dollars_per_watt": 4.75}, {"year": "2009-01-01", "dollars_per_watt": 3.17}, {"year": "2010-01-01", "dollars_per_watt": 2.51}, {"year": "2011-01-01", "dollars_per_watt": 2.06}, {"year": "2012-01-01", "dollars_per_watt": 1.11}, {"year": "2013-01-01", "dollars_per_watt": 0.86}, {"year": "2014-01-01", "dollars_per_watt": 0.79}, {"year": "2015-01-01", "dollars_per_watt": 0.74}, {"year": "2016-01-01", "dollars_per_watt": 0.68}, {"year": "2017-01-01", "dollars_per_watt": 0.57}, {"year": "2018-01-01", "dollars_per_watt": 0.51}, {"year": "2019-01-01", "dollars_per_watt": 0.47}, {"year": "2020-01-01", "dollars_per_watt": 0.32}, {"year": "2021-01-01", "dollars_per_watt": 0.34}, {"year": "2022-01-01", "dollars_per_watt": 0.37}, {"year": "2023-01-01", "dollars_per_watt": 0.27}, {"year": "2024-01-01", "dollars_per_watt": 0.13}, {"year": "2025-01-01", "dollars_per_watt": 0.12}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1137,7 +1202,66 @@ const inView  = (target, fn, opts) =>
 function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
-window.STORY = { register };
+
+// ---------- figure scenes (#77) ----------
+// scene.figure names a picture of the author's own: a matplotlib figure saved
+// as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
+// second drawing for phones). `dstory bundle` inlines it as an inert
+// <template data-dstory-figure="scene-id">, cleaned and restyled to the theme;
+// this puts it into the scene's mount. In dev mode (`dstory preview`) there is
+// no template, so the file is fetched from the project and shown as drawn.
+// A scene script of your own can call window.STORY.figure(mount, scene) and
+// then draw on top of it.
+function mountFigure(mount, scene) {
+  if (!mount || !scene || !scene.figure) return null;
+  const cover = scene.kind === "bleed";   // a bleed figure fills the scene
+  const fit = (node) => {
+    if (cover && node.tagName.toLowerCase() === "svg") {
+      node.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    }
+    return node;
+  };
+  const tpl = Array.from(document.querySelectorAll("template[data-dstory-figure]"))
+    .find(t => t.getAttribute("data-dstory-figure") === scene.id);
+  if (tpl) {
+    const nodes = Array.from(tpl.content.cloneNode(true).children).map(fit);
+    mount.append(...nodes);
+    return nodes[0] || null;
+  }
+  const spec = typeof scene.figure === "string" ? { src: scene.figure } : scene.figure;
+  const fallback = () => {
+    if (scene.alt && !mount.childElementCount) {
+      mount.append(el("p", { class: "scene__fallback" }, scene.alt));
+    }
+  };
+  for (const [key, variant] of [["src", spec.narrow ? "wide" : ""], ["narrow", "narrow"]]) {
+    const src = spec[key];
+    if (typeof src !== "string" || !src) continue;
+    const cls = "figure" + (variant ? ` figure--${variant}` : "");
+    if (!/\.svg$/i.test(src)) {
+      mount.append(el("img", { class: cls, src, alt: scene.alt || "", "data-figure": scene.id }));
+      continue;
+    }
+    fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(text => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (!svg || svg.tagName.toLowerCase() !== "svg") throw new Error("not an SVG");
+      svg.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+      const w = parseFloat(svg.getAttribute("width")), h = parseFloat(svg.getAttribute("height"));
+      if (!svg.getAttribute("viewBox") && w > 0 && h > 0) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      if (w > 0) svg.style.setProperty("--figure-w", `${/pt\s*$/.test(svg.getAttribute("width")) ? w * 4 / 3 : w}px`);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.setAttribute("class", cls);
+      svg.setAttribute("data-figure", scene.id);
+      mount.append(fit(document.importNode(svg, true)));
+    }).catch(err => {
+      console.warn(`[dstory] figure "${src}" for scene "${scene.id}" could not be shown:`, err?.message || err);
+      fallback();
+    });
+  }
+  return null;
+}
+window.STORY = { register, figure: mountFigure };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1510,18 +1634,71 @@ function buildVizzuStyle() {
   };
 }
 
+// Vizzu writes a label under every category on the x axis and turns the
+// labels when they are tight. With many periods on a phone that is not
+// enough: thirteen years in 140 px run into each other (#86). So a label
+// that would touch the last one drawn is skipped, which leaves every second
+// or third year, as an axis drawn by hand would have. The labels' boxes
+// come from Vizzu's own draw events, so an author's label style (a steeper
+// angle, a smaller size) is measured as drawn. The mount records what was
+// drawn as data-axis-labels="7/13".
+function thinAxisLabels(chart, mount) {
+  let last = null, lineY = null, drawn = 0, total = 0;
+  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  chart.on("plot-axis-label-draw", (event) => {
+    try {
+      if (event.target?.parent?.id !== "x") return;
+      const outer = event.detail?.outerRect, inner = event.detail?.innerRect;
+      const t = outer?.transform;
+      if (!t || !inner?.size || !outer.size) return;
+      const cos = t[0][0], sin = t[1][0], y = t[1][2];
+      if (lineY === null) lineY = y;
+      if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
+      total++;
+      const flat = Math.abs(sin) < 0.05;
+      const w = inner.size.x, h = inner.size.y;
+      // Flat labels are compared by their centres, turned ones by where they start.
+      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
+      if (last) {
+        const gap = Math.abs(at - last.at);
+        const need = flat ? (w + last.w) / 2 + 4
+          : Math.min((h + 2) / Math.abs(sin),
+                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
+        if (gap < need) { event.preventDefault(); return; }
+      }
+      last = { at, w };
+      drawn++;
+    } catch (_) { /* a Vizzu build with other event details: draw every label */ }
+  });
+  chart.on("draw-complete", () => {
+    const said = total ? `${drawn}/${total}` : "";
+    if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+  });
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
+  // Words, never an empty box: the chart's description stands in while the
+  // library loads, and stays when it cannot (offline, not built with
+  // --vendor). It is in the page from the first moment, so a deck opened
+  // offline has it on the scene's first slide too (#30); the stylesheet
+  // keeps it out of sight for the first instants, so a normal load shows
+  // no flash of text before the chart.
+  const waitingMount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  let waiting = null;
+  if (!window.Vizzu && waitingMount && scene.alt && !waitingMount.childElementCount) {
+    waiting = el("p", { class: "scene__fallback scene__fallback--waiting" }, scene.alt);
+    waitingMount.append(waiting);
+  }
   const Vizzu = await waitForVizzu();
   if (!Vizzu) {
     console.warn("Vizzu not available — scene", scene.id, "will be inert.");
-    // Degrade to words, not an empty box: show the chart's description.
-    const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
-    if (mount && scene.alt && !mount.childElementCount) {
-      mount.append(el("p", { class: "scene__fallback" },
-        `${scene.alt} (The animated chart needs an internet connection.)`));
+    if (waiting) {
+      waiting.classList.remove("scene__fallback--waiting");
+      waiting.textContent = `${scene.alt} (The animated chart needs an internet connection.)`;
     }
     return null;
   }
+  if (waiting) waiting.remove();
   const records = data.datasets?.[scene.dataset];
   if (!Array.isArray(records) || records.length === 0) {
     console.warn("Vizzu scene", scene.id, "missing dataset:", scene.dataset);
@@ -1546,6 +1723,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   const userStyle  = scene.style || {};
 
   await chart.initializing;
+  try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -1789,6 +1967,13 @@ async function init() {
     story.append(node);
     return { node, scene: s, ctrl: null };
   });
+
+  // A figure scene with no script of its own is drawn by the figure itself.
+  for (const s of data.scenes || []) {
+    if (s && s.figure && !SCENE_RENDERERS[s.id]) {
+      SCENE_RENDERERS[s.id] = (mount, _data, scene) => { mountFigure(mount, scene); return null; };
+    }
+  }
 
   // Wait one frame so layout settles before activating renderers.
   // We use setTimeout(16) rather than requestAnimationFrame because rAF can

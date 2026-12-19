@@ -94,7 +94,7 @@ def test_the_story_takes_the_theme_and_leaves_the_drawings_alone():
     assert len(data["claims"]) == RES["claims"] == 2 and all(c.get("from") for c in data["claims"])
 
 
-def test_the_page_shows_the_script_and_the_recorded_facts():
+def test_the_page_shows_the_script_and_the_recorded_facts(tmp_path, monkeypatch):
     script = bf.SCRIPT.read_text(encoding="utf-8")
     assert html_mod.escape(script) in PAGE                        # in full, as committed
     assert f"{len(script.splitlines())} lines" in PAGE
@@ -105,8 +105,12 @@ def test_the_page_shows_the_script_and_the_recorded_facts():
         assert f'src="coal-to-wind/{f["file"]}"' in PAGE and f"{f['width_px']} px" in PAGE
     assert "listed as a miss" not in PAGE and "lists that case as a miss" in PAGE
     assert RES["browser"] is True, "the committed page must come from a browser run"
-    bf.write_page(RES)                                            # the page is its results, rendered
-    assert committed("index.html") == PAGE.replace("\r\n", "\n")
+    # The page is its results, rendered. Written to a temp folder: writing it
+    # in place changed the committed file's line ends on Windows.
+    monkeypatch.setattr(bf, "OUT", tmp_path)
+    monkeypatch.setattr(bf, "RESULTS", tmp_path / "results.json")
+    bf.write_page(RES)
+    assert (tmp_path / "index.html").read_text(encoding="utf-8") == PAGE.replace("\r\n", "\n")
 
 
 def test_the_page_makes_no_claim_the_benchmark_does_not_back():
