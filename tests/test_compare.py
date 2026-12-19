@@ -207,6 +207,30 @@ def test_the_docs_home_the_readme_and_the_changelog_point_to_the_page():
     assert "compare/" in (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
 
 
+def test_the_dstory_measured_is_the_one_in_this_repository():
+    """A version bump must be followed by a new measurement, so the page
+    never names a release it did not measure. While the changelog lists
+    unreleased changes the page says it measured the main branch."""
+    import dstory
+    v = D["versions"]
+    assert v["dstory"] == dstory.__version__, (
+        "the version changed: run scripts/build_compare.py --stage dstory, then update the "
+        "README table if a number moved")
+    if not bc.unreleased_changes():
+        assert not v["unreleased"], "measured before the release: run --stage dstory again"
+    if v["unreleased"]:
+        assert f"dstory (main, after {v['dstory']})" in PAGE and f"<th scope=\"col\">dstory {v['dstory']}<" not in PAGE
+        assert "lists as unreleased" in PAGE
+    else:
+        assert f"<th scope=\"col\">dstory {v['dstory']}</th>" in PAGE
+
+
+def test_each_timed_run_is_on_the_page():
+    for side in (C, D):
+        assert len(side["build_seconds"]) == bc.RUNS
+        assert f"The {bc.RUNS} runs: {', '.join(f'{s:g}' for s in side['build_seconds'])} s." in PAGE
+
+
 def test_the_readme_table_is_the_measured_one():
     """The README repeats seven rows of the page. They must be the numbers
     in results.json, so a rebuild that moves one fails here until the README

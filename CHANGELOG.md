@@ -13,7 +13,8 @@ All notable changes to `dstory` are documented here. This project adheres to
   `dstory draft`. Both files are live on the page, next to what
   `scripts/build_compare.py` measured:
   - the author writes 63 lines (30 of them Python), or one command;
-  - the build takes 25 s, or 17 s with dstory's browser checks included;
+  - the build takes 21 s, or 19 s with dstory's browser checks included
+    (timed one after the other; the page shows each run);
   - as one file it is 1,490 KB (`embed-resources: true`) or 471 KB
     (`--vendor`). With no network both draw all three charts. The Closeread
     file asks the network for nothing; dstory's asks for its web fonts;

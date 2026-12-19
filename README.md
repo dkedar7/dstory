@@ -648,7 +648,7 @@ repository.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 25 s | 17 s, browser checks included |
+| Build time, median of 3 | 21 s | 19 s, browser checks included |
 | As one file | 1,490 KB (`embed-resources: true`) | 471 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |

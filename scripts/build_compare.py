@@ -331,6 +331,25 @@ def closeread_side(work: Path, quarto: str, pw: Any, axe: str) -> dict[str, Any]
     }
 
 
+def unreleased_changes() -> bool:
+    """True while CHANGELOG.md lists changes under [Unreleased]. The dstory
+    measured is then the main branch, ahead of the version it reports, and
+    the page says so instead of naming a release that does not have them."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    part = text.split("## [Unreleased]", 1)[-1].split("\n## [", 1)[0]
+    return any(line.startswith("- ") for line in part.splitlines())
+
+
+def _dstory_label(versions: dict, long: bool = False) -> str:
+    v = versions["dstory"]
+    if not versions.get("unreleased"):
+        return f"dstory {v}"
+    if long:
+        return (f"dstory from its main branch, after {v} (with the changes its changelog "
+                f"lists as unreleased)")
+    return f"dstory (main, after {v})"
+
+
 def _dstory(args: list[str], cwd: Path) -> tuple[int, str, float]:
     return run([sys.executable, "-c", "from dstory.cli import cli; cli()"] + args, cwd=cwd,
                env={**os.environ, "PYTHONIOENCODING": "utf-8", "NO_COLOR": "1", "COLUMNS": "200"})
@@ -396,7 +415,7 @@ def dstory_side(work: Path, pw: Any, axe: str) -> dict[str, Any]:
     browser.close()
     return {
         "tool": "dstory",
-        "versions": {"dstory": dstory.__version__},
+        "versions": {"dstory": dstory.__version__, "unreleased": unreleased_changes()},
         "command": "dstory " + " ".join(f'"{a}"' if " " in a else a for a in DRAFT_ARGS),
         "lines": {"total": 1},
         "drafted": {"scenes": len(story["scenes"]), "claims": len(story.get("claims") or [])},
@@ -513,9 +532,11 @@ def write_page(res: dict[str, Any]) -> None:
          "They are text in <code>data.json</code>, to edit."),
         ("Steps, from a machine with Python", steps["closeread"], steps["dstory"]),
         (f"Build time (median of {RUNS}, after a warm-up run)",
-         f"{c['build_median']:g} s for <code>quarto render</code>.",
+         f"{c['build_median']:g} s for <code>quarto render</code>. The {RUNS} runs: "
+         f"{', '.join(f'{s:g}' for s in c['build_seconds'])} s.",
          f"{d['build_median']:g} s for <code>dstory draft</code>, which also opens the story in a "
-         "browser at three widths and checks it."),
+         f"browser at three widths and checks it. The {RUNS} runs: "
+         f"{', '.join(f'{s:g}' for s in d['build_seconds'])} s."),
         ("What comes out, with no option",
          _alone_cell(c["default"], "A page and a folder beside it. Sent on its own, as an email "
                                    "attachment would be, the page has lost its styles, scripts "
@@ -635,7 +656,7 @@ this page will be rebuilt. Each tool is given the one option that makes a single
 <h2>What was measured</h2>
 <div class="scroll">
 <table>
-<thead><tr><th scope="col"></th><th scope="col">Closeread {esc(cv['closeread'])} on Quarto {esc(cv['quarto'])}</th><th scope="col">dstory {esc(dv['dstory'])}</th></tr></thead>
+<thead><tr><th scope="col"></th><th scope="col">Closeread {esc(cv['closeread'])} on Quarto {esc(cv['quarto'])}</th><th scope="col">{esc(_dstory_label(dv))}</th></tr></thead>
 <tbody>
 {table}
 </tbody>
@@ -691,9 +712,10 @@ builds both stories, times each build {RUNS} times after a warm-up run, and open
 the network switched off, at 1280 and 390 px. <a href="results.json">results.json</a> has every
 number on this page.</li>
 <li>Versions: Quarto {esc(cv['quarto'])}, Closeread {esc(cv['closeread'])}, matplotlib
-{esc(cv['matplotlib'])}, pandas {esc(cv['pandas'])}, dstory {esc(dv['dstory'])}, axe-core
+{esc(cv['matplotlib'])}, pandas {esc(cv['pandas'])}, {esc(_dstory_label(dv, long=True))}, axe-core
 {esc(res['axe'])}. Built on {esc(res['built'])} on {esc(res['machine'])}. Build times depend on
-the machine; the other numbers do not.</li>
+the machine and on what else it is doing, so each run is shown and the two tools are timed one
+after the other; the other numbers do not.</li>
 <li>The audit is <a href="https://github.com/dequelabs/axe-core">axe-core</a> with its default
 rules, run after scrolling through each story. axe-core cannot read text inside a picture, so it
 does not judge the labels of a matplotlib figure. The elements it could not judge in the dstory

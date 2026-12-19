@@ -170,11 +170,11 @@ Source: Our World in Data, from Ember and the Energy Institute.
 <h2>What was measured</h2>
 <div class="scroll">
 <table>
-<thead><tr><th scope="col"></th><th scope="col">Closeread 1.0.1 on Quarto 1.11.9</th><th scope="col">dstory 0.16.1</th></tr></thead>
+<thead><tr><th scope="col"></th><th scope="col">Closeread 1.0.1 on Quarto 1.11.9</th><th scope="col">dstory (main, after 0.16.1)</th></tr></thead>
 <tbody>
 <tr><th scope='row'>What the author writes</th><td>63 lines in one .qmd file (shown above): 30 of Python (with the alt text), 7 of prose, 10 of settings and 16 of markup.</td><td>1 command. dstory picks the charts and writes the headlines, the alt text and the claims from the CSV (3 scenes, 3 claims). They are text in <code>data.json</code>, to edit.</td></tr>
 <tr><th scope='row'>Steps, from a machine with Python</th><td><ol><li>Install Quarto (its own installer, or <code>pip install quarto-cli</code>)</li><li><code>pip install jupyter matplotlib pandas</code></li><li><code>quarto add qmd-lab/closeread</code></li><li>Write the document: the prose, the alt text and the plotting code</li><li><code>quarto render britain-quit-coal.qmd</code></li></ol></td><td><ol><li><code>pip install "dstory[all]"</code></li><li><code>playwright install chromium</code> (for the checks in a browser)</li><li>The command above</li></ol></td></tr>
-<tr><th scope='row'>Build time (median of 3, after a warm-up run)</th><td>25.3 s for <code>quarto render</code>.</td><td>17.1 s for <code>dstory draft</code>, which also opens the story in a browser at three widths and checks it.</td></tr>
+<tr><th scope='row'>Build time (median of 3, after a warm-up run)</th><td>21.1 s for <code>quarto render</code>. The 3 runs: 25.5, 21.1, 21.1 s.</td><td>19.3 s for <code>dstory draft</code>, which also opens the story in a browser at three widths and checks it. The 3 runs: 23.5, 19.3, 17.4 s.</td></tr>
 <tr><th scope='row'>What comes out, with no option</th><td>20 files, 1,142 KB. A page and a folder beside it. Sent on its own, as an email attachment would be, the page has lost its styles, scripts and figures: it shows 3 of 3 findings and 0 of 3 charts.</td><td>1 file, 163 KB. Its chart libraries come from a CDN, so with no network it shows 3 of 3 findings and 0 of 3 charts.</td></tr>
 <tr><th scope='row'>As one file</th><td><code>embed-resources: true</code>: 1,490 KB.</td><td><code>--vendor</code>: 471 KB.</td></tr>
 <tr><th scope='row'>That file, opened with no network</th><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for nothing.</td><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for: <code>fonts.googleapis.com</code>. Those are the theme's web fonts: without them the system's fonts stand in. Putting the fonts in the file is planned.</td></tr>
@@ -234,9 +234,10 @@ builds both stories, times each build 3 times after a warm-up run, and opens the
 the network switched off, at 1280 and 390 px. <a href="results.json">results.json</a> has every
 number on this page.</li>
 <li>Versions: Quarto 1.11.9, Closeread 1.0.1, matplotlib
-3.10.9, pandas 2.3.3, dstory 0.16.1, axe-core
+3.10.9, pandas 2.3.3, dstory from its main branch, after 0.16.1 (with the changes its changelog lists as unreleased), axe-core
 4.14.1. Built on 2026-12-19 on Windows, Python 3.10. Build times depend on
-the machine; the other numbers do not.</li>
+the machine and on what else it is doing, so each run is shown and the two tools are timed one
+after the other; the other numbers do not.</li>
 <li>The audit is <a href="https://github.com/dequelabs/axe-core">axe-core</a> with its default
 rules, run after scrolling through each story. axe-core cannot read text inside a picture, so it
 does not judge the labels of a matplotlib figure. The elements it could not judge in the dstory
