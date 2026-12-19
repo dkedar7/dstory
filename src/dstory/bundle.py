@@ -31,6 +31,10 @@ class BundleResult:
     # What `vendor=True` put in the file, as a reader would name it:
     # ["d3@7", "scrollama", "motion@10", "vizzu 0.18.0 (wasm)"].
     vendored: list[str] = field(default_factory=list)
+    # Hosts the written file still loads scripts from when it is opened
+    # (["cdn.jsdelivr.net", "unpkg.com"] without `vendor=True`). While this
+    # is not empty the charts need the network.
+    remote: list[str] = field(default_factory=list)
 
     @property
     def self_contained(self) -> bool:
@@ -385,6 +389,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         inlined_images=counts["images"],
         warnings=warnings,
         vendored=vendored,
+        remote=_remote_script_hosts(html),
     )
 
 
@@ -755,6 +760,21 @@ def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str],
             vendored.append(f"vizzu {version} (wasm)".replace("  ", " "))
 
     return html
+
+
+def _remote_script_hosts(html: str) -> list[str]:
+    """Hosts the bundled file loads scripts from when a reader opens it: a
+    `<script src="https://...">`, or an `import ... from "https://..."` in a
+    module block. Inlined libraries and the story's own data are not read."""
+    hosts: set[str] = set()
+    for m in re.finditer(r"<script\b([^>]*)>([\s\S]*?)</script>", html, flags=re.IGNORECASE):
+        attrs, body = m.group(1), m.group(2)
+        src = re.search(r'\bsrc="https?://([^/"]+)', attrs, flags=re.IGNORECASE)
+        if src:
+            hosts.add(src.group(1))
+        elif re.search(r'\btype="module"', attrs, flags=re.IGNORECASE):
+            hosts.update(re.findall(r"""\bfrom\s+["']https?://([^/"']+)""", body))
+    return sorted(hosts)
 
 
 def _leftover_local_refs(html: str) -> list[str]:

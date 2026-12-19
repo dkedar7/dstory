@@ -32,6 +32,14 @@ All notable changes to `dstory` are documented here. This project adheres to
   the page, so anyone can check that it is a fair one. Live at
   [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/)
   from the next release.
+- `dstory draft` and `dstory bundle` say when the file they wrote needs the
+  network. Without `--vendor` a story is one file whose charts load their
+  libraries from a CDN, so opened with no network it shows the text and no
+  charts, and nothing told the author. The command now ends with two lines:
+  which hosts the charts load from, and the command that writes a file that
+  works offline (`dstory bundle my-story --vendor`). In Python,
+  `BundleResult.remote` lists the hosts (empty for a vendored file). Found
+  by the side by side with Closeread.
 - **`--vendor` inlines Vizzu and its WebAssembly** (#30, milestone 1). A
   story with a `kind: "vizzu"` scene, bundled with `--vendor` (or
   `vendor=True`), now draws and morphs that scene with no network. Until now

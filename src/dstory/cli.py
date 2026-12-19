@@ -129,9 +129,22 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
                   f"{result.inlined_images} images{libs}")
     for w in result.warnings:
         console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}")
+    if not vendor:                    # with --vendor, a library that could not be fetched has its own warning
+        _say_if_it_needs_the_network(result, f"dstory bundle {slug} --vendor")
     if not result.self_contained:
         console.print(f"[red]{CROSS} The bundle is not self-contained[/red] (see above).")
         sys.exit(1)
+
+
+def _say_if_it_needs_the_network(result, how: str) -> None:
+    """One line when the file just written loads its chart libraries from a
+    CDN: opened with no network (a plane, a locked-down laptop) it shows the
+    text and no charts, and nothing else tells the author so."""
+    if result.remote:
+        console.print(f"  The charts load their libraries from {' and '.join(result.remote)}, "
+                      f"so they need the network.", markup=False, highlight=False)
+        console.print(f"  For a file that works offline: {how}",
+                      markup=False, highlight=False, soft_wrap=True)
 
 
 @cli.command()
@@ -302,6 +315,8 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
     if result.report is not None and not _print_report(result.report, result.html.name):
         sys.exit(1)
     console.print(f"  Edit {escape(str(target / 'data.json'))}, then: dstory bundle {escape(str(target))}")
+    if not vendor:
+        _say_if_it_needs_the_network(result.bundle, f"dstory bundle {target} --vendor")
 
 
 @cli.command()

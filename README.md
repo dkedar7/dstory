@@ -410,7 +410,8 @@ yours to `.dstory-backup/`. `--no-upgrade` on `dstory bundle` (or
 Vizzu scene still needs the network.*
 
 A story is one HTML file, but by default that file loads its chart libraries
-from a CDN. `--vendor` puts them in the file:
+from a CDN, and `dstory draft` and `dstory bundle` say so when they write
+one. `--vendor` puts them in the file:
 
 ```bash
 dstory draft sales.csv --vendor        # or: dstory bundle my-story --vendor
