@@ -7,6 +7,44 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **An assistant can author a story, not only draft one** (#21, milestone 2).
+  `dstory mcp` gains six tools. `get_story` shows what is in a project: every
+  scene with the recipe its chart came from, the claims, and each dataset's
+  columns and first rows. `add_scene` adds a scene, its rows (in the call, or
+  from a CSV, JSON, Parquet or Excel file under the server root) and, with
+  `recipe`, the chart script from the cookbook, wired in. `update_scene`,
+  `remove_scene`, `set_claim` and `set_meta` change the rest.
+  - A request the schema refuses changes nothing and comes back as
+    `{"ok": false, "errors": [{"field", "message", "got", ...}]}`. The field
+    is named the way it is written in data.json
+    (`scenes.scene-shift.config.start`), with the columns, recipes, scenes or
+    themes there are to choose from and the nearest match.
+  - A recipe given a dataset without the columns it reads is refused the same
+    way, in place of a chart that draws nothing.
+  - `set_claim` takes `compute`, a recipe for the number
+    (`{"op": "pp", "after": {...}, "before": {...}}`). dstory works the value
+    out, writes `{phrase}` or `{value}` into the sentence, and keeps the
+    recipe as the claim's `from`, so the bundle and the vetter work it out
+    again when the data changes. A column, a row or a dataset the data does
+    not have is named in `errors`.
+  - A change that makes the text contradict a claim is written and reported
+    under `fidelity` by claim id. `bundle_story` then refuses the story, and
+    `vet_story` fails it on that claim.
+  - The tools write the same data.json and `scenes/<id>.js` an author edits by
+    hand, and each is a plain function in `dstory.agent`. A script an
+    assistant would overwrite is saved to `.dstory-backup/` first.
+  - `dstory.cookbook` gains `recipe_columns(name)`, the columns a recipe
+    reads and their default names, and `recipe_header(name)`.
+  - A recorded session with the real server, twelve calls on two public CSV
+    files with every answer and the story they built, is at
+    [dkedar7.github.io/dstory/agent](https://dkedar7.github.io/dstory/agent/)
+    (`docs/agent/`). A test replays it against the server.
+- `bundle_story` returns a data.json the schema refuses as
+  `{"bundled": false, "errors": [...]}`, field by field. It raised before.
+- `get_screenshot` keeps one browser for the life of the server, in place of
+  starting one for every picture: a screenshot of a scene took 4.4 s and takes
+  3.1 s on the machine it was measured on.
+
 - **Side by side with Closeread** (#74, milestone 3). `docs/compare/` builds
   one story twice from the same CSV, with the same three findings in the same
   words: as a Closeread 1.0.1 document rendered by Quarto 1.11.9, and with
@@ -171,6 +209,14 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`bundle_story` and `draft_story` said `self_contained: true` for a file
+  whose charts load from a CDN** (#92). The MCP tools repeated the bundle's
+  narrow meaning of the word: no reference to a local file survived. They now
+  say true only when the file also loads no script from the network, and
+  return `remote` (the hosts it loads from), `vendored` (the libraries
+  inlined) and, when the file needs the network, a `hint` naming
+  `vendor=true`. `BundleResult.self_contained` in Python keeps its meaning,
+  and `BundleResult.remote` is the list.
 - The labels of the series a chart does not highlight can be read (#90).
   With a `highlight` set, slope-chart, range-dots, bump-chart and
   dot-timeline faded those labels with opacity. As a reader sees them that

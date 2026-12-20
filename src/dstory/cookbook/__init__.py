@@ -75,6 +75,42 @@ def recipe_js(name: str, scene_id: str) -> str:
     return _read_recipe_source(name).replace(_SCENE_ID_TOKEN, scene_id)
 
 
+def recipe_header(name: str) -> str:
+    """A recipe's own documentation: the comment at the top of its file,
+    which gives the dataset rows it draws and every `scene.config` option."""
+    lines = []
+    for line in _read_recipe_source(name).splitlines():
+        if not line.startswith("//"):
+            break
+        lines.append(line[2:].removeprefix(" ").rstrip())
+    return "\n".join(lines).strip()
+
+
+# The config keys of a recipe that name a dataset column (schema.RECIPE_COLUMN_KEYS).
+_COLUMN_KEY_RE = re.compile(r'"(x|y|label|start|end|series|value|group)":\s*"([^"]*)"')
+# Columns a recipe draws without: beeswarm colours by group and names points
+# only when it is given the columns; a scatter needs no names.
+_OPTIONAL_COLUMNS = {"beeswarm": {"group", "label"}, "annotated-scatter": {"label"}}
+
+
+def recipe_columns(name: str) -> dict[str, str]:
+    """{config key: the column it reads when the key is not set} for a
+    recipe, read from the `scene.config` example in its header:
+    slope-chart gives {"label": "label", "start": "start", "end": "end"}.
+    A scene whose dataset has other column names must set these keys."""
+    header = recipe_header(name)
+    config = header.split("scene.config", 1)[1] if "scene.config" in header else ""
+    out: dict[str, str] = {}
+    for key, col in _COLUMN_KEY_RE.findall(config.split("scene.annotation", 1)[0]):
+        out.setdefault(key, col)
+    return out
+
+
+def recipe_optional_columns(name: str) -> set[str]:
+    """The column keys of `recipe_columns` a recipe can draw without."""
+    return set(_OPTIONAL_COLUMNS.get(name, ()))
+
+
 # ---------- demo scene + dataset per recipe ----------
 # One runnable example each: the gallery renders them, the e2e test asserts
 # they paint, and they double as copy-paste documentation of the data contract.

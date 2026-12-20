@@ -1,0 +1,271 @@
+{
+  "meta": {
+    "title": "China's emissions per person tripled",
+    "subtitle": "",
+    "deck": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries.",
+    "author": "",
+    "published": "2026-12-20",
+    "theme": "warm-print",
+    "audience": "general-public",
+    "mode": "scroll",
+    "sources": [
+      {
+        "name": "Our World in Data, from the Global Carbon Project",
+        "url": "https://ourworldindata.org"
+      }
+    ],
+    "lang": "en",
+    "dir": "ltr",
+    "description": ""
+  },
+  "claims": [
+    {
+      "id": "c-trend",
+      "text": "Tonnes per person tripled between 2000 and 2023",
+      "value": 200.3472,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+        "op": "pct",
+        "after": {
+          "sum": "tonnes_per_person",
+          "where": {
+            "year": "2023-01-01"
+          }
+        },
+        "before": {
+          "sum": "tonnes_per_person",
+          "where": {
+            "year": "2000-01-01"
+          }
+        }
+      }
+    },
+    {
+      "id": "c-trend-step",
+      "text": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "value": 17.1875,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+        "op": "pct",
+        "after": {
+          "sum": "tonnes_per_person",
+          "where": {
+            "year": "2003-01-01"
+          }
+        },
+        "before": {
+          "sum": "tonnes_per_person",
+          "where": {
+            "year": "2002-01-01"
+          }
+        }
+      }
+    },
+    {
+      "id": "china-vs-uk",
+      "scene": "scene-countries",
+      "value": 1.911111111111111,
+      "from": {
+        "op": "ratio",
+        "after": {
+          "sum": "tonnes_co2_per_person",
+          "where": {
+            "country": "China"
+          }
+        },
+        "before": {
+          "sum": "tonnes_co2_per_person",
+          "where": {
+            "country": "United Kingdom"
+          }
+        }
+      },
+      "unit": "ratio",
+      "text": "China emits 1.9 times as much per person as the United Kingdom"
+    }
+  ],
+  "scenes": [
+    {
+      "id": "scene-trend",
+      "kind": "simple",
+      "headline": "Tonnes per person tripled between 2000 and 2023",
+      "commentary": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "source_line": "Source: Our World in Data, from the Global Carbon Project.",
+      "dataset": "trend",
+      "alt": "Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 8.7.",
+      "width": "default",
+      "chrome": true,
+      "config": {
+        "x": "year",
+        "y": "tonnes_per_person",
+        "parse": "%Y-%m-%d",
+        "format": ",.1f"
+      }
+    },
+    {
+      "id": "scene-countries",
+      "kind": "scrolly",
+      "headline": "China emits 1.9 times as much per person as the United Kingdom",
+      "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+      "source_line": "Our World in Data, from the Global Carbon Project",
+      "config": {
+        "label": "country",
+        "y": "tonnes_co2_per_person"
+      },
+      "steps": [
+        {
+          "headline": "China is second of these eight",
+          "commentary": "8.6 tonnes of CO2 per person in 2023.",
+          "state": "China"
+        },
+        {
+          "headline": "The United States is still well ahead",
+          "commentary": "14.3 tonnes per person.",
+          "state": "United States"
+        },
+        {
+          "headline": "The United Kingdom is below China",
+          "commentary": "4.5 tonnes per person.",
+          "state": "United Kingdom"
+        }
+      ],
+      "dataset": "countries"
+    }
+  ],
+  "datasets": {
+    "trend": [
+      {
+        "year": "2000-01-01",
+        "tonnes_per_person": 2.88
+      },
+      {
+        "year": "2001-01-01",
+        "tonnes_per_person": 2.92
+      },
+      {
+        "year": "2002-01-01",
+        "tonnes_per_person": 3.2
+      },
+      {
+        "year": "2003-01-01",
+        "tonnes_per_person": 3.75
+      },
+      {
+        "year": "2004-01-01",
+        "tonnes_per_person": 4.03
+      },
+      {
+        "year": "2005-01-01",
+        "tonnes_per_person": 4.51
+      },
+      {
+        "year": "2006-01-01",
+        "tonnes_per_person": 4.95
+      },
+      {
+        "year": "2007-01-01",
+        "tonnes_per_person": 5.29
+      },
+      {
+        "year": "2008-01-01",
+        "tonnes_per_person": 5.65
+      },
+      {
+        "year": "2009-01-01",
+        "tonnes_per_person": 5.91
+      },
+      {
+        "year": "2010-01-01",
+        "tonnes_per_person": 6.43
+      },
+      {
+        "year": "2011-01-01",
+        "tonnes_per_person": 7.06
+      },
+      {
+        "year": "2012-01-01",
+        "tonnes_per_person": 7.19
+      },
+      {
+        "year": "2013-01-01",
+        "tonnes_per_person": 7.27
+      },
+      {
+        "year": "2014-01-01",
+        "tonnes_per_person": 7.24
+      },
+      {
+        "year": "2015-01-01",
+        "tonnes_per_person": 7.12
+      },
+      {
+        "year": "2016-01-01",
+        "tonnes_per_person": 7.01
+      },
+      {
+        "year": "2017-01-01",
+        "tonnes_per_person": 7.15
+      },
+      {
+        "year": "2018-01-01",
+        "tonnes_per_person": 7.36
+      },
+      {
+        "year": "2019-01-01",
+        "tonnes_per_person": 7.5
+      },
+      {
+        "year": "2020-01-01",
+        "tonnes_per_person": 7.62
+      },
+      {
+        "year": "2021-01-01",
+        "tonnes_per_person": 7.93
+      },
+      {
+        "year": "2022-01-01",
+        "tonnes_per_person": 8.21
+      },
+      {
+        "year": "2023-01-01",
+        "tonnes_per_person": 8.65
+      }
+    ],
+    "countries": [
+      {
+        "country": "United States",
+        "tonnes_co2_per_person": 14.3
+      },
+      {
+        "country": "China",
+        "tonnes_co2_per_person": 8.6
+      },
+      {
+        "country": "Japan",
+        "tonnes_co2_per_person": 7.9
+      },
+      {
+        "country": "Germany",
+        "tonnes_co2_per_person": 7.0
+      },
+      {
+        "country": "United Kingdom",
+        "tonnes_co2_per_person": 4.5
+      },
+      {
+        "country": "Brazil",
+        "tonnes_co2_per_person": 2.3
+      },
+      {
+        "country": "India",
+        "tonnes_co2_per_person": 2.1
+      },
+      {
+        "country": "Nigeria",
+        "tonnes_co2_per_person": 0.5
+      }
+    ]
+  }
+}

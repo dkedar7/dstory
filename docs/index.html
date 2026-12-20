@@ -136,6 +136,7 @@
     <a class="item" href="morphs/index.html">▶ Morph showcase</a>
     <a class="item" href="evidence/index.html">▶ Vetter benchmark</a>
     <a class="item" href="compare/index.html">▶ Side by side with Closeread</a>
+    <a class="item" href="agent/index.html">▶ A session with the MCP server</a>
     <a class="item" href="gallery/index.html">▶ Cookbook gallery</a>
     <a class="item" href="drafted/index.html">▶ Drafted from a CSV</a>
     <a class="item" href="themes/index.html">▶ Theme showcase</a>
@@ -450,12 +451,17 @@ and receipts for rankings come next. Try them on the <a href="stories/index.html
 with a dotted underline.</p>
 
 <h2 id="agents">Use dstory from an AI assistant</h2>
-<p><em>New in 0.14.</em></p>
+<p><em>New in 0.14. The authoring tools (<code>get_story</code>, <code>add_scene</code>,
+<code>update_scene</code>, <code>remove_scene</code>, <code>set_claim</code>,
+<code>set_meta</code>) are coming in 0.17.</em></p>
 <p><code>dstory mcp</code> serves dstory to Claude Code, Claude Desktop, Cursor or
-any other MCP client. The assistant drafts a story from your file, reads the vet
-report as data (which claim drifted, which dimension failed), looks at each scene
-as an image, fixes <code>data.json</code> and re-bundles until the vet passes. It
-needs no key and no account, and everything runs on your machine.</p>
+any other MCP client. The assistant drafts a story from your file, adds and edits
+scenes, registers each number the text states as a claim worked out from the data,
+reads what went wrong as data (which field of a request, which claim, which
+dimension), looks at each scene as an image and re-bundles until the vet passes. It
+needs no key and no account, and everything runs on your machine.
+<a href="agent/index.html">See a session, call by call</a>: twelve calls to the real
+server on two public CSV files, with every answer and the story they built.</p>
 <pre><code>pip install <span class="c-str">"dstory[mcp]"</span> &amp;&amp; playwright install chromium
 claude mcp add dstory -- dstory mcp          <span class="c-com"># Claude Code</span></code></pre>
 <p>For Claude Desktop (<code>claude_desktop_config.json</code>) or Cursor
@@ -469,10 +475,22 @@ claude mcp add dstory -- dstory mcp          <span class="c-com"># Claude Code</
 make sure every number is right."</em></p>
 <table>
   <tr><td><code>draft_story</code></td><td>Draft, bundle and vet a story from a CSV, TSV, JSON, Parquet or Excel file. Returns the project, the HTML path, the scenes, the claims, why each chart was chosen, and the vet report.</td></tr>
+  <tr><td><code>get_story</code></td><td>What is in a project: every scene with the recipe its chart came from, the claims, and each dataset's columns and first rows.</td></tr>
+  <tr><td><code>add_scene</code></td><td>A new scene, its rows (in the call, or from a file) and, with <code>recipe</code>, its chart from the cookbook. A dataset without the columns the recipe reads is refused, with the columns it has.</td></tr>
+  <tr><td><code>update_scene</code></td><td>Change one scene's text, config or rows. Only what is passed changes; the answer lists each field's old and new value.</td></tr>
+  <tr><td><code>remove_scene</code></td><td>Remove a scene with its claims. Its script is saved to <code>.dstory-backup/</code> first.</td></tr>
+  <tr><td><code>set_claim</code></td><td>Register a number the text states. With <code>compute</code> dstory works the value out from the data and writes it into the sentence.</td></tr>
+  <tr><td><code>set_meta</code></td><td>Title, deck, author, theme, mode and sources.</td></tr>
+  <tr><td><code>bundle_story</code></td><td>Bundle after a change. A drifted claim stops the bundle and comes back as data. <code>self_contained</code> is true only when the file loads nothing from the network; <code>remote</code> lists the hosts when it does.</td></tr>
   <tr><td><code>vet_story</code></td><td>The five-dimension vet as JSON: <code>{passed, failures: [{dimension, message, claim, scene}], dimensions}</code>.</td></tr>
   <tr><td><code>get_screenshot</code></td><td>A PNG of the first screen, or of one scene scrolled into view (<code>width: 390</code> for a phone).</td></tr>
-  <tr><td><code>bundle_story</code></td><td>Re-bundle after editing <code>data.json</code>. A drifted claim stops the bundle and comes back as data.</td></tr>
 </table>
+<p>A request the schema refuses changes nothing and comes back as
+<code>{"ok": false, "errors": [{"field": "scenes.scene-shift.config.start", "message": …, "columns": […]}]}</code>,
+the field named the way it is written in <code>data.json</code>. A change that makes the
+text contradict a claim is written and reported under <code>fidelity</code> by claim id;
+the bundle then refuses the story until they agree. The tools write the same
+<code>data.json</code> and <code>scenes/&lt;id&gt;.js</code> an author edits by hand.</p>
 <p>The assistant can only read and write inside <code>--root</code> (default: the
 directory the server starts in). The same JSON is available without MCP:
 <code>dstory vet story.html --data data.json --json</code>, with the usual exit code,
