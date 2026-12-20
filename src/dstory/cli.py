@@ -123,9 +123,11 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
         problems = _data_json_problems(slug, e)
         if problems:
             n = len(problems)
+            # soft_wrap: the terminal wraps the line; rich would cut the path
+            # at the 80th column, in the middle of a name.
             console.print(f"[red]{CROSS} Bundle failed:[/red] "
                           f"{escape(str(Path(slug) / 'data.json'))} has {n} "
-                          f"problem{'s' if n != 1 else ''}.")
+                          f"problem{'s' if n != 1 else ''}.", soft_wrap=True)
             for line in problems:
                 console.print(f"  - {escape(line)}", soft_wrap=True)
         else:

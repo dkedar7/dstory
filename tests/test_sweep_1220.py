@@ -320,6 +320,9 @@ def _hand_edited(tmp_path, change):
     text = change(data) or json.dumps(data, indent=2)
     path.write_text(text, encoding="utf-8")
     res = runner.invoke(cli, ["bundle", str(project)])
+    if res.exit_code and "problem" in res.output:
+        # The path is printed whole, however long it is: not cut at column 80.
+        assert f"{project / 'data.json'} has " in res.output, res.output
     return res.exit_code, " ".join(res.output.split()), data
 
 
