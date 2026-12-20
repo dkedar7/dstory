@@ -818,3 +818,17 @@ def test_a_browser_that_will_not_start_does_not_hang_the_caller(monkeypatch):
         with pytest.raises(RuntimeError, match="no playwright here"):
             browser.run(lambda b: 1)
     browser.close()
+
+
+
+def test_a_value_json_cannot_store_anywhere_in_a_request_is_refused(project):
+    import decimal
+
+    r = _add(project, config=dict(CONFIG, emphasis=decimal.Decimal("0.5")))
+    assert r["ok"] is False and _fields(r) == ["data.json"]
+    assert not (project / "mix" / "scenes" / "scene-two.js").exists()
+    r = agent.update_scene("mix", "scene-shift", root=project, fields={"note": {1, 2}})
+    assert r["ok"] is False and _fields(r) == ["data.json"]
+    # A recipe with an empty dataset name has nothing to draw.
+    r = _add(project, rows=None, dataset="")
+    assert _fields(r) == ["scenes.scene-two.dataset"]

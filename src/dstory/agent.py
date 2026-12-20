@@ -373,6 +373,13 @@ def _schema_errors(raw: dict[str, Any], project: Path) -> list[dict[str, Any]]:
     from .bundle import _scene_scripts
     from .schema import Claim, Meta, Story
 
+    # Every tool asks this before it writes anything, so a value that cannot
+    # be saved is refused here, not found out halfway through the writes.
+    try:
+        json.dumps(raw)
+    except (TypeError, ValueError) as e:
+        return [_err("data.json", f"The request holds a value JSON cannot store ({e}). Use "
+                                  "numbers, strings, true, false, null, lists and objects.")]
     try:
         story = Story.model_validate(raw)
     except ValidationError as e:
@@ -483,7 +490,7 @@ def _recipe_column_errors(scene: dict[str, Any], recipe: str, raw: dict[str, Any
 
     sid, name = scene.get("id"), scene.get("dataset")
     datasets = raw.get("datasets") if isinstance(raw.get("datasets"), dict) else {}
-    if not isinstance(name, str):
+    if not isinstance(name, str) or not name:
         return [_err(f"scenes.{sid}.dataset",
                      f"The {recipe} recipe draws a dataset and this scene has none. Pass rows, "
                      "data_file, or the name of a dataset already in the story.",
