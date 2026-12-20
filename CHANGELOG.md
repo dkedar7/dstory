@@ -231,6 +231,14 @@ All notable changes to `dstory` are documented here. This project adheres to
 - bar-steps gives a label the room a shorter neighbour leaves, in place of
   the same share for every label: on a phone "United…" is now "United S…".
   No label that was whole is cut.
+- `dstory bundle` names the field of a `data.json` it refuses. A mistake
+  made editing the file by hand was answered with the validation library's
+  own text: the scene by its position (`scenes.0.kind`), Python type names
+  and a link to the library's site. It now reads
+  `scenes.scene-rank.kind: Input should be 'simple', 'scrolly', ... (found
+  'sticky')`, the answer the MCP tools give, and a file that is not valid
+  JSON is reported with its line and column. `dstory.bundle()` in Python
+  raises what it raised before.
 - The labels of the series a chart does not highlight can be read (#90).
   With a `highlight` set, slope-chart, range-dots, bump-chart and
   dot-timeline faded those labels with opacity. As a reader sees them that

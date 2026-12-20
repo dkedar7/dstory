@@ -15,6 +15,7 @@ the background by its effective opacity before it measures it.
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
 
 import pytest
 
@@ -295,3 +296,78 @@ def test_a_name_fits_only_with_the_gap_the_recipes_keep(browser):
     # Not reported: 5.6 px from the next label; a neighbour that is cut too
     # and would touch it written out; a name that would reach the edge.
     assert found == [["roomy", "Germa…", "Germany"], ["other-row", "Germa…", "Germany"]], found
+
+
+# ---------- `dstory bundle` on a data.json edited by hand ----------
+
+def _hand_edited(tmp_path, change):
+    import json
+
+    from click.testing import CliRunner
+
+    from dstory.cli import cli
+
+    pytest.importorskip("pandas")
+    runner = CliRunner()
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    project = tmp_path / "my-story"
+    csv = Path(__file__).resolve().parents[1] / "docs" / "evidence" / "data" / "co2-per-person-2023.csv"
+    res = runner.invoke(cli, ["draft", str(csv), "--out", str(project), "--no-browser"])
+    assert res.exit_code == 0, res.output
+    (project / "dist" / "story.html").unlink()      # the draft's own bundle
+    path = project / "data.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    text = change(data) or json.dumps(data, indent=2)
+    path.write_text(text, encoding="utf-8")
+    res = runner.invoke(cli, ["bundle", str(project)])
+    return res.exit_code, " ".join(res.output.split()), data
+
+
+@pytest.mark.parametrize("change,field,says", [
+    (lambda d: d["scenes"][0].update(kind="sticky"), "scenes.{sid}.kind",
+     "Input should be 'simple', 'scrolly', 'bleed', 'pinned', 'vizzu' or 'custom' (found 'sticky')"),
+    (lambda d: d["meta"].__delitem__("title"), "meta.title", "Field required"),
+    (lambda d: d["meta"].update(titel="x"), "meta.titel",
+     "'titel' is not a field of meta. Did you mean 'title'?"),
+    (lambda d: d["scenes"][0].update(steps="one"), "scenes.{sid}.steps",
+     "Input should be a valid list (found 'one')"),
+    (lambda d: d.update(scenes={"a": 1}), "scenes", "Input should be a valid list"),
+    (lambda d: d.update(claims=[{"id": "c-one", "scene": d["scenes"][0]["id"], "text": "x",
+                                 "value": "29x", "unit": "percent"}]),
+     "claims.c-one.unit", "Input should be 'ratio', 'pct' or 'pp' (found 'percent')"),
+])
+def test_bundle_names_the_field_of_a_hand_edit_it_refuses(tmp_path, change, field, says):
+    """The README sends every author to data.json. A mistake there got the
+    validation library's own text: a scene by its position, Python type
+    names and a link to the library's site."""
+    code, out, data = _hand_edited(tmp_path, change)
+    sid = data["scenes"][0]["id"] if isinstance(data["scenes"], list) else ""
+    assert code == 1 and "Bundle failed" in out, out
+    assert f"- {field.format(sid=sid)}: {says}" in out, out
+    assert "data.json has " in out
+    for noise in ("pydantic", "input_type", "validation error for Story", "type="):
+        assert noise not in out, out
+    assert not (tmp_path / "my-story" / "dist" / "story.html").exists()
+
+
+def test_bundle_says_where_a_data_json_stops_being_json(tmp_path):
+    import json
+
+    code, out, _ = _hand_edited(tmp_path, lambda d: json.dumps(d, indent=2)[:-2] + ",\n}")
+    assert code == 1 and "data.json has 1 problem." in out, out
+    assert "line " in out and "column 1: Expecting property name" in out, out
+    assert "not valid JSON" in out and "trailing comma" in out
+    code, out, _ = _hand_edited(tmp_path / "b", lambda d: "[1, 2]")
+    assert code == 1 and "must hold one object" in out, out
+
+
+def test_bundle_still_reports_other_failures_as_they_were(tmp_path):
+    # A dataset no scene can find is a ValueError with its own wording.
+    code, out, data = _hand_edited(
+        tmp_path, lambda d: d["scenes"][-1].update(dataset="not-there", kind="scrolly"))
+    assert code == 1, out
+    assert "data.json validation issues (fix before bundling)" in out
+    assert "references dataset 'not-there'" in out
+    # And an untouched project bundles.
+    code, out, _ = _hand_edited(tmp_path / "ok", lambda d: None)
+    assert code == 0 and "Wrote" in out, out
