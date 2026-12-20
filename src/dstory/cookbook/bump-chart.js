@@ -193,20 +193,20 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("cx", d => x(d.x)).attr("cy", d => y(d.rank)).attr("r", 4)
       .attr("fill", color(name)).attr("opacity", emphasized(name) ? 1 : 0.45);
 
+    // The line and dots of a series that is not emphasised are muted; its
+    // labels are not. They are --ink-soft at full opacity, lighter in weight
+    // only: at 60% they were under 4.5:1 in every theme (#90).
     const first = points[0], lastP = points[points.length - 1];
     g.append("text").attr("class", "annotation")
       .attr("x", x(first.x) - 10).attr("y", y(first.rank)).attr("dy", "0.32em")
-      .attr("text-anchor", "end").attr("fill", color(name))
+      .attr("text-anchor", "end")
       .attr("font-weight", emphasized(name) ? 600 : 400)
-      .attr("opacity", emphasized(name) ? 1 : 0.6)
       .text(NARROW ? `${first.rank}.` : `${first.rank}. ${name}`)
       .call(sel => NARROW ? sel
         : fitText(sel, "left", () => name, (_, n) => `${first.rank}. ${n}`));
     g.append("text").attr("class", "annotation")
       .attr("x", x(lastP.x) + 10).attr("y", y(lastP.rank)).attr("dy", "0.32em")
-      .attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
-      .attr("opacity", emphasized(name) ? 1 : 0.6)
       .text(`${lastP.rank}. ${name}`)
       .call(sel => fitText(sel, "right", () => name, (_, n) => `${lastP.rank}. ${n}`));
   }

@@ -1538,7 +1538,8 @@ def test_on_a_phone_a_vizzu_axis_with_two_periods_keeps_both_labels(pw, many_per
 # were set in --ink-faint, which is under 4.5:1 on the page background in
 # seven of the eight bundled themes (2.4:1 in playful-pastel). An axe-core
 # audit of a gallery story found it on 2026-12-19, building the side by side
-# with Closeread; the vetter's contrast check reads chart text only.
+# with Closeread; the vetter's own sample of page text covers the first
+# paragraph, heading and commentary, and none of these.
 
 CONTRAST_JS = r"""() => {
   const rgb = s => { const m = s.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
@@ -1574,3 +1575,233 @@ def test_the_small_text_of_every_theme_meets_wcag_aa(pw, tmp_path, theme):
     assert all(v is not None for v in got.values()), got       # every one of them is on the page
     low = {sel: v for sel, v in got.items() if v < 4.5}
     assert not low, f"{theme}: under 4.5:1 {low}"
+
+
+# ---- a label is never faded to mute it (#90) ----
+#
+# With a highlight set, slope-chart, range-dots, bump-chart and dot-timeline
+# drew the labels of the other series at 20% to 75% opacity: 1.3:1 to 4.0:1
+# as a reader sees them. Only the lines and dots are muted now. Every label
+# of every one of them is read here as seen: its colour blended with the
+# background by its own opacity and that of everything it sits in.
+
+SEEN_JS = r"""(sid) => {
+  const rgb = s => { const m = s.match(/[\d.]+/g).map(Number); return { c: m.slice(0, 3), a: m.length > 3 ? m[3] : 1 }; };
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+  const behind = el => { for (let e = el; e; e = e.parentElement) {
+    const b = rgb(getComputedStyle(e).backgroundColor); if (b.a > 0.99) return b.c; } return [255, 255, 255]; };
+  const mount = document.querySelector(`[data-mount="${sid}"]`), svg = mount.querySelector("svg");
+  const bg = behind(svg.parentElement), labels = [];
+  for (const t of svg.querySelectorAll("text")) {
+    if (!t.textContent.trim()) continue;
+    const cs = getComputedStyle(t), fill = rgb(cs.fill);
+    let o = fill.a * +cs.fillOpacity;
+    for (let e = t; e && e !== svg.parentElement; e = e.parentElement) o *= +getComputedStyle(e).opacity;
+    const mix = fill.c.map((v, i) => v * o + bg[i] * (1 - o)), a = lum(mix), b = lum(bg);
+    labels.push([Math.round((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) * 100) / 100,
+                 Math.round(o * 100) / 100, t.textContent.trim().slice(0, 24)]);
+  }
+  let muted = 0;
+  for (const m of svg.querySelectorAll("line, path, circle, g")) {
+    if (m.closest(".tick, .domain")) continue;
+    if (+getComputedStyle(m).opacity < 0.95) muted++;
+  }
+  const strong = [...svg.querySelectorAll("text")].filter(t => t.textContent.trim()
+    && +getComputedStyle(t).fontWeight >= 600).length;
+  return { labels, muted, strong };
+}"""
+HL_SCENES = [
+    {"id": "h-shift", "kind": "simple", "dataset": "shift", "headline": "Solar tripled",
+     "alt": "Slopes.", "source_line": "Test data", "config": {"highlight": [LONGNAME]}},
+    {"id": "h-dots", "kind": "simple", "dataset": "dots", "headline": "Dayton fell most",
+     "alt": "Dots.", "source_line": "Test data", "config": {"highlight": ["Dayton"]}},
+    {"id": "h-race", "kind": "simple", "dataset": "race", "headline": "Solar took the lead",
+     "alt": "Ranks.", "source_line": "Test data", "config": {"highlight": [LONGNAME]}},
+    {"id": "h-time", "kind": "simple", "dataset": "time", "headline": "Eight launches in a year",
+     "alt": "Timeline.", "source_line": "Test data",
+     "config": {"highlight": ["Event number 3 with a long-ish name"]}},
+]
+HL_JS = {"h-shift": recipe_js("slope-chart", "h-shift"), "h-dots": recipe_js("range-dots", "h-dots"),
+         "h-race": recipe_js("bump-chart", "h-race"), "h-time": recipe_js("dot-timeline", "h-time")}
+# How many labels each chart must show, so a chart that drew nothing cannot pass.
+HL_LABELS = {"h-shift": 8, "h-dots": 18, "h-race": 8, "h-time": 16}
+
+
+def _highlighted(tmp_path_factory, mode, extras, theme=None):
+    meta = dict(META, mode=mode, **({"theme": theme} if theme else {}))
+    story = {"meta": meta, "scenes": HL_SCENES, "datasets": LABEL_ROWS}
+    d = tmp_path_factory.mktemp(f"hl-{mode}-{extras}-{theme}")
+    return build(story, d / "p", scenes=HL_JS, vendor=True, a11y_extras=extras,
+                 check_claims=False).html
+
+
+def _labels_as_seen(pw, html, mode, w=1440, h=900):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(html.as_uri(), wait_until="load")
+    for s in HL_SCENES:
+        page.wait_for_selector(f"[data-mount='{s['id']}'] svg text", state="attached",
+                               timeout=15000)
+    got, ids = {}, {s["id"] for s in HL_SCENES}
+
+    def read(sid):
+        page.wait_for_timeout(1500)                  # every entrance has finished
+        got[sid] = page.evaluate(SEEN_JS, sid)
+
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        for _ in range(total):
+            sid = page.locator(".is-current").first.get_attribute("id")
+            if sid in ids:
+                read(sid)
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(120)
+    else:
+        for s in HL_SCENES:
+            page.locator(f"#{s['id']}").scroll_into_view_if_needed()
+            read(s["id"])
+    page.close()
+    assert set(got) == ids, set(got)
+    return got
+
+
+def _assert_every_label_can_be_read(got, where):
+    for sid, seen in got.items():
+        labels = seen["labels"]
+        assert len(labels) >= HL_LABELS[sid], (where, sid, len(labels))
+        faded = [x for x in labels if x[1] < 0.95]
+        assert not faded, f"{where} {sid}: labels drawn under full opacity {faded[:4]}"
+        low = [x for x in labels if x[0] < 4.5]
+        assert not low, f"{where} {sid}: labels under 4.5:1 as seen {low[:4]}"
+        # The highlight is still told apart: its label is the heavier one, and
+        # (except on the timeline, which uses colour and size) the marks of
+        # the others are the ones that are muted.
+        assert 1 <= seen["strong"] < len(labels), (where, sid, seen["strong"])
+        if sid != "h-time":
+            assert seen["muted"] >= 1, (where, sid)
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_a_highlight_never_fades_the_other_labels(pw, tmp_path_factory, mode, extras):
+    html = _highlighted(tmp_path_factory, mode, extras)
+    _assert_every_label_can_be_read(_labels_as_seen(pw, html, mode), f"{mode}/{extras}")
+
+
+@pytest.mark.parametrize("theme", THEMES)
+def test_the_other_labels_can_be_read_in_every_theme(pw, tmp_path_factory, theme):
+    html = _highlighted(tmp_path_factory, "scroll", True, theme)
+    _assert_every_label_can_be_read(_labels_as_seen(pw, html, "scroll"), theme)
+
+
+def test_a_phone_reads_the_other_labels_too(pw, tmp_path_factory):
+    html = _highlighted(tmp_path_factory, "scroll", True)
+    got = _labels_as_seen(pw, html, "scroll", 390, 844)
+    for sid, seen in got.items():
+        bad = [x for x in seen["labels"] if x[1] < 0.95 or x[0] < 4.5]
+        assert not bad, (sid, bad[:4])
+
+
+# ---------- a label cut to keep its gap is not "shortened although it fits" (#93) ----------
+#
+# bar-steps at a tablet width draws its chart 273 px wide and puts eight
+# country names on two rows. "Germany" would sit 5.6 px from "Brazil", under
+# the 6 px the recipe keeps between labels, so the recipe cuts it. The vetter
+# counted anything short of an overlap as fitting, and noted the cut with
+# advice to copy the recipe again. The combination: bar-steps x a 768 px
+# screen x both modes x a11y extras.
+
+COUNTRY_ROWS = [{"country": c, "t": v} for c, v in (
+    ("United States", 14.3), ("China", 8.6), ("Japan", 7.9), ("Germany", 7.0),
+    ("United Kingdom", 4.5), ("Brazil", 2.3), ("India", 2.1), ("Nigeria", 0.5))]
+COUNTRY_SCENE = {"id": "g-rank", "kind": "scrolly", "headline": "Eight countries",
+                 "alt": "Bar chart of eight countries.", "dataset": "rank",
+                 "config": {"label": "country", "y": "t"},
+                 "steps": [{"headline": "China", "commentary": "Second of eight.", "state": "China"},
+                           {"headline": "Nigeria", "commentary": "Last of eight.", "state": "Nigeria"}]}
+
+CUT_LABELS_JS = r"""(sid) => {
+  const g = document.querySelector(`[data-mount="${sid}"]`);
+  const cats = [...g.querySelectorAll('svg text.cat')];
+  const root = cats[0].ownerSVGElement;
+  const svg = root.getBoundingClientRect(), k = root.getScreenCTM().a;   // px per drawing unit
+  // Where a label would be drawn with its whole name.
+  const whole = t => {
+    const title = t.querySelector('title');
+    if (!title) return t.getBoundingClientRect();
+    const probe = t.cloneNode(false);
+    probe.textContent = title.textContent;
+    probe.setAttribute('visibility', 'hidden');
+    t.parentNode.insertBefore(probe, t.nextSibling);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return r;
+  };
+  const out = [];
+  for (const t of cats) {
+    const title = t.querySelector('title');
+    if (!title) continue;
+    const r = whole(t);
+    // With every name written out: how close this one would come to another
+    // on its row, and how far inside the drawing it would stay (negative).
+    let gap = Infinity;
+    for (const o of cats) {
+      if (o === t) continue;
+      const b = whole(o);
+      if (Math.abs(b.top - r.top) > 4) continue;
+      gap = Math.min(gap, Math.max(b.left - r.right, r.left - b.right));
+    }
+    out.push({ full: title.textContent, gap: Math.round(gap / k * 10) / 10,
+               outside: Math.round(Math.max(svg.left - r.left, r.right - svg.right) / k * 10) / 10 });
+  }
+  return { cut: out, all: cats.length };
+}"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(768, 1024), (390, 844), (1440, 900)])
+def test_a_label_cut_to_keep_its_gap_is_not_reported(pw, tmp_path_factory, mode, extras, w, h):
+    from dstory.vet import SHORTENED_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
+    story = {"meta": dict(META, mode=mode), "scenes": [COUNTRY_SCENE],
+             "datasets": {"rank": COUNTRY_ROWS}}
+    d = tmp_path_factory.mktemp(f"rank-{mode}-{extras}-{w}")
+    html = build(story, d / "p", scenes={"g-rank": recipe_js("bar-steps", "g-rank")},
+                 vendor=True, a11y_extras=extras, check_claims=False).html
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='g-rank'] svg text.cat", state="attached", timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        for _ in range(total):
+            if page.locator(".is-current").first.get_attribute("id") == "g-rank":
+                break
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(120)
+        assert page.locator(".is-current").first.get_attribute("id") == "g-rank"
+    else:
+        page.locator("#g-rank").scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    assert page.locator("[data-mount='g-rank'] svg").first.bounding_box()["width"] > 100
+    short = [x for x in page.evaluate(SHORTENED_AUDIT_JS) if x[0] == "g-rank"]
+    overlap = [x for x in page.evaluate(TEXT_OVERLAP_AUDIT_JS) if x[0] == "g-rank"]
+    got = page.evaluate(CUT_LABELS_JS, "g-rank")
+    page.close()
+    where = f"{mode}/{extras}/{w}"
+    assert got["all"] == 8, (where, got)
+    assert not overlap, (where, overlap)
+    # The vetter says nothing: every cut here was needed.
+    assert not short, (where, short, got)
+    # And it was: with every name written out, each cut one would come within
+    # the recipe's 6 units (measured: under 7) of the next name on its row,
+    # or within 3 of the edge of the drawing.
+    for c in got["cut"]:
+        assert c["gap"] < 7 or c["outside"] > -3, (where, c)
+    if w == 768 and mode == "scroll":
+        # The combination that broke: these two are cut, by half a pixel.
+        assert {"Germany", "Nigeria"} <= {c["full"] for c in got["cut"]}, (where, got)
+    if w == 1440:
+        assert not got["cut"], (where, got)

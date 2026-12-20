@@ -8,6 +8,7 @@
 **[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes (on the site from the next release) ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured (on the site from the next release) ·
+**[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built (on the site from the next release) ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -132,6 +133,12 @@ elsewhere. The output is a normal project: edit `mix/data.json`, then
 Real exports are messy, and `draft` copes:
 
 - Numbers stored as text ("$1,200", "12%", "(300)") are read as numbers.
+- A file with semicolons between fields and a comma in its numbers, which is
+  what a spreadsheet exports in most of Europe, is read as such, and `draft`
+  says what it assumed before it writes anything
+  (`Read tonnes with a decimal comma: "14,3" is 14.3.`). Tabs and vertical
+  bars are found the same way. Coming in 0.17: 0.16 needs commas between
+  fields and a point in numbers.
 - A stray typo or blank cell is dropped and named in `explain()`
   (`(cleaned) sales: read as numbers; 1 non-numeric value dropped ('abc')`),
   rather than aborting the draft.
@@ -648,14 +655,14 @@ repository.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 21 s | 19 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 471 KB (`--vendor`) |
+| Build time, median of 3 | 23 s | 18 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 472 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-19 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-20 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:
@@ -896,14 +903,16 @@ By default the story plays as a scroll-driven essay. Set `meta.mode: "slides"` i
 
 ## From an AI assistant: `dstory mcp`
 
-*New in 0.14.*
+*New in 0.14. The authoring tools (`get_story`, `add_scene`, `update_scene`,
+`remove_scene`, `set_claim`, `set_meta`) are coming in 0.17.*
 
 More and more data stories start in an AI assistant with a CSV attached.
 `dstory mcp` serves dstory to Claude Code, Claude Desktop, Cursor or any MCP
 client, and gives the assistant the vetter as its feedback loop: it drafts a
-story, reads which claim drifted or which check failed as data, looks at each
-scene as an image, fixes `data.json` and re-bundles until the vet passes. No
-key, no account, all local.
+story, adds and edits scenes, registers each number the text states as a claim
+worked out from the data, reads which field of a request was wrong or which
+claim drifted as data, looks at each scene as an image, and re-bundles until
+the vet passes. No key, no account, all local.
 
 ```bash
 pip install "dstory[mcp]" && playwright install chromium
@@ -919,12 +928,54 @@ Claude Desktop (`claude_desktop_config.json`) or Cursor (`.cursor/mcp.json`):
 Then ask: *"Here's sales.csv. Make me a scrollytelling story in warm-print and
 make sure every number is right."*
 
+**[A recorded session](https://dkedar7.github.io/dstory/agent/)** shows twelve
+calls to the real server on two public CSV files, each with what was sent and
+what came back, and the story they built. It is on the site from the next
+release; until then it is `docs/agent/index.html` in this repository.
+
 | Tool | Does | Returns |
 |---|---|---|
-| `draft_story(path, title?, theme?, mode?, out?, source?, vendor?, opener?)` | `dstory draft` | project, html, scenes, claims, `explain`, vet report |
+| `draft_story(path, title?, theme?, mode?, out?, source?, vendor?, opener?)` | `dstory draft` | project, html, scenes, claims, `explain`, vet report, `self_contained`, `remote` |
+| `get_story(project, sample?)` | reads a project before changing it | meta, every scene with its recipe, the claims, each dataset's columns and first rows |
+| `add_scene(project, id, recipe?, rows?, data_file?, dataset?, config?, headline?, alt?, steps?, after?, ...)` | adds a scene, its rows and, with `recipe`, its chart script from the cookbook | `{ok, scene, recipe: {documentation}, wrote, warnings, fidelity}` |
+| `update_scene(project, id, headline?, commentary?, alt?, config?, rows?, fields?, ...)` | changes one scene; only what is passed changes | `{ok, scene, changed: {field: {from, to}}, fidelity}` |
+| `remove_scene(project, id)` | removes a scene, its claims and its script (saved to `.dstory-backup/`) | `{ok, removed}` |
+| `set_claim(project, id, text?, scene?, compute?, value?, unit?, remove?)` | registers a number the text states; `compute` works it out from the data | `{ok, claim, fidelity}` |
+| `set_meta(project, title?, deck?, theme?, mode?, sources?, ...)` | changes the title block and settings | `{ok, meta, changed}` |
+| `bundle_story(project, vendor?)` | `dstory bundle` | `{bundled, html, bytes, self_contained, remote, vendored}`, or `{bundled: false, claim_drift}` |
 | `vet_story(project, browser?)` | `dstory vet` | `{passed, complete, failures: [{dimension, message, claim, scene}], dimensions}` |
 | `get_screenshot(project, scene?, width?, height?)` | opens the story in Chromium | a PNG image |
-| `bundle_story(project, vendor?)` | `dstory bundle` | `{bundled, html, bytes, self_contained}`, or `{bundled: false, claim_drift}` |
+
+What the authoring tools answer:
+
+- **A request the schema refuses changes nothing** and comes back as
+  `{"ok": false, "errors": [{"field": "scenes.scene-shift.config.start", "message": ..., "got": ..., "columns": [...]}]}`.
+  The field is named the way it is written in `data.json`, with the columns,
+  recipes or themes there are to choose from. A recipe given a dataset without
+  the columns it reads is refused the same way, in place of a chart that draws
+  nothing.
+- **A number is worked out, not typed.** `set_claim` takes `compute`
+  (`{"op": "pp", "after": {"sum": "share", "where": {"year": 2024}}, "before": {...}}`),
+  writes `{phrase}` or `{value}` into the sentence from the result, and keeps
+  the recipe as the claim's `from`, so the bundle and the vetter work it out
+  again when the data changes.
+- **Text that contradicts a claim is reported at once.** The change is written,
+  `fidelity` names the claim, `bundle_story` refuses the story and `vet_story`
+  fails it on that claim until they agree.
+- **`self_contained` is true only when the file loads nothing from the
+  network.** Without `vendor` it is false, and `remote` lists the hosts.
+
+The tools write the same `data.json` and `scenes/<id>.js` an author edits by
+hand, so a story an assistant started can be finished in an editor, and the
+other way round. Each tool is also a plain function:
+
+```python
+from dstory import agent
+
+agent.add_scene("my-story", "scene-vote", recipe="waffle",
+                rows=[{"label": "Yes", "value": 62}, {"label": "No", "value": 38}],
+                headline="Most said yes", alt="Waffle chart: 62 of 100 said yes, 38 no.")
+```
 
 The assistant can only read and write inside `--root` (default: the directory
 the server starts in), and no bundle inlines a file from outside it. Every tool is a plain function in `dstory.agent`, and
@@ -939,7 +990,7 @@ data.json --json` (same exit code as without it).
 2. **Data fidelity** — every numeric claim cross-checked against `data.json` (catches "tripled" vs `value=2.4`), a note for every number a reader sees that no claim and no data value accounts for, and the datasets, scenes and claims inlined in the HTML compared with `data.json`, so a stale bundle (data.json edited, `dstory bundle` not re-run) is blocked
 3. **Editorial integrity** — no slop phrases, no leftover template text (the "Untitled Story" title, `{{…}}`, `[Insert …]`, "Headline goes here", FIXME, a field that is just "TBD", each failure naming the field; a marker that can be real copy, like "Super Bowl XXX", is only a note, and `meta.vet.allow_text: ["…"]` silences it), sources present, headlines are insights
 4. **Visual quality** — full-page screenshots saved at all viewports for manual review
-5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card), no PII leaks, dual-axis warnings, alt text
+5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card; a label faded with opacity is measured as the reader sees it, blended with the card), no PII leaks, dual-axis warnings, alt text
 
 A bundled story is "ready to ship" only when all five pass.
 

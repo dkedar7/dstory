@@ -101,10 +101,15 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   key.append("text").attr("class", "annotation").attr("x", 89).attr("dy", "0.32em")
     .text(cfg.end_label || "after");
 
-  const emphasis = d => highlight.size === 0 || highlight.has(d.label) ? 1 : 0.45;
+  const lit = d => highlight.size === 0 || highlight.has(d.label);
   const row = g.selectAll("g.row").data(rows).join("g").attr("class", "row")
-    .attr("transform", (d, i) => `translate(0,${y(d, i)})`)
-    .attr("opacity", emphasis);
+    .attr("transform", (d, i) => `translate(0,${y(d, i)})`);
+  // Only the line and dots of the other rows are muted. The name and the
+  // value stay at full opacity in --ink-soft: dimmed with the row they were
+  // under 2:1 against the card (#90). The highlighted rows keep the accent
+  // and the heavier weight.
+  const marks = row.append("g").attr("class", "row__marks")
+    .attr("opacity", d => lit(d) ? 1 : 0.45);
 
   row.append("text").attr("class", "annotation")
     .attr("x", -12).attr("dy", "0.32em").attr("text-anchor", "end")
@@ -119,30 +124,30 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       d3.select(this).append("title").text(d.label);
     });
 
-  row.append("line")
+  marks.append("line")
     .attr("x1", d => x(d.start)).attr("x2", d => x(REDUCE ? d.end : d.start))
     .attr("stroke", "var(--ink-faint)").attr("stroke-width", 2)
     .transition().duration(REDUCE ? 0 : 700).delay((_, i) => REDUCE ? 0 : i * 60)
     .ease(d3.easeCubicOut)
     .attr("x2", d => x(d.end));
 
-  row.append("circle")
+  marks.append("circle")
     .attr("cx", d => x(d.start)).attr("r", 4.5)
     .attr("fill", "var(--bg)").attr("stroke", "var(--ink-soft)").attr("stroke-width", 1.5);
-  row.append("circle")
+  marks.append("circle")
     .attr("cx", d => x(REDUCE ? d.end : d.start)).attr("r", 4.5)
     .attr("fill", "var(--accent)")
     .transition().duration(REDUCE ? 0 : 700).delay((_, i) => REDUCE ? 0 : i * 60)
     .ease(d3.easeCubicOut)
     .attr("cx", d => x(d.end));
 
-  row.append("text").attr("class", "annotation annotation--strong")
+  row.append("text").attr("class", d => lit(d) ? "annotation annotation--strong" : "annotation")
     .attr("x", d => x(d.end) + (d.end >= d.start ? 10 : -10))
     .attr("text-anchor", d => (d.end >= d.start ? "start" : "end"))
     .attr("dy", "0.32em").attr("opacity", 0)
     .text(d => fmt(d.end))
     .transition().delay((_, i) => REDUCE ? 0 : i * 60 + 650).duration(250)
-    .attr("opacity", emphasis);
+    .attr("opacity", 1);
 
   return null;
 });

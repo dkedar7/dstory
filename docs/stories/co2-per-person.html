@@ -745,7 +745,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "An American emits 29 times what a Nigerian does", "subtitle": "", "deck": "", "author": "", "published": "2026-12-19", "theme": "playful-pastel", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from the Global Carbon Project"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-rank", "text": "United States's tonnes co2 per person is 29-fold that of Nigeria.", "value": 2760.0, "unit": "pct", "scene": "scene-rank", "from": {"op": "pct", "after": {"sum": "tonnes_co2_per_person", "where": {"country": "United States"}}, "before": {"sum": "tonnes_co2_per_person", "where": {"country": "Nigeria"}}}}, {"id": "c-rank-low", "text": "Nigeria has the lowest tonnes co2 per person, at 0.50.", "value": 0.5, "scene": "scene-rank", "from": {"op": "value", "of": {"sum": "tonnes_co2_per_person", "where": {"country": "Nigeria"}}, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-rank", "kind": "scrolly", "headline": "United States leads on tonnes co2 per person", "commentary": "", "source_line": "Source: Our World in Data, from the Global Carbon Project.", "dataset": "rank", "alt": "Bar chart of tonnes co2 per person by country: United States is highest at 14.3, Nigeria lowest at 0.50.", "width": "default", "chrome": true, "steps": [{"headline": "United States ranks first", "commentary": "United States's tonnes co2 per person is 29-fold that of Nigeria.", "state": "United States"}, {"headline": "Nigeria ranks last", "commentary": "Nigeria has the lowest tonnes co2 per person, at 0.50.", "state": "Nigeria"}], "config": {"label": "country", "y": "tonnes_co2_per_person", "format": ",.1f"}}], "datasets": {"rank": [{"country": "United States", "tonnes_co2_per_person": 14.3}, {"country": "China", "tonnes_co2_per_person": 8.6}, {"country": "Japan", "tonnes_co2_per_person": 7.9}, {"country": "Germany", "tonnes_co2_per_person": 7}, {"country": "United Kingdom", "tonnes_co2_per_person": 4.5}, {"country": "Brazil", "tonnes_co2_per_person": 2.3}, {"country": "India", "tonnes_co2_per_person": 2.1}, {"country": "Nigeria", "tonnes_co2_per_person": 0.5}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "An American emits 29 times what a Nigerian does", "subtitle": "", "deck": "", "author": "", "published": "2026-12-20", "theme": "playful-pastel", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from the Global Carbon Project"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-rank", "text": "United States's tonnes co2 per person is 29-fold that of Nigeria.", "value": 2760.0, "unit": "pct", "scene": "scene-rank", "from": {"op": "pct", "after": {"sum": "tonnes_co2_per_person", "where": {"country": "United States"}}, "before": {"sum": "tonnes_co2_per_person", "where": {"country": "Nigeria"}}}}, {"id": "c-rank-low", "text": "Nigeria has the lowest tonnes co2 per person, at 0.50.", "value": 0.5, "scene": "scene-rank", "from": {"op": "value", "of": {"sum": "tonnes_co2_per_person", "where": {"country": "Nigeria"}}, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-rank", "kind": "scrolly", "headline": "United States leads on tonnes co2 per person", "commentary": "", "source_line": "Source: Our World in Data, from the Global Carbon Project.", "dataset": "rank", "alt": "Bar chart of tonnes co2 per person by country: United States is highest at 14.3, Nigeria lowest at 0.50.", "width": "default", "chrome": true, "steps": [{"headline": "United States ranks first", "commentary": "United States's tonnes co2 per person is 29-fold that of Nigeria.", "state": "United States"}, {"headline": "Nigeria ranks last", "commentary": "Nigeria has the lowest tonnes co2 per person, at 0.50.", "state": "Nigeria"}], "config": {"label": "country", "y": "tonnes_co2_per_person", "format": ",.1f"}}], "datasets": {"rank": [{"country": "United States", "tonnes_co2_per_person": 14.3}, {"country": "China", "tonnes_co2_per_person": 8.6}, {"country": "Japan", "tonnes_co2_per_person": 7.9}, {"country": "Germany", "tonnes_co2_per_person": 7}, {"country": "United Kingdom", "tonnes_co2_per_person": 4.5}, {"country": "Brazil", "tonnes_co2_per_person": 2.3}, {"country": "India", "tonnes_co2_per_person": 2.1}, {"country": "Nigeria", "tonnes_co2_per_person": 0.5}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -2521,20 +2521,33 @@ STORY.register("scene-rank", function draw(mount, data, scene) {
   // occupy — the standard diverging-bar treatment, and it keeps them clear
   // of the value labels at the bar ends.
   // Category names that are wider than a bar's slot alternate between two
-  // rows (a narrow chart, #68); one wider than two slots is shortened, its
-  // full name kept in a tooltip.
+  // rows (a narrow chart, #68). A name is shortened, its full name kept in a
+  // tooltip, only when whole it would come within 6 units of the next name
+  // on its row or leave the drawing (#93).
   const catW = s => Math.max(String(s).length * 6.7, 0);
   const slot = x.step();
   const stagger = d3.max(rows, d => catW(d.label)) + 6 > slot;
   const off = (i) => stagger && i % 2 ? 14 : 0;
+  // The room a name has on one side: an even share of the distance to the
+  // next name on its row, or all that a shorter neighbour leaves of it;
+  // towards the edge of the chart, up to the edge of the drawing.
+  const GAP = 6, stride = stagger ? 2 : 1;
+  const mid = d => x(d.label) + x.bandwidth() / 2;
+  const half = (j, edge) => {
+    const even = (stride * slot - GAP) / 2;
+    if (j < 0 || j >= rows.length) return Math.max(even, edge - 2);
+    const theirs = catW(rows[j].label) / 2;
+    return theirs < even ? stride * slot - GAP - theirs : even;
+  };
   g.selectAll("text.cat").data(rows).join("text")
     .attr("class", "cat annotation")
     .attr("x", d => x(d.label) + x.bandwidth() / 2)
     .attr("y", (d, i) => (d.y >= 0 ? y(0) + 16 + off(i) : y(0) - 8 - off(i)))
     .attr("text-anchor", "middle")
     .text(d => d.label)
-    .each(function (d) {
-      const room = (stagger ? 2 * slot : slot) - 6;
+    .each(function (d, i) {
+      const room = 2 * Math.min(half(i - stride, mid(d) + margin.left),
+                                half(i + stride, w + margin.right - mid(d)));
       const full = String(d.label);
       if (catW(full) <= room) return;
       let s = full;

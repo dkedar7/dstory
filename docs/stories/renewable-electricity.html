@@ -745,7 +745,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-19", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-20", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -2132,10 +2132,15 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
   key.append("text").attr("class", "annotation").attr("x", 89).attr("dy", "0.32em")
     .text(cfg.end_label || "after");
 
-  const emphasis = d => highlight.size === 0 || highlight.has(d.label) ? 1 : 0.45;
+  const lit = d => highlight.size === 0 || highlight.has(d.label);
   const row = g.selectAll("g.row").data(rows).join("g").attr("class", "row")
-    .attr("transform", (d, i) => `translate(0,${y(d, i)})`)
-    .attr("opacity", emphasis);
+    .attr("transform", (d, i) => `translate(0,${y(d, i)})`);
+  // Only the line and dots of the other rows are muted. The name and the
+  // value stay at full opacity in --ink-soft: dimmed with the row they were
+  // under 2:1 against the card (#90). The highlighted rows keep the accent
+  // and the heavier weight.
+  const marks = row.append("g").attr("class", "row__marks")
+    .attr("opacity", d => lit(d) ? 1 : 0.45);
 
   row.append("text").attr("class", "annotation")
     .attr("x", -12).attr("dy", "0.32em").attr("text-anchor", "end")
@@ -2150,30 +2155,30 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
       d3.select(this).append("title").text(d.label);
     });
 
-  row.append("line")
+  marks.append("line")
     .attr("x1", d => x(d.start)).attr("x2", d => x(REDUCE ? d.end : d.start))
     .attr("stroke", "var(--ink-faint)").attr("stroke-width", 2)
     .transition().duration(REDUCE ? 0 : 700).delay((_, i) => REDUCE ? 0 : i * 60)
     .ease(d3.easeCubicOut)
     .attr("x2", d => x(d.end));
 
-  row.append("circle")
+  marks.append("circle")
     .attr("cx", d => x(d.start)).attr("r", 4.5)
     .attr("fill", "var(--bg)").attr("stroke", "var(--ink-soft)").attr("stroke-width", 1.5);
-  row.append("circle")
+  marks.append("circle")
     .attr("cx", d => x(REDUCE ? d.end : d.start)).attr("r", 4.5)
     .attr("fill", "var(--accent)")
     .transition().duration(REDUCE ? 0 : 700).delay((_, i) => REDUCE ? 0 : i * 60)
     .ease(d3.easeCubicOut)
     .attr("cx", d => x(d.end));
 
-  row.append("text").attr("class", "annotation annotation--strong")
+  row.append("text").attr("class", d => lit(d) ? "annotation annotation--strong" : "annotation")
     .attr("x", d => x(d.end) + (d.end >= d.start ? 10 : -10))
     .attr("text-anchor", d => (d.end >= d.start ? "start" : "end"))
     .attr("dy", "0.32em").attr("opacity", 0)
     .text(d => fmt(d.end))
     .transition().delay((_, i) => REDUCE ? 0 : i * 60 + 650).duration(250)
-    .attr("opacity", emphasis);
+    .attr("opacity", 1);
 
   return null;
 });

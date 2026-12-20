@@ -7,15 +7,55 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **An assistant can author a story, not only draft one** (#21, milestone 2).
+  `dstory mcp` gains six tools. `get_story` shows what is in a project: every
+  scene with the recipe its chart came from, the claims, and each dataset's
+  columns and first rows. `add_scene` adds a scene, its rows (in the call, or
+  from a CSV, JSON, Parquet or Excel file under the server root) and, with
+  `recipe`, the chart script from the cookbook, wired in. `update_scene`,
+  `remove_scene`, `set_claim` and `set_meta` change the rest.
+  - A request the schema refuses changes nothing and comes back as
+    `{"ok": false, "errors": [{"field", "message", "got", ...}]}`. The field
+    is named the way it is written in data.json
+    (`scenes.scene-shift.config.start`), with the columns, recipes, scenes or
+    themes there are to choose from and the nearest match.
+  - A recipe given a dataset without the columns it reads is refused the same
+    way, in place of a chart that draws nothing.
+  - `set_claim` takes `compute`, a recipe for the number
+    (`{"op": "pp", "after": {...}, "before": {...}}`). dstory works the value
+    out, writes `{phrase}` or `{value}` into the sentence, and keeps the
+    recipe as the claim's `from`, so the bundle and the vetter work it out
+    again when the data changes. A column, a row or a dataset the data does
+    not have is named in `errors`, and so is a `rank` dstory could not check.
+    A number typed by hand goes in `value`, with `unit` ("ratio", "pct",
+    "pp", or "none" for a level).
+  - A change that makes the text contradict a claim is written and reported
+    under `fidelity` by claim id. `bundle_story` then refuses the story, and
+    `vet_story` fails it on that claim.
+  - The tools write the same data.json and `scenes/<id>.js` an author edits by
+    hand, and each is a plain function in `dstory.agent`. A script an
+    assistant would overwrite is saved to `.dstory-backup/` first.
+  - `dstory.cookbook` gains `recipe_columns(name)`, the columns a recipe
+    reads and their default names, and `recipe_header(name)`.
+  - A recorded session with the real server, twelve calls on two public CSV
+    files with every answer and the story they built, is at
+    [dkedar7.github.io/dstory/agent](https://dkedar7.github.io/dstory/agent/)
+    (`docs/agent/`). A test replays it against the server.
+- `bundle_story` returns a data.json the schema refuses as
+  `{"bundled": false, "errors": [...]}`, field by field. It raised before.
+- `get_screenshot` keeps one browser for the life of the server, in place of
+  starting one for every picture: a screenshot of a scene took 4.4 s and takes
+  3.1 s on the machine it was measured on.
+
 - **Side by side with Closeread** (#74, milestone 3). `docs/compare/` builds
   one story twice from the same CSV, with the same three findings in the same
   words: as a Closeread 1.0.1 document rendered by Quarto 1.11.9, and with
   `dstory draft`. Both files are live on the page, next to what
   `scripts/build_compare.py` measured:
   - the author writes 63 lines (30 of them Python), or one command;
-  - the build takes 21 s, or 19 s with dstory's browser checks included
+  - the build takes 23 s, or 18 s with dstory's browser checks included
     (timed one after the other; the page shows each run);
-  - as one file it is 1,490 KB (`embed-resources: true`) or 471 KB
+  - as one file it is 1,490 KB (`embed-resources: true`) or 472 KB
     (`--vendor`). With no network both draw all three charts. The Closeread
     file asks the network for nothing; dstory's asks for its web fonts;
   - on a 390 px phone the smallest chart label is about 6.4 px in the
@@ -171,13 +211,87 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`dstory draft` wrote a story of wrong numbers from a file that is not
+  comma-separated** (#97). A CSV with semicolons between fields and a comma
+  in its numbers is what a spreadsheet exports in most of Europe. Its header
+  was read as one column, `country;tonnes`; each row then had one field more
+  than the header, pandas took the first as an index, and the story charted
+  the digit after each decimal comma, vetted. `dstory draft`, and
+  `draft_story`, `add_scene` and `update_scene` over MCP, now find the
+  separator from the first lines (comma, semicolon, tab or vertical bar),
+  read `14,3` as 14.3 and `1.234,5` as 1234.5, and say what they assumed: in
+  the command's output before the profile, and as `read_as` in the MCP
+  answer. A comma-separated file is read as before. A file whose rows have
+  more fields than its header line is refused.
+- **`dstory.draft()` read `14,3` in a table it was handed as 143.** A text
+  column of numbers has its commas stripped as thousands separators. A comma
+  that is not followed by exactly three digits cannot be one, so it is now
+  read as a decimal mark, and `explain()` says so
+  (`read as numbers, with a decimal comma ("14,3" is 14.3)`). A column where
+  every comma can group thousands (`1,234`) is read as before. A table read
+  with the wrong separator, one column named `country;tonnes`, is refused
+  with the `pd.read_csv` call that reads it.
+- **`bundle_story` and `draft_story` said `self_contained: true` for a file
+  whose charts load from a CDN** (#92). The MCP tools repeated the bundle's
+  narrow meaning of the word: no reference to a local file survived. They now
+  say true only when the file also loads no script from the network, and
+  return `remote` (the hosts it loads from), `vendored` (the libraries
+  inlined) and, when the file needs the network, a `hint` naming
+  `vendor=true`. `BundleResult.self_contained` in Python keeps its meaning,
+  and `BundleResult.remote` is the list.
+- The vetter no longer says a label "is shortened although it fits" when a
+  recipe cut it to keep its gap (#93). The check asked only that the whole
+  name not overlap the labels as drawn, while the recipes keep 6 px between
+  two labels. On a bar chart of eight countries at a tablet width it
+  reported "Germa…", where "Germany" would sit 5.6 px from "Brazil", and
+  told the author to copy the recipe again, which changes nothing. It now
+  asks what the recipes ask: with every name written out, the label clears
+  the others by that gap and stays inside the drawing. The note was on one
+  of the live stories.
+- bar-steps gives a label the room a shorter neighbour leaves, in place of
+  the same share for every label: on a phone "United…" is now "United S…".
+  No label that was whole is cut.
+- `dstory bundle` names the field of a `data.json` it refuses. A mistake
+  made editing the file by hand was answered with the validation library's
+  own text: the scene by its position (`scenes.0.kind`), Python type names
+  and a link to the library's site. It now reads
+  `scenes.scene-rank.kind: Input should be 'simple', 'scrolly', ... (found
+  'sticky')`, the answer the MCP tools give, and a file that is not valid
+  JSON is reported with its line and column. `dstory.bundle()` in Python
+  raises what it raised before.
+- The labels of the series a chart does not highlight can be read (#90).
+  With a `highlight` set, slope-chart, range-dots, bump-chart and
+  dot-timeline faded those labels with opacity. As a reader sees them that
+  was 1.3:1 to 4.0:1 against the chart card, where text this size needs
+  4.5:1, and six of the nine gallery stories carried it. Now only the lines
+  and dots of the other series are muted. Their labels are `--ink-soft` at
+  full opacity in normal weight, and the highlighted series keeps the accent
+  and the heavier weight. Measured in all eight themes, the lowest label is
+  4.7:1. A project drafted before this release keeps its old scene files:
+  `dstory vet` names the label and the command that copies the recipe again.
+- `dstory vet` measures a faded chart label as the reader sees it (#90). The
+  chart contrast check read a label's colour as if it were opaque, and
+  skipped anything under half opacity, so it passed every label above. It
+  now blends the colour with the chart card by the label's effective opacity
+  (its own, its `fill-opacity` and that of every group it sits in), once the
+  chart's entrance animations have finished:
+  `the chart label "Gas  39.3" is drawn at 55% opacity, so a reader sees it
+  at 2.80:1 against the chart background, and 5 more labels in this chart
+  like it`. Under 3:1 in a scene a cookbook recipe draws, it fails the
+  story. From 3:1 to 4.5:1 it is a note, as it is for an opaque label. In a
+  scene written by hand it is always a note, because such a scene may fade a
+  label on purpose. Text set on a bar, and text whose colour fails with no
+  fading at all, are left to the check that was already there. Two cases
+  join the vetter benchmark (an old copy of slope-chart, and an annotation
+  added at 30% opacity; both blocked): 60 of 63 caught (95%).
 - The small text of a story can be read in every theme. The byline, the
   scroll cue, the source line under a chart and the credits were set in
   `--ink-faint`, which is under the 4.5:1 that WCAG asks of text in seven of
   the eight bundled themes (2.4:1 in playful-pastel). They are now set in
   `--ink-soft`, which is 6.9:1 or better in all eight. An axe-core audit, run
-  for the side by side with Closeread, found it; the vetter's own contrast
-  check reads chart text only.
+  for the side by side with Closeread, found it; the vetter's own sample of
+  page text covers the first paragraph, heading and commentary, and none of
+  these (#91).
 - A claim whose `scene` names no scene is no longer passed over in silence
   (#89). A typo there (`scene-sales` for `scene-saels`) left the scene
   checked against nothing, and the only note told the author to "register a

@@ -120,7 +120,18 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
                               receipts=not no_receipts,
                               upgrade=not no_upgrade)
     except (FileNotFoundError, ValueError) as e:
-        console.print(f"[red]{CROSS} Bundle failed:[/red] {escape(str(e))}")
+        problems = _data_json_problems(slug, e)
+        if problems:
+            n = len(problems)
+            # soft_wrap: the terminal wraps the line; rich would cut the path
+            # at the 80th column, in the middle of a name.
+            console.print(f"[red]{CROSS} Bundle failed:[/red] "
+                          f"{escape(str(Path(slug) / 'data.json'))} has {n} "
+                          f"problem{'s' if n != 1 else ''}.", soft_wrap=True)
+            for line in problems:
+                console.print(f"  - {escape(line)}", soft_wrap=True)
+        else:
+            console.print(f"[red]{CROSS} Bundle failed:[/red] {escape(str(e))}")
         sys.exit(1)
 
     console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.out))} ({result.size_bytes/1024:.1f} KB)")
@@ -134,6 +145,38 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
     if not result.self_contained:
         console.print(f"[red]{CROSS} The bundle is not self-contained[/red] (see above).")
         sys.exit(1)
+
+
+def _data_json_problems(slug: str, error: Exception) -> list[str]:
+    """What is wrong with a data.json edited by hand, one line a field.
+
+    The schema's own message names a scene by its position ("scenes.0.kind"),
+    quotes Python types and ends in a link to the validation library's site.
+    An author needs the scene's id, what was found and what is allowed: the
+    same answer the MCP tools give. Empty when `error` is some other failure,
+    which is then printed as it is.
+    """
+    from pydantic import ValidationError
+
+    if not isinstance(error, (ValidationError, json.JSONDecodeError)):
+        return []
+    project = Path(slug)
+    try:
+        raw = json.loads((project / "data.json").read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        return [f"line {e.lineno}, column {e.colno}: {e.msg}. The file is not valid JSON; "
+                "a trailing comma, a missing quote or a comment is the usual cause."]
+    except OSError:
+        return []
+    if not isinstance(raw, dict):
+        return ['The file must hold one object: {"meta": {...}, "scenes": [...], ...}.']
+    from .agent import _schema_errors
+
+    lines = []
+    for err in _schema_errors(raw, project):
+        found = f" (found {err['got']!r})" if "got" in err else ""
+        lines.append(f"{err['field']}: {err['message']}{found}")
+    return lines
 
 
 def _say_if_it_needs_the_network(result, how: str) -> None:
@@ -280,12 +323,18 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
         console.print(f"[red]{CROSS}[/red] Unsupported file type {path.suffix!r}. "
                       f"Use one of: {', '.join(sorted(_READERS))}.")
         sys.exit(1)
-    kwargs = {"sep": "\t"} if path.suffix.lower() == ".tsv" else {}
+    read_as: list[str] = []
     try:
-        df = getattr(pd, reader)(path, **kwargs)
+        if reader == "read_csv":
+            from .tables import read_delimited
+            df, read_as = read_delimited(path)
+        else:
+            df = getattr(pd, reader)(path)
     except Exception as e:  # pandas raises many types; surface the message
         console.print(f"[red]{CROSS}[/red] Could not read {escape(path.name)}: {escape(str(e))}")
         sys.exit(1)
+    for note in read_as:           # what was assumed about the file, before anything is drawn from it
+        console.print(escape(note), soft_wrap=True, highlight=False)
 
     slug = out or path.stem.lower().replace(" ", "-")
     if title is None:

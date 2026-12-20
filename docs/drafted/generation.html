@@ -167,7 +167,11 @@ body.story-mode--slides .progress-rail { display: none; }
     color-mix(in srgb, var(--bg) 80%, transparent));
 }
 .hero__inner {
-  position: relative;
+  /* Not positioned, so the scroll cue inside it is placed against the hero
+     and sits in its bottom corner. z-index (it is a grid item) keeps the
+     text above the hero background. */
+  position: static;
+  z-index: 1;
   max-width: 50rem;
   text-align: left;
 }
@@ -198,19 +202,22 @@ body.story-mode--slides .progress-rail { display: none; }
 .hero__byline {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   display: flex;
   gap: 1rem;
   align-items: center;
 }
-.hero__byline > * + *::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
+/* The dot sits between an author and a date. With only one of them (a
+   zero-config draft has a date and no author) there is nothing to separate. */
+.hero__byline > :empty { display: none; }
+.hero__byline > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
 .hero__scrollcue {
   position: absolute;
   bottom: 2rem; left: 1.5rem;
   display: flex; align-items: center; gap: 0.5rem;
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   letter-spacing: 0.14em; text-transform: uppercase;
   animation: cue 2.4s ease-in-out infinite;
 }
@@ -226,8 +233,12 @@ body.story-mode--slides .progress-rail { display: none; }
 .scene { padding: 0 1.5rem; }
 
 /* Simple scene: a single chart-driven moment, centered column. */
+/* width:100% matters: .story is a column flexbox, and auto side margins
+   make a flex item shrink to fit its content, so without it a scene was only
+   as wide as its headline and a short one got a 300 px chart (#48). */
 .scene--simple {
   max-width: 56rem;
+  width: 100%;
   margin: 0 auto;
 }
 .scene--simple h2 {
@@ -261,8 +272,8 @@ body.story-mode--slides .progress-rail { display: none; }
 /* Per-scene width modifiers (set via Scene.width in data.json).
    Override the default ~56rem max-width of simple scenes (and any other
    width-respecting scene kind). */
-.scene--w-narrow { max-width: 36rem; margin: 0 auto; }
-.scene--w-wide   { max-width: 78rem; margin: 0 auto; }
+.scene--w-narrow { max-width: 36rem; width: 100%; margin: 0 auto; }
+.scene--w-wide   { max-width: 78rem; width: 100%; margin: 0 auto; }
 .scene--w-full {
   max-width: none;
   margin: 0;
@@ -271,14 +282,23 @@ body.story-mode--slides .progress-rail { display: none; }
   width: 100%;
 }
 
+/* One long word (a German compound, a URL) must wrap inside its column, not
+   widen it: the scrolly grid uses minmax(0, 1fr) so the text column can't
+   push the chart off its half, and prose breaks a word only when it doesn't
+   fit (#41). */
+h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
+  overflow-wrap: anywhere;
+}
+
 /* Scrollytelling: sticky graphic + stepping text */
 .scene--scrolly {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4rem;
   align-items: start;
   max-width: 80rem;
+  width: 100%;                /* fill the column, not shrink to the text (#48) */
   margin: 0 auto;
 }
 .scene--scrolly .scene__graphic {
@@ -351,6 +371,63 @@ body.story-mode--slides .progress-rail { display: none; }
   text-wrap: pretty;
 }
 
+/* Figure scenes (#77): the author's own picture (a matplotlib figure, an SVG
+   or PNG file), inlined by `dstory bundle`. It is shown at the size it was
+   drawn, never larger, and scales down to the column; a deck scales it up to
+   the slide. --figure-ink and --figure-bg are what the theme restyle maps
+   black and white to: the ink and the surface the chart sits on. */
+.figure {
+  --figure-ink: var(--ink);
+  --figure-bg: var(--bg-elev);
+  display: block;
+  width: 100%;
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  margin: 0 auto;
+}
+svg.figure { overflow: visible; }
+svg.figure--ink { fill: var(--figure-ink); }
+svg.figure--fonts text, svg.figure--fonts tspan { font-family: var(--font-body) !important; }
+/* A PNG or JPEG is shown at its own pixel size, never stretched past it. */
+img.figure { width: auto; object-fit: contain; }
+.scene--scrolly .scene__graphic > .figure {
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  max-height: 100%;
+}
+.scene__pin > .figure { --figure-bg: var(--bg); max-height: 90vh; padding: 0 1.5rem; }
+.scene__bleedbg > .figure {
+  --figure-ink: var(--ink-invert);
+  --figure-bg: var(--bg-deep);
+  width: 100%; height: 100%; max-width: none;
+  object-fit: cover;
+  opacity: 0.4;                 /* the headline is read over it */
+}
+/* A card of fixed height gives its one row that height, so a tall figure is
+   fitted to the card and not to its own width. */
+.scene--scrolly .scene__graphic:has(> .figure),
+body.story-mode--slides .scene--pinned > .scene__pin:has(> .figure) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A second drawing for phones: {"src": ..., "narrow": ...}. */
+.figure--narrow { display: none; }
+@media (max-width: 560px) {
+  .figure--wide { display: none; }
+  .figure--narrow { display: block; }
+}
+body.story-mode--slides .scene .figure { max-width: 100%; }
+body.story-mode--slides .scene--simple .scene__graphic > img.figure {
+  flex: 1 1 0; min-height: 0; width: 100%; height: auto;
+}
+body.story-mode--slides .scene--scrolly .scene__graphic > .figure { width: 100%; height: 100%; }
+/* In a custom scene the figure is never taller than the screen or the slide. */
+.scene--custom > .figure { max-height: 100vh; }
+body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100%; }
+/* A pinned figure takes the room the slide leaves under its headline. */
+body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
+body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
+
 /* Full-bleed cinematic */
 .scene--bleed {
   min-height: 100vh;
@@ -406,11 +483,14 @@ body.story-mode--slides .progress-rail { display: none; }
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
-/* Source line under each scene with data */
+/* Source line under each scene with data. Small text is set in --ink-soft:
+   --ink-faint is for rules and marks, and is under 4.5:1 on the page
+   background in most themes (WCAG 1.4.3). The same holds for the byline,
+   the scroll cue and the credits. */
 .scene__source {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 1.5rem 0 0;
 }
 
@@ -428,17 +508,18 @@ body.story-mode--slides .progress-rail { display: none; }
 .outro__credits {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 0;
 }
 
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
-  .scene--scrolly { grid-template-columns: 1fr; gap: 0; }
+  .scene--scrolly { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .scene--scrolly .scene__graphic { height: 60vh; top: 18vh; }
   .scene--scrolly .step { min-height: 70vh; padding: 6vh 0; }
   .hero__headline { font-size: var(--step-3); }
   .hero { padding: 3rem 1.25rem; }
+  .hero__scrollcue { bottom: 1.25rem; left: 1.25rem; }
 }
 
 /* ---------- slides mode (meta.mode === "slides") ---------- */
@@ -483,7 +564,7 @@ body.story-mode--slides .hero__scrollcue { display: none; }
    the active step's text panel is visible. The chart is no longer sticky. */
 body.story-mode--slides .scene--scrolly {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 4rem;
   padding: 4rem 3rem 6rem;
@@ -554,7 +635,32 @@ body.story-mode--slides .scene--simple .scene__graphic > svg {
 }
 body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 auto; }
 
-/* Shown in a Vizzu mount when the library can't load (offline bundle). */
+/* Slides on a phone (#36): two columns left a 66 px chart on a 390 px
+   screen. Stack chart over text, as scroll mode does, and trim the desktop
+   padding; the chart takes the height the text leaves. */
+@media (max-width: 720px) {
+  body.story-mode--slides .scene--scrolly {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 1.25rem 1rem 5.5rem;
+  }
+  body.story-mode--slides .scene--scrolly .scene__graphic {
+    flex: 1 1 0;
+    min-height: 40vh;
+    height: auto;
+    max-height: none;
+  }
+  body.story-mode--slides .scene--scrolly .scene__text,
+  body.story-mode--slides .scene--scrolly .scene__source { flex: 0 0 auto; }
+  body.story-mode--slides .scene--scrolly .scene__lede { padding: 0 0 0.5rem; }
+  body.story-mode--slides .scene--simple { padding: 2rem 1rem 5.5rem; }
+  body.story-mode--slides .scene--pinned > .scene__lede { padding: 1.5rem 1rem 0; }
+}
+
+/* Shown in a Vizzu mount when the library can't load (offline, not built
+   with --vendor). */
 .scene__fallback {
   margin: auto;
   max-width: 42ch;
@@ -562,6 +668,10 @@ body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 a
   color: var(--ink-soft);
   text-align: center;
 }
+/* The same words while the library is still loading: held back for a
+   moment, so a normal load never flashes text before the chart. */
+.scene__fallback--waiting { animation: fallback-in 0.01s linear 0.7s both; }
+@keyframes fallback-in { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Bleed in slides mode is already viewport-filling; just no extra padding. */
 body.story-mode--slides .scene--bleed { padding: 0; }
@@ -635,7 +745,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Solar and wind filled the gap coal left", "subtitle": "", "deck": "", "author": "", "published": "2026-11-13", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative generation by source (synthetic data)"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total gwh rose 29% between 2015 and 2024", "value": 29.2683, "unit": "pct", "scene": "scene-opener"}, {"id": "c-trend-step", "text": "The sharpest move came in 2024, when it rose 3.9% from 2023.", "value": 3.9216, "unit": "pct", "scene": "scene-opener"}, {"id": "c-opener-lead", "text": "In 2024, Gas made up 38% of the total", "value": 0.377358, "scene": "scene-opener"}, {"id": "c-opener-next", "text": "Solar was next, at 23%.", "value": 0.226415, "scene": "scene-opener"}, {"id": "c-shift", "text": "Solar rose 12-fold between 2015 and 2024, the biggest shift of any source", "value": 1100.0, "unit": "pct", "scene": "scene-shift"}, {"id": "c-shift-contrast", "text": "Coal, by contrast, halved.", "value": -48.7805, "unit": "pct", "scene": "scene-shift"}], "scenes": [{"id": "scene-opener", "kind": "vizzu", "headline": "", "commentary": "", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "opener", "alt": "Animated chart of total gwh by year, 2015 to 2024, as bars stacked by source (from 820K to 1.1M), which then split into one line per source; in 2024 Gas is the largest part.", "width": "default", "chrome": true, "series": [{"name": "year", "type": "dimension"}, {"name": "source", "type": "dimension"}, {"name": "gwh", "type": "measure"}], "frames": [{"headline": "Total gwh rose 29% between 2015 and 2024", "commentary": "The sharpest move came in 2024, when it rose 3.9% from 2023.", "config": {"channels": {"x": "year", "y": ["source", "gwh"], "color": "source", "label": null}, "geometry": "rectangle"}}, {"headline": "In 2024, Gas made up 38% of the total", "commentary": "Solar was next, at 23%.", "config": {"channels": {"x": "year", "y": "gwh", "color": "source", "label": null}, "geometry": "line"}}]}, {"id": "scene-shift", "kind": "simple", "headline": "Solar rose 12-fold between 2015 and 2024, the biggest shift of any source", "commentary": "Coal, by contrast, halved.", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "shift", "alt": "Slope chart of gwh by source, 2015 versus 2024: Solar goes from 20K to 240K; Coal goes from 410K to 210K.", "width": "default", "chrome": true, "config": {"label": "source", "start": "start", "end": "end", "start_label": "2015", "end_label": "2024", "highlight": ["Solar", "Coal"], "format": ",.3~s"}}, {"id": "scene-race", "kind": "simple", "headline": "Gas overtook Coal to rank first by 2024", "commentary": "Coal led in 2015; Gas has held the top spot since 2019.", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "race", "alt": "Bump chart ranking each source by gwh from 2015 to 2024: Gas climbs from rank 2 to rank 1, and Coal slips from rank 1 to rank 3.", "width": "default", "chrome": true, "config": {"x": "year", "series": "source", "y": "gwh", "highlight": ["Gas"]}}], "datasets": {"opener": [{"year": "2015", "source": "Coal", "gwh": 410000}, {"year": "2015", "source": "Gas", "gwh": 300000}, {"year": "2015", "source": "Solar", "gwh": 20000}, {"year": "2015", "source": "Wind", "gwh": 90000}, {"year": "2016", "source": "Coal", "gwh": 400000}, {"year": "2016", "source": "Gas", "gwh": 310000}, {"year": "2016", "source": "Solar", "gwh": 28000}, {"year": "2016", "source": "Wind", "gwh": 100000}, {"year": "2017", "source": "Coal", "gwh": 380000}, {"year": "2017", "source": "Gas", "gwh": 330000}, {"year": "2017", "source": "Solar", "gwh": 40000}, {"year": "2017", "source": "Wind", "gwh": 115000}, {"year": "2018", "source": "Coal", "gwh": 350000}, {"year": "2018", "source": "Gas", "gwh": 340000}, {"year": "2018", "source": "Solar", "gwh": 55000}, {"year": "2018", "source": "Wind", "gwh": 130000}, {"year": "2019", "source": "Coal", "gwh": 330000}, {"year": "2019", "source": "Gas", "gwh": 360000}, {"year": "2019", "source": "Solar", "gwh": 75000}, {"year": "2019", "source": "Wind", "gwh": 140000}, {"year": "2020", "source": "Coal", "gwh": 300000}, {"year": "2020", "source": "Gas", "gwh": 370000}, {"year": "2020", "source": "Solar", "gwh": 100000}, {"year": "2020", "source": "Wind", "gwh": 155000}, {"year": "2021", "source": "Coal", "gwh": 280000}, {"year": "2021", "source": "Gas", "gwh": 380000}, {"year": "2021", "source": "Solar", "gwh": 130000}, {"year": "2021", "source": "Wind", "gwh": 170000}, {"year": "2022", "source": "Coal", "gwh": 250000}, {"year": "2022", "source": "Gas", "gwh": 390000}, {"year": "2022", "source": "Solar", "gwh": 165000}, {"year": "2022", "source": "Wind", "gwh": 180000}, {"year": "2023", "source": "Coal", "gwh": 230000}, {"year": "2023", "source": "Gas", "gwh": 395000}, {"year": "2023", "source": "Solar", "gwh": 200000}, {"year": "2023", "source": "Wind", "gwh": 195000}, {"year": "2024", "source": "Coal", "gwh": 210000}, {"year": "2024", "source": "Gas", "gwh": 400000}, {"year": "2024", "source": "Solar", "gwh": 240000}, {"year": "2024", "source": "Wind", "gwh": 210000}], "shift": [{"source": "Coal", "start": 410000, "end": 210000}, {"source": "Gas", "start": 300000, "end": 400000}, {"source": "Solar", "start": 20000, "end": 240000}, {"source": "Wind", "start": 90000, "end": 210000}], "race": [{"year": "2015", "source": "Coal", "gwh": 410000}, {"year": "2015", "source": "Gas", "gwh": 300000}, {"year": "2015", "source": "Solar", "gwh": 20000}, {"year": "2015", "source": "Wind", "gwh": 90000}, {"year": "2016", "source": "Coal", "gwh": 400000}, {"year": "2016", "source": "Gas", "gwh": 310000}, {"year": "2016", "source": "Solar", "gwh": 28000}, {"year": "2016", "source": "Wind", "gwh": 100000}, {"year": "2017", "source": "Coal", "gwh": 380000}, {"year": "2017", "source": "Gas", "gwh": 330000}, {"year": "2017", "source": "Solar", "gwh": 40000}, {"year": "2017", "source": "Wind", "gwh": 115000}, {"year": "2018", "source": "Coal", "gwh": 350000}, {"year": "2018", "source": "Gas", "gwh": 340000}, {"year": "2018", "source": "Solar", "gwh": 55000}, {"year": "2018", "source": "Wind", "gwh": 130000}, {"year": "2019", "source": "Coal", "gwh": 330000}, {"year": "2019", "source": "Gas", "gwh": 360000}, {"year": "2019", "source": "Solar", "gwh": 75000}, {"year": "2019", "source": "Wind", "gwh": 140000}, {"year": "2020", "source": "Coal", "gwh": 300000}, {"year": "2020", "source": "Gas", "gwh": 370000}, {"year": "2020", "source": "Solar", "gwh": 100000}, {"year": "2020", "source": "Wind", "gwh": 155000}, {"year": "2021", "source": "Coal", "gwh": 280000}, {"year": "2021", "source": "Gas", "gwh": 380000}, {"year": "2021", "source": "Solar", "gwh": 130000}, {"year": "2021", "source": "Wind", "gwh": 170000}, {"year": "2022", "source": "Coal", "gwh": 250000}, {"year": "2022", "source": "Gas", "gwh": 390000}, {"year": "2022", "source": "Solar", "gwh": 165000}, {"year": "2022", "source": "Wind", "gwh": 180000}, {"year": "2023", "source": "Coal", "gwh": 230000}, {"year": "2023", "source": "Gas", "gwh": 395000}, {"year": "2023", "source": "Solar", "gwh": 200000}, {"year": "2023", "source": "Wind", "gwh": 195000}, {"year": "2024", "source": "Coal", "gwh": 210000}, {"year": "2024", "source": "Gas", "gwh": 400000}, {"year": "2024", "source": "Solar", "gwh": 240000}, {"year": "2024", "source": "Wind", "gwh": 210000}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Solar and wind filled the gap coal left", "subtitle": "", "deck": "", "author": "", "published": "2026-12-20", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative generation by source (synthetic data)"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total gwh rose 29% between 2015 and 2024", "value": 29.2683, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "gwh", "where": {"year": "2024"}}, "before": {"sum": "gwh", "where": {"year": "2015"}}}}, {"id": "c-trend-step", "text": "The sharpest move came in 2024, when it rose 3.9% from 2023.", "value": 3.9216, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "gwh", "where": {"year": "2024"}}, "before": {"sum": "gwh", "where": {"year": "2023"}}}}, {"id": "c-opener-lead", "text": "In 2024, Gas made up 38% of the total", "value": 0.377358, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "gwh", "where": {"year": "2024", "source": "Gas"}}, "whole": {"sum": "gwh", "where": {"year": "2024"}}, "rank": {"by": "source", "is": 1}}}, {"id": "c-opener-next", "text": "Solar was next, at 23%.", "value": 0.226415, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "gwh", "where": {"year": "2024", "source": "Solar"}}, "whole": {"sum": "gwh", "where": {"year": "2024"}}, "rank": {"by": "source", "is": 2}}}, {"id": "c-shift", "text": "Solar rose 12-fold between 2015 and 2024, the biggest shift of any source", "value": 1100.0, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"source": "Solar"}}, "before": {"sum": "start", "where": {"source": "Solar"}}, "rank": {"by": "source", "is": 1}}}, {"id": "c-shift-contrast", "text": "Coal, by contrast, halved.", "value": -48.7805, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"source": "Coal"}}, "before": {"sum": "start", "where": {"source": "Coal"}}}}], "scenes": [{"id": "scene-opener", "kind": "vizzu", "headline": "", "commentary": "", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "opener", "alt": "Animated chart of total gwh by year, 2015 to 2024, as bars stacked by source (from 820K to 1.1M), which then split into one line per source; in 2024 Gas is the largest part.", "width": "default", "chrome": true, "series": [{"name": "year", "type": "dimension"}, {"name": "source", "type": "dimension"}, {"name": "gwh", "type": "measure"}], "frames": [{"headline": "Total gwh rose 29% between 2015 and 2024", "commentary": "The sharpest move came in 2024, when it rose 3.9% from 2023.", "config": {"channels": {"x": "year", "y": ["source", "gwh"], "color": "source", "label": null}, "geometry": "rectangle"}}, {"headline": "In 2024, Gas made up 38% of the total", "commentary": "Solar was next, at 23%.", "config": {"channels": {"x": "year", "y": "gwh", "color": "source", "label": null}, "geometry": "line"}}]}, {"id": "scene-shift", "kind": "simple", "headline": "Solar rose 12-fold between 2015 and 2024, the biggest shift of any source", "commentary": "Coal, by contrast, halved.", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "shift", "alt": "Slope chart of gwh by source, 2015 versus 2024: Solar goes from 20K to 240K; Coal goes from 410K to 210K.", "width": "default", "chrome": true, "config": {"label": "source", "start": "start", "end": "end", "start_label": "2015", "end_label": "2024", "highlight": ["Solar", "Coal"], "format": ",.3~s"}}, {"id": "scene-race", "kind": "simple", "headline": "Gas overtook Coal to rank first by 2024", "commentary": "Coal led in 2015; Gas has held the top spot since 2019.", "source_line": "Source: Illustrative generation by source (synthetic data).", "dataset": "race", "alt": "Bump chart ranking each source by gwh from 2015 to 2024: Gas climbs from rank 2 to rank 1, and Coal slips from rank 1 to rank 3.", "width": "default", "chrome": true, "config": {"x": "year", "series": "source", "y": "gwh", "highlight": ["Gas"]}}], "datasets": {"opener": [{"year": "2015", "source": "Coal", "gwh": 410000}, {"year": "2015", "source": "Gas", "gwh": 300000}, {"year": "2015", "source": "Solar", "gwh": 20000}, {"year": "2015", "source": "Wind", "gwh": 90000}, {"year": "2016", "source": "Coal", "gwh": 400000}, {"year": "2016", "source": "Gas", "gwh": 310000}, {"year": "2016", "source": "Solar", "gwh": 28000}, {"year": "2016", "source": "Wind", "gwh": 100000}, {"year": "2017", "source": "Coal", "gwh": 380000}, {"year": "2017", "source": "Gas", "gwh": 330000}, {"year": "2017", "source": "Solar", "gwh": 40000}, {"year": "2017", "source": "Wind", "gwh": 115000}, {"year": "2018", "source": "Coal", "gwh": 350000}, {"year": "2018", "source": "Gas", "gwh": 340000}, {"year": "2018", "source": "Solar", "gwh": 55000}, {"year": "2018", "source": "Wind", "gwh": 130000}, {"year": "2019", "source": "Coal", "gwh": 330000}, {"year": "2019", "source": "Gas", "gwh": 360000}, {"year": "2019", "source": "Solar", "gwh": 75000}, {"year": "2019", "source": "Wind", "gwh": 140000}, {"year": "2020", "source": "Coal", "gwh": 300000}, {"year": "2020", "source": "Gas", "gwh": 370000}, {"year": "2020", "source": "Solar", "gwh": 100000}, {"year": "2020", "source": "Wind", "gwh": 155000}, {"year": "2021", "source": "Coal", "gwh": 280000}, {"year": "2021", "source": "Gas", "gwh": 380000}, {"year": "2021", "source": "Solar", "gwh": 130000}, {"year": "2021", "source": "Wind", "gwh": 170000}, {"year": "2022", "source": "Coal", "gwh": 250000}, {"year": "2022", "source": "Gas", "gwh": 390000}, {"year": "2022", "source": "Solar", "gwh": 165000}, {"year": "2022", "source": "Wind", "gwh": 180000}, {"year": "2023", "source": "Coal", "gwh": 230000}, {"year": "2023", "source": "Gas", "gwh": 395000}, {"year": "2023", "source": "Solar", "gwh": 200000}, {"year": "2023", "source": "Wind", "gwh": 195000}, {"year": "2024", "source": "Coal", "gwh": 210000}, {"year": "2024", "source": "Gas", "gwh": 400000}, {"year": "2024", "source": "Solar", "gwh": 240000}, {"year": "2024", "source": "Wind", "gwh": 210000}], "shift": [{"source": "Coal", "start": 410000, "end": 210000}, {"source": "Gas", "start": 300000, "end": 400000}, {"source": "Solar", "start": 20000, "end": 240000}, {"source": "Wind", "start": 90000, "end": 210000}], "race": [{"year": "2015", "source": "Coal", "gwh": 410000}, {"year": "2015", "source": "Gas", "gwh": 300000}, {"year": "2015", "source": "Solar", "gwh": 20000}, {"year": "2015", "source": "Wind", "gwh": 90000}, {"year": "2016", "source": "Coal", "gwh": 400000}, {"year": "2016", "source": "Gas", "gwh": 310000}, {"year": "2016", "source": "Solar", "gwh": 28000}, {"year": "2016", "source": "Wind", "gwh": 100000}, {"year": "2017", "source": "Coal", "gwh": 380000}, {"year": "2017", "source": "Gas", "gwh": 330000}, {"year": "2017", "source": "Solar", "gwh": 40000}, {"year": "2017", "source": "Wind", "gwh": 115000}, {"year": "2018", "source": "Coal", "gwh": 350000}, {"year": "2018", "source": "Gas", "gwh": 340000}, {"year": "2018", "source": "Solar", "gwh": 55000}, {"year": "2018", "source": "Wind", "gwh": 130000}, {"year": "2019", "source": "Coal", "gwh": 330000}, {"year": "2019", "source": "Gas", "gwh": 360000}, {"year": "2019", "source": "Solar", "gwh": 75000}, {"year": "2019", "source": "Wind", "gwh": 140000}, {"year": "2020", "source": "Coal", "gwh": 300000}, {"year": "2020", "source": "Gas", "gwh": 370000}, {"year": "2020", "source": "Solar", "gwh": 100000}, {"year": "2020", "source": "Wind", "gwh": 155000}, {"year": "2021", "source": "Coal", "gwh": 280000}, {"year": "2021", "source": "Gas", "gwh": 380000}, {"year": "2021", "source": "Solar", "gwh": 130000}, {"year": "2021", "source": "Wind", "gwh": 170000}, {"year": "2022", "source": "Coal", "gwh": 250000}, {"year": "2022", "source": "Gas", "gwh": 390000}, {"year": "2022", "source": "Solar", "gwh": 165000}, {"year": "2022", "source": "Wind", "gwh": 180000}, {"year": "2023", "source": "Coal", "gwh": 230000}, {"year": "2023", "source": "Gas", "gwh": 395000}, {"year": "2023", "source": "Solar", "gwh": 200000}, {"year": "2023", "source": "Wind", "gwh": 195000}, {"year": "2024", "source": "Coal", "gwh": 210000}, {"year": "2024", "source": "Gas", "gwh": 400000}, {"year": "2024", "source": "Solar", "gwh": 240000}, {"year": "2024", "source": "Wind", "gwh": 210000}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -706,6 +816,10 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 .scene-data__all { display: block; margin-top: 0.6rem; }
 .scene--scrolly > .scene-tools, .scene--pinned > .scene-tools { grid-column: 1 / -1; }
 .scene--pinned > .scene-tools { padding: 0 1.5rem; }
+/* After a sticky-chart scene (#54): out of the sticky track, so a click
+   or tap reaches it. Aligned with the scene's own column. */
+.scene-tools--after { box-sizing: border-box; max-width: 80rem; margin: 0.75rem auto 0; }
+.scene-tools--after-pinned { max-width: 56rem; padding: 0 1.5rem; }
 
 /* Slides: a small "Data" tab in the slide's corner; open, it floats above
    the chart. Press "t" to toggle it. */
@@ -785,6 +899,201 @@ body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh
 .scene-listen[aria-pressed="true"] { color: var(--accent, currentColor); }
 .scene-listen:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
 @media print { .scene-listen { display: none; } }
+
+</style>
+<style data-dstory="receipts">
+/* dstory receipts (see receipts.js): a figure a claim backs is a quiet link,
+   and its proof opens in a panel. Colours come from the theme. */
+.receipt-link {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 2px;
+  text-decoration: underline dotted;
+  text-decoration-thickness: max(1px, 0.06em);
+  text-underline-offset: 0.2em;
+  text-decoration-color: color-mix(in srgb, currentColor 60%, transparent);
+}
+.receipt-link:hover, .receipt-link[aria-expanded="true"] {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent, currentColor);
+}
+.receipt-link:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
+
+dialog.receipt {
+  box-sizing: border-box;
+  width: min(36rem, calc(100vw - 2rem));
+  max-width: none;
+  max-height: min(86vh, 46rem);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--rule, currentColor) 70%, transparent);
+  border-radius: 8px;
+  background: var(--bg-elev, var(--bg, Canvas));
+  color: var(--ink, CanvasText);
+  font-family: var(--font-body, system-ui, sans-serif);
+  font-size: 1rem;
+  line-height: 1.5;
+  text-align: start;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.3);
+}
+dialog.receipt::backdrop { background: rgba(0, 0, 0, 0.4); }
+.receipt__inner {
+  box-sizing: border-box;
+  max-height: min(86vh, 46rem);
+  overflow: auto;
+  padding: 1.25rem 1.5rem 1.25rem;
+}
+.receipt__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.receipt__title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 1.2rem;
+  line-height: 1.25;
+  font-weight: 600;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.receipt__title:focus { outline: none; }
+.receipt__close {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin: -0.4rem -0.6rem 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.receipt__close:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.receipt__close:focus-visible, .receipt__show:focus-visible, .receipt__scroll:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 2px;
+}
+.receipt__said {
+  margin: 0.9rem 0 0;
+  padding: 0 0 0 0.9rem;
+  border-inline-start: 3px solid var(--accent, currentColor);
+  font-size: 1rem;
+  color: inherit;
+}
+.receipt__said mark {
+  padding: 0 0.15em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent, currentColor) 24%, transparent);
+  color: inherit;
+  font-weight: 600;
+}
+.receipt__label {
+  margin: 1.1rem 0 0.35rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: inherit;
+  opacity: 0.8;
+}
+.receipt__sum { margin: 0; }
+.receipt__sum > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule, currentColor) 60%, transparent);
+}
+.receipt__sum dt { display: flex; align-items: baseline; min-width: 0; }
+.receipt__what { min-width: 0; overflow-wrap: anywhere; }
+.receipt__sum dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+.receipt__role {
+  flex: none;
+  width: 3.6rem;
+  margin-inline-end: 0.5rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.8rem;
+  opacity: 0.8;
+}
+.receipt__equation {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.receipt__check {
+  margin: 0.9rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.receipt__check--bad { outline: 2px solid currentColor; }
+.receipt__tick { font-weight: 700; }
+.receipt__note, .receipt__foot, .receipt__more { margin: 0.6rem 0 0; font-size: 0.85rem; opacity: 0.85; }
+.receipt__scroll { margin-top: 1rem; max-height: 16rem; overflow: auto; }
+.receipt__rows {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.receipt__rows caption {
+  caption-side: top;
+  padding: 0 0 0.35rem;
+  text-align: start;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.receipt__rows th, .receipt__rows td {
+  padding: 0.3rem 1rem 0.3rem 0.35rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule, currentColor) 60%, transparent);
+  text-align: start;
+  white-space: nowrap;
+  color: inherit;
+}
+.receipt__rows tbody th { font-weight: 400; }
+.receipt__rows .num { text-align: end; }
+.receipt__used, .scene-data tr.is-receipt-row > * {
+  background: color-mix(in srgb, var(--accent, currentColor) 22%, transparent);
+}
+.receipt__used { font-weight: 700; }
+.receipt__actions { margin: 0.9rem 0 0; }
+.receipt__show {
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid var(--accent, currentColor);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* A phone: the panel is a sheet at the bottom of the screen. */
+@media (max-width: 640px) {
+  dialog.receipt {
+    width: 100vw;
+    max-height: 82vh;
+    margin: auto 0 0;
+    border-width: 1px 0 0;
+    border-radius: 12px 12px 0 0;
+  }
+  .receipt__inner { max-height: 82vh; padding: 1rem 1.1rem 1.25rem; }
+}
+
+@media print {
+  .receipt-link { text-decoration: none; }
+  dialog.receipt { display: none; }
+}
 
 </style>
 <meta property="og:title" content="Solar and wind filled the gap coal left">
@@ -893,7 +1202,66 @@ const inView  = (target, fn, opts) =>
 function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
-window.STORY = { register };
+
+// ---------- figure scenes (#77) ----------
+// scene.figure names a picture of the author's own: a matplotlib figure saved
+// as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
+// second drawing for phones). `dstory bundle` inlines it as an inert
+// <template data-dstory-figure="scene-id">, cleaned and restyled to the theme;
+// this puts it into the scene's mount. In dev mode (`dstory preview`) there is
+// no template, so the file is fetched from the project and shown as drawn.
+// A scene script of your own can call window.STORY.figure(mount, scene) and
+// then draw on top of it.
+function mountFigure(mount, scene) {
+  if (!mount || !scene || !scene.figure) return null;
+  const cover = scene.kind === "bleed";   // a bleed figure fills the scene
+  const fit = (node) => {
+    if (cover && node.tagName.toLowerCase() === "svg") {
+      node.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    }
+    return node;
+  };
+  const tpl = Array.from(document.querySelectorAll("template[data-dstory-figure]"))
+    .find(t => t.getAttribute("data-dstory-figure") === scene.id);
+  if (tpl) {
+    const nodes = Array.from(tpl.content.cloneNode(true).children).map(fit);
+    mount.append(...nodes);
+    return nodes[0] || null;
+  }
+  const spec = typeof scene.figure === "string" ? { src: scene.figure } : scene.figure;
+  const fallback = () => {
+    if (scene.alt && !mount.childElementCount) {
+      mount.append(el("p", { class: "scene__fallback" }, scene.alt));
+    }
+  };
+  for (const [key, variant] of [["src", spec.narrow ? "wide" : ""], ["narrow", "narrow"]]) {
+    const src = spec[key];
+    if (typeof src !== "string" || !src) continue;
+    const cls = "figure" + (variant ? ` figure--${variant}` : "");
+    if (!/\.svg$/i.test(src)) {
+      mount.append(el("img", { class: cls, src, alt: scene.alt || "", "data-figure": scene.id }));
+      continue;
+    }
+    fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(text => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (!svg || svg.tagName.toLowerCase() !== "svg") throw new Error("not an SVG");
+      svg.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+      const w = parseFloat(svg.getAttribute("width")), h = parseFloat(svg.getAttribute("height"));
+      if (!svg.getAttribute("viewBox") && w > 0 && h > 0) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      if (w > 0) svg.style.setProperty("--figure-w", `${/pt\s*$/.test(svg.getAttribute("width")) ? w * 4 / 3 : w}px`);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.setAttribute("class", cls);
+      svg.setAttribute("data-figure", scene.id);
+      mount.append(fit(document.importNode(svg, true)));
+    }).catch(err => {
+      console.warn(`[dstory] figure "${src}" for scene "${scene.id}" could not be shown:`, err?.message || err);
+      fallback();
+    });
+  }
+  return null;
+}
+window.STORY = { register, figure: mountFigure };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -957,9 +1325,19 @@ function renderHero(meta) {
 function renderSources(sources = [], meta = {}) {
   const ul = document.getElementById("sources");
   if (!ul) return;
-  ul.replaceChildren(...sources.map(s => {
+  // A source may be a plain string: it is the name, and a bare web address
+  // is the link as well (#83).
+  const list = (Array.isArray(sources) ? sources : [sources]).filter(s => s != null && s !== "");
+  ul.replaceChildren(...list.map(src => {
+    const s = typeof src === "string"
+      ? (/^https?:\/\/\S+$/i.test(src.trim()) ? { name: src.trim(), url: src.trim() } : { name: src.trim() })
+      : src;
     const li = el("li");
-    if (s.url) {
+    // Only http(s), mailto or a relative link: never javascript: or data: (#44).
+    // Browsers drop tabs/newlines anywhere and leading controls, as here.
+    const bare = String(s.url || "").replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+/, "");
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(bare);
+    if (s.url && (!scheme || /^(https?|mailto)$/i.test(scheme[1]))) {
       li.append(el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.name));
       if (s.accessed) li.append(el("span", { class: "outro__accessed" }, ` · accessed ${s.accessed}`));
     } else {
@@ -971,6 +1349,12 @@ function renderSources(sources = [], meta = {}) {
   const pub = document.getElementById("credits-published");
   if (author) author.textContent = meta.author || "";
   if (pub) pub.textContent = meta.published || "";
+  // index.html puts a "·" between the two. Keep it only when both are there,
+  // and drop the whole line when neither is.
+  const sep = author && author.nextSibling;
+  if (sep && sep.nodeType === 3) sep.textContent = meta.author && meta.published ? " · " : " ";
+  const line = (author || pub) && (author || pub).closest(".outro__credits");
+  if (line) line.style.display = meta.author || meta.published ? "" : "none";
 }
 
 function buildScene(scene) {
@@ -1250,18 +1634,71 @@ function buildVizzuStyle() {
   };
 }
 
+// Vizzu writes a label under every category on the x axis and turns the
+// labels when they are tight. With many periods on a phone that is not
+// enough: thirteen years in 140 px run into each other (#86). So a label
+// that would touch the last one drawn is skipped, which leaves every second
+// or third year, as an axis drawn by hand would have. The labels' boxes
+// come from Vizzu's own draw events, so an author's label style (a steeper
+// angle, a smaller size) is measured as drawn. The mount records what was
+// drawn as data-axis-labels="7/13".
+function thinAxisLabels(chart, mount) {
+  let last = null, lineY = null, drawn = 0, total = 0;
+  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  chart.on("plot-axis-label-draw", (event) => {
+    try {
+      if (event.target?.parent?.id !== "x") return;
+      const outer = event.detail?.outerRect, inner = event.detail?.innerRect;
+      const t = outer?.transform;
+      if (!t || !inner?.size || !outer.size) return;
+      const cos = t[0][0], sin = t[1][0], y = t[1][2];
+      if (lineY === null) lineY = y;
+      if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
+      total++;
+      const flat = Math.abs(sin) < 0.05;
+      const w = inner.size.x, h = inner.size.y;
+      // Flat labels are compared by their centres, turned ones by where they start.
+      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
+      if (last) {
+        const gap = Math.abs(at - last.at);
+        const need = flat ? (w + last.w) / 2 + 4
+          : Math.min((h + 2) / Math.abs(sin),
+                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
+        if (gap < need) { event.preventDefault(); return; }
+      }
+      last = { at, w };
+      drawn++;
+    } catch (_) { /* a Vizzu build with other event details: draw every label */ }
+  });
+  chart.on("draw-complete", () => {
+    const said = total ? `${drawn}/${total}` : "";
+    if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+  });
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
+  // Words, never an empty box: the chart's description stands in while the
+  // library loads, and stays when it cannot (offline, not built with
+  // --vendor). It is in the page from the first moment, so a deck opened
+  // offline has it on the scene's first slide too (#30); the stylesheet
+  // keeps it out of sight for the first instants, so a normal load shows
+  // no flash of text before the chart.
+  const waitingMount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  let waiting = null;
+  if (!window.Vizzu && waitingMount && scene.alt && !waitingMount.childElementCount) {
+    waiting = el("p", { class: "scene__fallback scene__fallback--waiting" }, scene.alt);
+    waitingMount.append(waiting);
+  }
   const Vizzu = await waitForVizzu();
   if (!Vizzu) {
     console.warn("Vizzu not available — scene", scene.id, "will be inert.");
-    // Degrade to words, not an empty box: show the chart's description.
-    const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
-    if (mount && scene.alt && !mount.childElementCount) {
-      mount.append(el("p", { class: "scene__fallback" },
-        `${scene.alt} (The animated chart needs an internet connection.)`));
+    if (waiting) {
+      waiting.classList.remove("scene__fallback--waiting");
+      waiting.textContent = `${scene.alt} (The animated chart needs an internet connection.)`;
     }
     return null;
   }
+  if (waiting) waiting.remove();
   const records = data.datasets?.[scene.dataset];
   if (!Array.isArray(records) || records.length === 0) {
     console.warn("Vizzu scene", scene.id, "missing dataset:", scene.dataset);
@@ -1286,6 +1723,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   const userStyle  = scene.style || {};
 
   await chart.initializing;
+  try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -1530,6 +1968,13 @@ async function init() {
     return { node, scene: s, ctrl: null };
   });
 
+  // A figure scene with no script of its own is drawn by the figure itself.
+  for (const s of data.scenes || []) {
+    if (s && s.figure && !SCENE_RENDERERS[s.id]) {
+      SCENE_RENDERERS[s.id] = (mount, _data, scene) => { mountFigure(mount, scene); return null; };
+    }
+  }
+
   // Wait one frame so layout settles before activating renderers.
   // We use setTimeout(16) rather than requestAnimationFrame because rAF can
   // be starved on very long pages (>10k px) when other scripts (e.g. Vizzu
@@ -1608,14 +2053,100 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
     .filter(d => d.label != null && !isNaN(d.start) && !isNaN(d.end));
   if (!rows.length) { console.warn("[slope-chart] empty dataset:", scene.dataset); return null; }
 
-  const W = 720, H = Math.max(360, rows.length * 44 + 96);
-  const margin = { top: 48, right: 170, bottom: 24, left: 170 };
-  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
+  // Long category names (#60): margins are sized from the measured labels,
+  // up to a cap; a label still too long ends in "…" with the full name in a
+  // <title>. Measured in SVG units; falls back to an estimate while hidden.
+  // Annotations are 11px monospace: 0.6em a character. The larger of that and
+  // the measured width holds even before the web font has loaded.
+  const MONO = 6.7;
+  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  function measure(svgSel, texts, weight) {
+    const t = svgSel.append("text").attr("class", "annotation")
+      .attr("font-weight", weight || 400).attr("x", -9999).attr("y", -9999);
+    const out = texts.map(s => { t.text(s); return textLen(t.node()); });
+    t.remove();
+    return out.length ? Math.max(...out) : 0;
+  }
+  // build(name) makes the label text; only the name part is shortened.
+  // Fit again once the web fonts load: the fallback font measures differently.
+  // side is "left" or "right": the label's margin. A label that does not fit
+  // first widens the chart's viewBox on its side, up to MAX_SIDE, so a font
+  // that loads wider than it measured never cuts a name that fits (#64);
+  // only past the cap is the name shortened.
+  const extra = { left: 0, right: 0 };
+  function fitText(sel, side, name, build) {
+    const room = () => margin[side] - 18 + extra[side];   // 10 gap + 4 edge + 4 slack
+    const run = () => sel.each(function (d) {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;              // also drops an old <title>
+      const need = textLen(this) - room();
+      if (need <= 0) return;
+      const grow = Math.min(need + 2, MAX_SIDE - margin[side] - extra[side]);
+      if (grow > 0) {
+        extra[side] += grow;
+        svg.attr("viewBox", `${-extra.left} 0 ${W + extra.left + extra.right} ${H}`);
+      }
+      if (textLen(this) <= room()) return;
+      const full = String(name(d));
+      let s = full;
+      while (s.length > 1 && textLen(this) > room()) {
+        s = s.slice(0, -1);
+        this.textContent = build(d, s.trimEnd() + "…");
+      }
+      d3.select(this).append("title").text(this.__whole);
+    });
+    run();
+    // "loaded" can be read before a web font has started to load, and a font
+    // can swap in without an event reaching us: refit on every font load and
+    // whenever a label's box changes size (#64). A refit that changes nothing
+    // ends where it started, so the observer does not loop.
+    if (document.fonts) {
+      document.fonts.ready.then(run);
+      document.fonts.addEventListener("loadingdone", run);
+    }
+    if (typeof ResizeObserver === "function") {
+      const sig = () => sel.nodes().map(n => Math.round(textLen(n))).join("|");
+      let last = null;
+      const ro = new ResizeObserver(() => {
+        if (sig() !== last) { run(); last = sig(); }
+      });
+      sel.each(function () { ro.observe(this); });
+    }
+  }
+
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.max(360, rows.length * 44 + 96);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+  // On a narrow drawing (a phone) the names are printed once, on the right,
+  // and the left shows only the values: two columns of names left a sliver
+  // for the slopes (#68).
+  const NARROW = W < 480;
+  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.3 : 0.4));
+  // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
+  // + 2, so a label that measured as fitting is never shortened (#64).
+  const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(NARROW ? 36 : 80,
+    Math.ceil(measure(svg, texts, wt)) + 20));
+  const margin = { top: 48, bottom: 24,
+                   left: NARROW ? side(rows.map(d => fmt(d.start)), highlight.size ? 600 : 400)
+                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), highlight.size ? 600 : 400),
+                   right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const y = d3.scaleLinear()
@@ -1632,9 +2163,13 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
       .attr("text-anchor", "middle").attr("font-weight", 600).text(name);
   }
 
-  const color = d => highlight.size === 0 || highlight.has(d.label)
-    ? "var(--accent)" : "var(--ink-faint)";
-  const emphasis = d => highlight.size === 0 || highlight.has(d.label) ? 1 : 0.55;
+  const lit = d => highlight.size === 0 || highlight.has(d.label);
+  const color = d => lit(d) ? "var(--accent)" : "var(--ink-faint)";
+  // Only the lines and dots of the other series are muted. Their labels stay
+  // at full opacity in --ink-soft: at 55% a label was under 3:1 against the
+  // card, and a label nobody can read is not a label (#90). The highlighted
+  // series keeps the accent and the heavier weight, so it still stands out.
+  const emphasis = d => lit(d) ? 1 : 0.55;
 
   // Dodge label rows that would overlap (greedy pass, preserves order).
   function dodge(values, gap) {
@@ -1664,13 +2199,17 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
 
   slope.append("text").attr("class", "annotation")
     .attr("x", -10).attr("y", (d, i) => startLabelY[i]).attr("dy", "0.32em")
-    .attr("text-anchor", "end").attr("opacity", emphasis)
-    .text(d => `${d.label}  ${fmt(d.start)}`);
-  slope.append("text").attr("class", "annotation annotation--strong")
+    .attr("text-anchor", "end")
+    .attr("font-weight", d => highlight.size && lit(d) ? 600 : 400)
+    .text(d => NARROW ? fmt(d.start) : `${d.label}  ${fmt(d.start)}`)
+    .call(sel => NARROW ? sel
+      : fitText(sel, "left", d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
+  slope.append("text").attr("class", d => lit(d) ? "annotation annotation--strong" : "annotation")
     .attr("x", w + 10).attr("y", (d, i) => endLabelY[i]).attr("dy", "0.32em")
-    .attr("fill", color).attr("opacity", 0)
+    .attr("opacity", 0)
     .text(d => `${fmt(d.end)}  ${d.label}`)
-    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", emphasis);
+    .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
+    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
   return null;
 });
@@ -1685,6 +2224,11 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
 // Rank is computed per period from <y> (1 = highest value).
 // scene.config (all optional):
 //   { "x": "period", "series": "name", "y": "value", "highlight": ["Python"] }
+// The palette has 7 colors. Without a highlight and with more than 7 series,
+// the 7 best-ranked in the last period keep their color and the rest are
+// drawn thin and grey (each still labeled), so no two lines share a color.
+//
+// Labels size their margins; a very long name ends in "…" (full name on hover).
 //
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
@@ -1708,29 +2252,143 @@ STORY.register("scene-race", function draw(mount, data, scene) {
   const bySeries = d3.group(raw, d => d.series);
   const nRanks = d3.max(raw, d => d.rank);
 
-  const W = 720, H = Math.max(320, nRanks * 44 + 80);
-  const margin = { top: 24, right: 130, bottom: 36, left: 130 };
-  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
 
+  // Long category names (#60): margins are sized from the measured labels,
+  // up to a cap; a label still too long ends in "…" with the full name in a
+  // <title>. Measured in SVG units; falls back to an estimate while hidden.
+  // Annotations are 11px monospace: 0.6em a character. The larger of that and
+  // the measured width holds even before the web font has loaded.
+  const MONO = 6.7;
+  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  function measure(svgSel, texts, weight) {
+    const t = svgSel.append("text").attr("class", "annotation")
+      .attr("font-weight", weight || 400).attr("x", -9999).attr("y", -9999);
+    const out = texts.map(s => { t.text(s); return textLen(t.node()); });
+    t.remove();
+    return out.length ? Math.max(...out) : 0;
+  }
+  // build(name) makes the label text; only the name part is shortened.
+  // Fit again once the web fonts load: the fallback font measures differently.
+  // side is "left" or "right": the label's margin. A label that does not fit
+  // first widens the chart's viewBox on its side, up to MAX_SIDE, so a font
+  // that loads wider than it measured never cuts a name that fits (#64);
+  // only past the cap is the name shortened.
+  const extra = { left: 0, right: 0 };
+  function fitText(sel, side, name, build) {
+    const room = () => margin[side] - 18 + extra[side];   // 10 gap + 4 edge + 4 slack
+    const run = () => sel.each(function (d) {
+      if (this.__whole == null) this.__whole = this.textContent;
+      this.textContent = this.__whole;              // also drops an old <title>
+      const need = textLen(this) - room();
+      if (need <= 0) return;
+      const grow = Math.min(need + 2, MAX_SIDE - margin[side] - extra[side]);
+      if (grow > 0) {
+        extra[side] += grow;
+        svg.attr("viewBox", `${-extra.left} 0 ${W + extra.left + extra.right} ${H}`);
+      }
+      if (textLen(this) <= room()) return;
+      const full = String(name(d));
+      let s = full;
+      while (s.length > 1 && textLen(this) > room()) {
+        s = s.slice(0, -1);
+        this.textContent = build(d, s.trimEnd() + "…");
+      }
+      d3.select(this).append("title").text(this.__whole);
+    });
+    run();
+    // "loaded" can be read before a web font has started to load, and a font
+    // can swap in without an event reaching us: refit on every font load and
+    // whenever a label's box changes size (#64). A refit that changes nothing
+    // ends where it started, so the observer does not loop.
+    if (document.fonts) {
+      document.fonts.ready.then(run);
+      document.fonts.addEventListener("loadingdone", run);
+    }
+    if (typeof ResizeObserver === "function") {
+      const sig = () => sel.nodes().map(n => Math.round(textLen(n))).join("|");
+      let last = null;
+      const ro = new ResizeObserver(() => {
+        if (sig() !== last) { run(); last = sig(); }
+      });
+      sel.each(function () { ro.observe(this); });
+    }
+  }
+
+  // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
+  // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
+  // than the desktop drawing, never narrower than the floor given.
+  const fitWidth = (full, min) => {
+    const inner = el => {
+      const cs = getComputedStyle(el);
+      return el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    };
+    // The mount's content box (the chart card pads it); an empty mount
+    // centred in a grid has no width yet: use its parent's.
+    const r = inner(mount) || (mount.parentElement ? inner(mount.parentElement) : 0);
+    return r > 0 ? Math.round(Math.max(min, Math.min(full, r))) : full;
+  };
+  const W = fitWidth(720, 260), H = Math.max(320, nRanks * 44 + 80);
   const svg = d3.select(mount).append("svg")
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
+  // On a narrow drawing (a phone) the names are printed once, on the right,
+  // and the left shows only the starting rank: two columns of names left a
+  // sliver for the lines (#68).
+  const NARROW = W < 480;
+  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.3 : 0.4));
+  // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
+  // + 2, so a label that measured as fitting is never shortened (#64).
+  const ends = (pick) => [...bySeries.values()].map(pts => {
+    const s = pts.slice().sort((a, b) => periods.indexOf(a.x) - periods.indexOf(b.x));
+    const p = pick(s);
+    return `${p.rank}. ${p.series}`;
+  });
+  const side = texts => Math.min(MAX_SIDE, Math.max(NARROW ? 30 : 60,
+    Math.ceil(measure(svg, texts, 600)) + 20));
+  const margin = { top: 24, right: side(ends(s => s[s.length - 1])), bottom: 36,
+                   left: NARROW ? side([...bySeries.values()].map(() => `${nRanks}.`))
+                     : side(ends(s => s[0])) };
+  const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
 
   const x = d3.scalePoint().domain(periods).range([0, w]);
   const y = d3.scalePoint().domain(d3.range(1, nRanks + 1)).range([0, h]);
 
   g.append("g").attr("transform", `translate(0,${h + 16})`)
-    .call(d3.axisBottom(x).tickSize(0))
+    // Every period that has room for its label: on a narrow chart, every
+    // k-th one, always keeping the first and the last.
+    .call(d3.axisBottom(x).tickSize(0).tickValues((() => {
+      const wide = d3.max(periods, p => String(p).length) * 6.7 + 12;
+      const k = Math.max(1, Math.ceil(wide / Math.max(1, x.step())));
+      const keep = periods.map((_, i) => i).filter(i => i % k === 0);
+      const last = periods.length - 1;
+      if (keep[keep.length - 1] !== last) {
+        if (keep.length > 1 && last - keep[keep.length - 1] < k) keep.pop();
+        keep.push(last);
+      }
+      return keep.map(i => periods[i]);
+    })()))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 
-  const emphasized = s => highlight.size === 0 || highlight.has(s);
+  const MAX_COLORS = 7;   // var(--cat-1)..var(--cat-7)
   const seriesNames = [...bySeries.keys()];
-  const palette = seriesNames.map((_, i) => `var(--cat-${(i % 7) + 1})`);
+  let colored = new Set(seriesNames);
+  if (!highlight.size && seriesNames.length > MAX_COLORS) {
+    // The 7 best-ranked in the last period keep a color; the rest go grey (#52).
+    const lastRank = s => bySeries.get(s).find(d => d.x === periods[periods.length - 1])?.rank
+      ?? Infinity;
+    colored = new Set([...seriesNames].sort((a, b) => lastRank(a) - lastRank(b)
+      || seriesNames.indexOf(a) - seriesNames.indexOf(b)).slice(0, MAX_COLORS));
+    console.warn(`[bump-chart] ${seriesNames.length} series but the palette has ${MAX_COLORS} ` +
+      `colors; ${seriesNames.filter(s => !colored.has(s)).join(", ")} are drawn grey. ` +
+      `Set config.highlight to choose which series stand out.`);
+  }
+  const emphasized = s => highlight.size ? highlight.has(s) : colored.has(s);
+  const colorIndex = new Map(seriesNames.filter(s => colored.has(s)).map((s, i) => [s, i]));
   const color = s => emphasized(s)
-    ? (highlight.size ? "var(--accent)" : palette[seriesNames.indexOf(s)])
+    ? (highlight.size ? "var(--accent)" : `var(--cat-${colorIndex.get(s) + 1})`)
     : "var(--ink-faint)";
 
   const line = d3.line()
@@ -1753,19 +2411,22 @@ STORY.register("scene-race", function draw(mount, data, scene) {
       .attr("cx", d => x(d.x)).attr("cy", d => y(d.rank)).attr("r", 4)
       .attr("fill", color(name)).attr("opacity", emphasized(name) ? 1 : 0.45);
 
+    // The line and dots of a series that is not emphasised are muted; its
+    // labels are not. They are --ink-soft at full opacity, lighter in weight
+    // only: at 60% they were under 4.5:1 in every theme (#90).
     const first = points[0], lastP = points[points.length - 1];
     g.append("text").attr("class", "annotation")
       .attr("x", x(first.x) - 10).attr("y", y(first.rank)).attr("dy", "0.32em")
-      .attr("text-anchor", "end").attr("fill", color(name))
+      .attr("text-anchor", "end")
       .attr("font-weight", emphasized(name) ? 600 : 400)
-      .attr("opacity", emphasized(name) ? 1 : 0.6)
-      .text(`${first.rank}. ${name}`);
+      .text(NARROW ? `${first.rank}.` : `${first.rank}. ${name}`)
+      .call(sel => NARROW ? sel
+        : fitText(sel, "left", () => name, (_, n) => `${first.rank}. ${n}`));
     g.append("text").attr("class", "annotation")
       .attr("x", x(lastP.x) + 10).attr("y", y(lastP.rank)).attr("dy", "0.32em")
-      .attr("fill", color(name))
       .attr("font-weight", emphasized(name) ? 600 : 400)
-      .attr("opacity", emphasized(name) ? 1 : 0.6)
-      .text(`${lastP.rank}. ${name}`);
+      .text(`${lastP.rank}. ${name}`)
+      .call(sel => fitText(sel, "right", () => name, (_, n) => `${lastP.rank}. ${n}`));
   }
   return null;
 });
@@ -1937,6 +2598,7 @@ STORY.register("scene-race", function draw(mount, data, scene) {
 
   // One row of reader tools per scene ("Listen", "Data"), placed under the
   // chart. Shared with the explorer's Listen button (explorer.js).
+  const STICKY = new Set(["scrolly", "vizzu", "pinned"]);
   function toolsFor(scene, section) {
     const sel = `[data-scene-tools="${CSS.escape(scene.id)}"]`;
     const found = document.querySelector(sel);
@@ -1947,7 +2609,14 @@ STORY.register("scene-race", function draw(mount, data, scene) {
     const tools = h("div", { class: "scene-tools", "data-scene-tools": scene.id });
     // In slides mode a click anywhere advances the deck; the tools are not "anywhere".
     tools.addEventListener("click", e => e.stopPropagation());
+    // A sticky chart (scrolly, vizzu, pinned) stays pinned to the bottom of
+    // its section, so a row inside the section sits under the chart and
+    // pointer input never reaches it (#54). In scroll mode it goes after.
     if (scene.kind === "custom") section.after(tools);
+    else if (!slides() && STICKY.has(scene.kind)) {
+      tools.classList.add("scene-tools--after", `scene-tools--after-${scene.kind}`);
+      section.after(tools);
+    }
     else {
       const inner = scene.kind === "bleed" ? section.querySelector(".scene__bleedinner") : null;
       (inner || section).append(tools);
@@ -2534,6 +3203,417 @@ STORY.register("scene-race", function draw(mount, data, scene) {
     expected: (scene) => available(scene),
     get playing() { return playing ? playing.sceneId : null; },
   };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+})();
+
+</script>
+<script data-dstory="receipts">
+window.__DSTORY_RECEIPTS__ = [{"claim": "c-trend", "scene": "scene-opener", "field": "frames.0.headline", "start": 15, "end": 18, "said": "29%"}, {"claim": "c-trend-step", "scene": "scene-opener", "field": "frames.0.commentary", "start": 45, "end": 49, "said": "3.9%"}, {"claim": "c-opener-lead", "scene": "scene-opener", "field": "frames.1.headline", "start": 21, "end": 24, "said": "38%"}, {"claim": "c-opener-next", "scene": "scene-opener", "field": "frames.1.commentary", "start": 19, "end": 22, "said": "23%"}, {"claim": "c-shift", "scene": "scene-shift", "field": "headline", "start": 11, "end": 18, "said": "12-fold"}, {"claim": "c-shift-contrast", "scene": "scene-shift", "field": "commentary", "start": 19, "end": 25, "said": "halved"}];
+// dstory receipts: click a number, see its proof (#76).
+//
+// Injected by `dstory bundle` (and build()) into every story that has a claim
+// with a `from`. The figure such a claim states ("31 points", "99.9%",
+// "halved") becomes a small link. A click, or Enter, opens a panel with the
+// sentence, the rows the number was worked out from, the arithmetic, and the
+// result recomputed here, in the reader's browser, from the data inlined in
+// the page. No network, no library: the `from` spec is a few sums.
+//
+// Where each figure sits is worked out at bundle time by the vetter's own
+// readers (dstory/receipts.py) and handed over as window.__DSTORY_RECEIPTS__,
+// so the link is on exactly the number the vetter checked.
+//
+// Turn it off in data.json:  "meta": {"a11y": {"receipts": false}}
+// or per scene:              {"id": "s1", "a11y": {"receipts": false}}
+// or for the whole bundle:   dstory bundle my-story --no-receipts
+// A custom scene can add one itself:  window.STORY.receipt(element, "claim-id")
+(() => {
+  "use strict";
+  if (window.__DSTORY_RECEIPTS_RT__) return;
+  const MARKS = Array.isArray(window.__DSTORY_RECEIPTS__) ? window.__DSTORY_RECEIPTS__ : [];
+  const dataOf = () => window.__STORY_DATA__ || null;
+  const supported = typeof HTMLDialogElement === "function"
+    && typeof HTMLDialogElement.prototype.showModal === "function";
+  // Milestone 1 is scroll mode: a deck moves on any click or arrow key.
+  const slidesMode = () => !!(dataOf() && dataOf().meta && dataOf().meta.mode === "slides");
+
+  // ---- the arithmetic: a port of dstory.prep (_same, _operand_value, _evaluate)
+  const OPS = { pct: ["after", "before"], ratio: ["after", "before"], pp: ["after", "before"],
+                share: ["part", "whole"], value: ["of"] };
+  const NUMERIC = /^\s*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
+  const toNum = (v) => typeof v === "number" ? (Number.isFinite(v) ? v : null)
+    : (typeof v === "string" && NUMERIC.test(v)) ? Number(v) : null;
+  const same = (a, b) => {
+    if (a === b) return true;
+    if (a == null || b == null) return a == null && b == null;
+    if (typeof a === "boolean" || typeof b === "boolean") return false;
+    const x = toNum(a), y = toNum(b);
+    if (x !== null && y !== null) return x === y;
+    return String(a) === String(b);
+  };
+  // The sum of one column over the rows that match `where`, and which rows.
+  const operand = (o, rows) => {
+    if (!o || typeof o !== "object" || typeof o.sum !== "string") return null;
+    const where = o.where && typeof o.where === "object" ? o.where : {};
+    const keys = Object.keys(where);
+    let total = 0;
+    const used = [];
+    rows.forEach((r, i) => {
+      if (!r || typeof r !== "object" || !keys.every(k => same(r[k], where[k]))) return;
+      const v = toNum(r[o.sum]);
+      if (v === null) return;
+      total += v;
+      used.push(i);
+    });
+    return used.length ? { value: total, rows: used } : null;
+  };
+  const claimOf = (id) => {
+    const data = dataOf();
+    return ((data && data.claims) || []).find(c => c && c.id === id) || null;
+  };
+  const sceneOf = (id) => {
+    const data = dataOf();
+    return ((data && data.scenes) || []).find(s => s && s.id === id) || null;
+  };
+  // Everything a receipt shows: the rows, each operand and the result.
+  function compute(claim) {
+    const data = dataOf();
+    const spec = claim && claim.from;
+    if (!data || !spec || typeof spec !== "object" || !OPS[spec.op]) return null;
+    const scene = sceneOf(claim.scene);
+    const dataset = spec.dataset || (scene && scene.dataset) || null;
+    const rows = dataset && data.datasets ? data.datasets[dataset] : null;
+    if (!Array.isArray(rows)) return null;
+    const parts = OPS[spec.op].map(name => ({ name, spec: spec[name], got: operand(spec[name], rows) }));
+    const out = { op: spec.op, scale: toNum(spec.scale) || 1, dataset, rows, scene, parts, value: null };
+    if (parts.some(p => !p.got)) return out;
+    const a = parts[0].got.value, b = parts.length > 1 ? parts[1].got.value : null;
+    if (spec.op === "value") out.value = a;
+    else if (spec.op === "pp") out.value = (a - b) * out.scale;
+    else if (b === 0) out.value = null;
+    else if (spec.op === "pct") out.value = (a - b) / b * 100;
+    else out.value = a / b;                       // ratio, share
+    return out;
+  }
+  // How far a recomputed value may sit from the stored one (vet._FROM_TOLERANCE).
+  const TOLERANCE = { pct: 0.05, pp: 0.05, share: 0.0005 };
+  function agrees(claim, got) {
+    let v = toNum(claim.value);
+    if (v === null || got === null) return false;
+    const op = claim.from.op;
+    const tol = TOLERANCE[op] !== undefined ? TOLERANCE[op] : 0.005 * Math.max(Math.abs(got), 1e-9);
+    if (op === "share" && v > 1 && v <= 100 && Math.abs(v / 100 - got) <= tol + 1e-9) v /= 100;
+    return Math.abs(v - got) <= tol + 1e-9 * Math.abs(got);
+  }
+
+  // ---- words and numbers
+  const lang = () => (dataOf() && dataOf().meta && dataOf().meta.lang) || undefined;
+  const formats = {};
+  const nf = (digits) => {
+    if (!formats[digits]) {
+      try { formats[digits] = new Intl.NumberFormat(lang(), { maximumFractionDigits: digits }); }
+      catch (e) { formats[digits] = new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }); }
+    }
+    return formats[digits];
+  };
+  const MINUS = "−";
+  const num = (v, digits = 6) => (v < 0 ? MINUS : "") + nf(digits).format(Math.abs(v));
+  const signed = (v, digits) => {
+    const t = nf(digits).format(Math.abs(v));
+    return (/[1-9]/.test(t) ? (v > 0 ? "+" : MINUS) : "") + t;
+  };
+  const inBrackets = (v) => (v < 0 ? `(${num(v)})` : num(v));
+  // As many decimals as the story wrote, and at least one.
+  const decimalsOf = (said) => {
+    const m = /\d[.,](\d{1,4})(?!\d)/.exec(String(said || ""));
+    return Math.max(1, m ? m[1].length : 0);
+  };
+  function resultText(op, v, said, bare) {
+    const d = decimalsOf(said);
+    if (op === "pp") return `${signed(v, d)} ${nf(d).format(Math.abs(v)) === nf(d).format(1) ? "point" : "points"}`;
+    if (op === "pct") {
+      // "29-fold" or "halved" in the story: give the multiple next to the percent.
+      const asMultiple = !bare && said && !/%|per\s?cent|pct/i.test(said) && v > -100;
+      return `${signed(v, d)}%` + (asMultiple ? ` (${num(1 + v / 100, 2)} times the earlier value)` : "");
+    }
+    if (op === "ratio") return `${num(v, Math.max(2, d))} times`;
+    if (op === "share") return `${num(v * 100, d)}%`;
+    return num(v);
+  }
+  function equation(r, said) {
+    const v = r.parts.map(p => p.got.value);
+    const res = resultText(r.op, r.value, said, true);
+    if (r.op === "pp") {
+      return r.scale !== 1 ? `(${num(v[0])} ${MINUS} ${inBrackets(v[1])}) × ${num(r.scale)} = ${res}`
+        : `${num(v[0])} ${MINUS} ${inBrackets(v[1])} = ${res}`;
+    }
+    if (r.op === "pct") return `(${num(v[0])} ${MINUS} ${inBrackets(v[1])}) ÷ ${inBrackets(v[1])} × 100 = ${res}`;
+    if (r.op === "ratio") return `${num(v[0])} ÷ ${inBrackets(v[1])} = ${res}`;
+    if (r.op === "share") return `${num(v[0])} ÷ ${inBrackets(v[1])} × 100 = ${res}`;
+    return null;
+  }
+  const NAMES = { after: "After", before: "Before", part: "Part", whole: "Whole", of: "Value" };
+
+  function h(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    for (const k of kids) if (k != null) n.append(typeof k === "string" ? document.createTextNode(k) : k);
+    return n;
+  }
+  // "end where source is Coal", "the sum of value over 12 rows where year is 2024"
+  function operandLabel(part, total) {
+    const o = part.spec || {};
+    if (typeof o.label === "string" && o.label.trim()) return [o.label.trim()];
+    const where = Object.entries(o.where && typeof o.where === "object" ? o.where : {});
+    const n = part.got ? part.got.rows.length : 0;
+    const bits = [];
+    if (n > 1) bits.push(`the sum of `);
+    bits.push(h("strong", {}, String(o.sum)));
+    if (n > 1) bits.push(n === total ? ` over all ${n} rows` : ` over ${n} rows`);
+    if (where.length) {
+      bits.push(" where " + where.map(([k, v]) => `${k} is ${typeof v === "number" ? String(v) : v}`).join(" and "));
+    }
+    return bits;
+  }
+
+  // ---- the panel
+  const SHOWN_ROWS = 8;
+  let dlg = null, opener = null, serial = 0;
+  const release = () => { if (opener) opener.setAttribute("aria-expanded", "false"); opener = null; };
+  function dialog() {
+    if (dlg) return dlg;
+    dlg = h("dialog", { class: "receipt", "aria-labelledby": "dstory-receipt-title" });
+    // A click on the backdrop closes it; a click inside never reaches the page.
+    dlg.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === dlg) dlg.close(); });
+    // The browser hands focus back to the link when the panel closes.
+    dlg.addEventListener("close", () => { if (!dlg.open) release(); });
+    document.body.append(dlg);
+    return dlg;
+  }
+
+  function usedTable(r) {
+    const cols = [];
+    for (const p of r.parts) {
+      for (const k of Object.keys((p.spec && p.spec.where) || {})) if (!cols.includes(k)) cols.push(k);
+    }
+    for (const p of r.parts) if (p.spec && !cols.includes(p.spec.sum)) cols.push(p.spec.sum);
+    const idx = Array.from(new Set(r.parts.flatMap(p => (p.got ? p.got.rows : [])))).sort((a, b) => a - b);
+    const panel = window.__DSTORY_DATA_PANEL__;
+    const cells = (i) => (panel && r.scene) ? panel.cellText(r.rows, i, cols, r.scene)
+      : cols.map(c => { const v = r.rows[i] ? r.rows[i][c] : ""; return v == null ? "" : String(v); });
+    const numeric = cols.map(c => idx.every(i => r.rows[i] == null || r.rows[i][c] == null || typeof r.rows[i][c] === "number"));
+    const table = h("table", { class: "receipt__rows", "data-receipt-rows": idx.join(",") });
+    table.append(h("caption", {}, `The rows used: ${idx.length.toLocaleString()} of ${r.rows.length.toLocaleString()}`));
+    const hr = h("tr");
+    cols.forEach((c, j) => hr.append(h("th", { scope: "col", class: numeric[j] ? "num" : "" }, c)));
+    table.append(h("thead", {}, hr));
+    const tbody = h("tbody");
+    for (const i of idx.slice(0, SHOWN_ROWS)) {
+      const tr = h("tr");
+      cells(i).forEach((text, j) => {
+        const used = r.parts.some(p => p.got && p.spec.sum === cols[j] && p.got.rows.includes(i));
+        const cell = h(j === 0 ? "th" : "td", j === 0 ? { scope: "row" } : {}, text);
+        if (numeric[j]) cell.classList.add("num");
+        if (used) cell.classList.add("receipt__used");
+        tr.append(cell);
+      });
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    const more = idx.length > SHOWN_ROWS
+      ? h("p", { class: "receipt__more" }, `and ${(idx.length - SHOWN_ROWS).toLocaleString()} more rows`) : null;
+    return { table, more, idx };
+  }
+
+  // Open the scene's own data table with the rows a receipt used marked.
+  function showInTable(sceneId, idx) {
+    const details = document.querySelector(`details[data-scene-data="${CSS.escape(sceneId)}"]`);
+    const tbody = details && details.querySelector("tbody");
+    if (!tbody) return false;
+    details.open = true;
+    const all = details.querySelector(".scene-data__all");
+    if (all && idx.some(i => i >= tbody.rows.length)) all.click();
+    document.querySelectorAll(".scene-data tr.is-receipt-row").forEach(tr => tr.classList.remove("is-receipt-row"));
+    const rows = idx.map(i => tbody.rows[i]).filter(Boolean);
+    rows.forEach(tr => tr.classList.add("is-receipt-row"));
+    const region = details.querySelector(".scene-data__scroll");
+    if (rows[0]) rows[0].scrollIntoView({ block: "center" });
+    if (region) region.focus({ preventScroll: true });
+    return rows.length > 0;
+  }
+
+  function sentenceOf(trigger, claim) {
+    const host = trigger && trigger.closest("h1, h2, h3, h4, p, li, figcaption, blockquote");
+    const quote = h("blockquote", { class: "receipt__said" });
+    if (host && host.contains(trigger) && host !== trigger) {
+      // The sentence as the reader sees it, with this figure marked.
+      const walk = (from, to) => {
+        for (const node of from.childNodes) {
+          if (node === trigger) to.append(h("mark", {}, trigger.textContent));
+          else if (node.nodeType === 3) to.append(node.textContent);
+          else if (node.nodeType === 1) to.append(node.textContent);
+        }
+      };
+      walk(host, quote);
+    } else {
+      quote.textContent = (claim && claim.text) || (trigger ? trigger.textContent : "");
+    }
+    return quote;
+  }
+
+  function open(claimId, trigger) {
+    if (!supported) return false;
+    const claim = claimOf(claimId);
+    const r = claim ? compute(claim) : null;
+    const said = trigger ? trigger.textContent.trim() : "";
+    const d = dialog();
+    const inner = h("div", { class: "receipt__inner" });
+    const close = h("button", { type: "button", class: "receipt__close", "aria-label": "Close" }, "×");
+    close.addEventListener("click", () => d.close());
+    inner.append(h("div", { class: "receipt__head" },
+      // Focus starts on the title, so a screen reader reads the panel from the top.
+      h("h2", { class: "receipt__title", id: "dstory-receipt-title", tabindex: "-1", autofocus: "" },
+        said ? `Where “${said}” comes from` : "Where this number comes from"),
+      close));
+    inner.append(sentenceOf(trigger, claim));
+    d.dataset.receiptClaim = claimId;
+    delete d.dataset.receiptValue;
+    if (!r || r.value === null) {
+      d.dataset.receiptCheck = "missing";
+      inner.append(h("p", { class: "receipt__check receipt__check--bad" },
+        "This number could not be recomputed: the rows it was worked out from are not in this page’s data."));
+    } else {
+      const ok = agrees(claim, r.value);
+      d.dataset.receiptCheck = ok ? "ok" : "differs";
+      d.dataset.receiptValue = String(r.value);
+      const sum = h("dl", { class: "receipt__sum" });
+      for (const p of r.parts) {
+        sum.append(h("div", {},
+          h("dt", {}, h("span", { class: "receipt__role" }, NAMES[p.name] || p.name),
+            h("span", { class: "receipt__what" }, ...operandLabel(p, r.rows.length))),
+          h("dd", { class: "num" }, num(p.got.value))));
+      }
+      inner.append(h("h3", { class: "receipt__label" }, "The numbers"), sum);
+      const eq = equation(r, said);
+      if (eq) inner.append(h("h3", { class: "receipt__label" }, "The arithmetic"), h("p", { class: "receipt__equation" }, eq));
+      const result = resultText(r.op, r.value, said);
+      inner.append(h("p", { class: "receipt__check receipt__check--" + (ok ? "ok" : "bad"), role: "status" },
+        ok ? h("span", { class: "receipt__tick", "aria-hidden": "true" }, "✓ ") : null,
+        ok ? "Recomputed in your browser just now: " : "The data in this page gives ",
+        h("strong", { "data-receipt-result": "" }, result),
+        ok ? (said && said !== result ? `. The story writes “${said}”.` : ".")
+           : `, which is not what the story says${said ? ` (“${said}”)` : ""}.`));
+      if (claim.from.rank && typeof claim.from.rank === "object" && claim.from.rank.by) {
+        inner.append(h("p", { class: "receipt__note" },
+          `The story also ranks this figure against every other ${claim.from.rank.by}. `
+          + "That was checked when the story was built; it is not recomputed here."));
+      }
+      const used = usedTable(r);
+      inner.append(h("div", { class: "receipt__scroll", tabindex: "0", role: "region",
+        "aria-label": "The rows used" }, used.table));
+      if (used.more) inner.append(used.more);
+      const sceneId = r.scene && r.scene.id;
+      const hasTable = sceneId && r.scene.dataset === r.dataset
+        && document.querySelector(`details[data-scene-data="${CSS.escape(sceneId)}"] tbody`);
+      if (hasTable) {
+        const show = h("button", { type: "button", class: "receipt__show" }, "Show these rows in the data table");
+        // The panel closes and focus moves to the table, not back to the link.
+        show.addEventListener("click", () => { release(); d.close(); showInTable(sceneId, used.idx); });
+        inner.append(h("p", { class: "receipt__actions" }, show));
+      }
+      inner.append(h("p", { class: "receipt__foot" },
+        "Worked out from the data inside this page. Nothing was fetched."));
+    }
+    d.replaceChildren(inner);
+    if (d.open) { release(); d.close(); }
+    opener = trigger || null;
+    if (opener) opener.setAttribute("aria-expanded", "true");
+    d.showModal();
+    inner.scrollTop = 0;
+    serial += 1;
+    d.dataset.receiptOpened = String(serial);
+    return true;
+  }
+
+  // ---- the links
+  function arm(el, claimId) {
+    if (el.dataset.receipt) return;
+    el.dataset.receipt = claimId;
+    el.classList.add("receipt-link");
+    if (!el.matches("button, a[href]")) { el.setAttribute("role", "button"); el.setAttribute("tabindex", "0"); }
+    el.setAttribute("aria-haspopup", "dialog");
+    el.setAttribute("aria-expanded", "false");
+    if (!el.title) el.title = "Show how this number was worked out";
+    el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); open(claimId, el); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (el.matches("button, a[href]") && e.key === "Enter") return;   // the click does it
+      e.preventDefault(); e.stopPropagation(); open(claimId, el);
+    });
+  }
+
+  const fieldText = (scene, path) => {
+    let node = scene;
+    for (const key of String(path).split(".")) node = node == null ? node : node[key];
+    return typeof node === "string" ? node : null;
+  };
+  const placed = {};      // mark index -> the link, or null when it could not be placed
+  function place(mark, i) {
+    const scene = sceneOf(mark.scene);
+    const section = document.getElementById(mark.scene);
+    if (!scene || !section || !section.matches("[data-scene]")) return false;
+    const text = fieldText(scene, mark.field);
+    if (text === null || text.slice(mark.start, mark.end) !== mark.said) { placed[i] = null; return true; }
+    const hosts = Array.from(section.querySelectorAll("h2, h3, p")).filter(n =>
+      !n.closest("[data-mount], .scene-tools, .scene__source") && n.textContent === text);
+    for (const host of hosts) {
+      // Find the text node holding [start, end); a stretch already linked is skipped.
+      let at = 0;
+      const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const len = node.textContent.length;
+        if (mark.start >= at && mark.end <= at + len) {
+          if (node.parentElement.closest(".receipt-link")) break;
+          const range = document.createRange();
+          range.setStart(node, mark.start - at);
+          range.setEnd(node, mark.end - at);
+          const link = h("a", {});
+          range.surroundContents(link);
+          arm(link, mark.claim);
+          placed[i] = link;
+          return true;
+        }
+        at += len;
+      }
+    }
+    return hosts.length ? (placed[i] = null, true) : false;
+  }
+  function placeAll() {
+    let done = true;
+    MARKS.forEach((mark, i) => { if (placed[i] === undefined && !place(mark, i)) done = false; });
+    return done;
+  }
+  function start() {
+    // A story.js that loads late (as a module) replaces window.STORY: add it again.
+    if (window.STORY && !window.STORY.receipt) window.STORY.receipt = receipt;
+    if (!supported || slidesMode() || !MARKS.length) return;
+    if (placeAll()) return;
+    const obs = new MutationObserver(() => { if (placeAll()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 15000);
+  }
+
+  // A custom scene draws its own text: it can hand over the element that
+  // shows a claim's figure.  window.STORY.receipt(el, "claim-id")
+  function receipt(el, claimId) {
+    const claim = claimOf(claimId);
+    if (!supported || slidesMode() || !(el instanceof Element) || !claim || !claim.from) return false;
+    arm(el, claimId);
+    return true;
+  }
+  window.STORY = window.STORY || {};
+  window.STORY.receipt = receipt;
+  window.__DSTORY_RECEIPTS_RT__ = { marks: MARKS, placed, compute, agrees, open, receipt, supported };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
 })();

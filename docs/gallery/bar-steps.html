@@ -1911,20 +1911,33 @@ STORY.register("scene-bar-steps", function draw(mount, data, scene) {
   // occupy — the standard diverging-bar treatment, and it keeps them clear
   // of the value labels at the bar ends.
   // Category names that are wider than a bar's slot alternate between two
-  // rows (a narrow chart, #68); one wider than two slots is shortened, its
-  // full name kept in a tooltip.
+  // rows (a narrow chart, #68). A name is shortened, its full name kept in a
+  // tooltip, only when whole it would come within 6 units of the next name
+  // on its row or leave the drawing (#93).
   const catW = s => Math.max(String(s).length * 6.7, 0);
   const slot = x.step();
   const stagger = d3.max(rows, d => catW(d.label)) + 6 > slot;
   const off = (i) => stagger && i % 2 ? 14 : 0;
+  // The room a name has on one side: an even share of the distance to the
+  // next name on its row, or all that a shorter neighbour leaves of it;
+  // towards the edge of the chart, up to the edge of the drawing.
+  const GAP = 6, stride = stagger ? 2 : 1;
+  const mid = d => x(d.label) + x.bandwidth() / 2;
+  const half = (j, edge) => {
+    const even = (stride * slot - GAP) / 2;
+    if (j < 0 || j >= rows.length) return Math.max(even, edge - 2);
+    const theirs = catW(rows[j].label) / 2;
+    return theirs < even ? stride * slot - GAP - theirs : even;
+  };
   g.selectAll("text.cat").data(rows).join("text")
     .attr("class", "cat annotation")
     .attr("x", d => x(d.label) + x.bandwidth() / 2)
     .attr("y", (d, i) => (d.y >= 0 ? y(0) + 16 + off(i) : y(0) - 8 - off(i)))
     .attr("text-anchor", "middle")
     .text(d => d.label)
-    .each(function (d) {
-      const room = (stagger ? 2 * slot : slot) - 6;
+    .each(function (d, i) {
+      const room = 2 * Math.min(half(i - stride, mid(d) + margin.left),
+                                half(i + stride, w + margin.right - mid(d)));
       const full = String(d.label);
       if (catW(full) <= room) return;
       let s = full;

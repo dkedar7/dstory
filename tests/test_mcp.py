@@ -97,7 +97,10 @@ def test_bundle_story_reports_drift_as_data(drafted):
     finally:
         p.write_text(original, encoding="utf-8")
     res = agent.bundle_story("mix", root=root)
-    assert res["bundled"] is True and res["self_contained"] is True and res["bytes"] > 0
+    assert res["bundled"] is True and res["bytes"] > 0
+    # Not vendored: the charts load from a CDN, so the file does not stand on
+    # its own. This asserted `self_contained is True` until #92.
+    assert res["self_contained"] is False and res["remote"]
 
 
 def test_mcp_command_without_sdk_prints_a_hint(monkeypatch):

@@ -1,0 +1,771 @@
+{
+ "dstory": "0.16.1",
+ "files": [
+  "china-co2-per-person.csv",
+  "co2-per-person-2023.csv"
+ ],
+ "steps": [
+  {
+   "tool": "draft_story",
+   "args": {
+    "path": "china-co2-per-person.csv",
+    "title": "China's CO2 emissions per person",
+    "source": "Our World in Data, from the Global Carbon Project"
+   },
+   "result": {
+    "project": "china-co2-per-person",
+    "html": "china-co2-per-person/dist/story.html",
+    "data_json": "china-co2-per-person/data.json",
+    "scenes": [
+     {
+      "id": "scene-trend",
+      "kind": "simple",
+      "headline": "Tonnes per person tripled between 2000 and 2023",
+      "dataset": "trend",
+      "alt": "Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 8.7."
+     }
+    ],
+    "claims": [
+     {
+      "id": "c-trend",
+      "text": "Tonnes per person tripled between 2000 and 2023",
+      "value": 200.3472,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+       "op": "pct",
+       "after": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2023-01-01"
+        }
+       },
+       "before": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2000-01-01"
+        }
+       }
+      }
+     },
+     {
+      "id": "c-trend-step",
+      "text": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "value": 17.1875,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+       "op": "pct",
+       "after": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2003-01-01"
+        }
+       },
+       "before": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2002-01-01"
+        }
+       }
+      }
+     }
+    ],
+    "explain": "Profile: 24 rows x 2 columns, long format\n  year: temporal (24 distinct, year)\n  tonnes_per_person: measure (24 distinct, averaged when rows repeat)\nScenes:\n  1. scene-trend: line-reveal over year x tonnes_per_person -- time series detected\n  (skipped) slope-chart, waffle: no category column.\nClaims (2), each checked by the vetter:\n  c-trend: Tonnes per person tripled between 2000 and 2023\n  c-trend-step: The sharpest move came in 2003, when it rose 17% from 2002.",
+    "read_as": [],
+    "vet": {
+     "html_path": "china-co2-per-person/dist/story.html",
+     "data_path": "china-co2-per-person/data.json",
+     "passed": true,
+     "complete": true,
+     "skipped": [],
+     "failures": [],
+     "dimensions": [
+      {
+       "name": "Renders correctly",
+       "key": "renders_correctly",
+       "passed": true,
+       "skipped": false,
+       "issues": [],
+       "notes": []
+      },
+      {
+       "name": "Data fidelity",
+       "key": "data_fidelity",
+       "passed": true,
+       "skipped": false,
+       "issues": [],
+       "notes": []
+      },
+      {
+       "name": "Editorial integrity",
+       "key": "editorial_integrity",
+       "passed": true,
+       "skipped": false,
+       "issues": [],
+       "notes": []
+      },
+      {
+       "name": "Visual quality",
+       "key": "visual_quality",
+       "passed": true,
+       "skipped": false,
+       "issues": [],
+       "notes": [
+        "Screenshot saved: china-co2-per-person/vetting/screenshots/1440.png",
+        "Screenshot saved: china-co2-per-person/vetting/screenshots/768.png",
+        "Screenshot saved: china-co2-per-person/vetting/screenshots/390.png"
+       ]
+      },
+      {
+       "name": "Accessibility & ethics (static)",
+       "key": "accessibility_ethics_static",
+       "passed": true,
+       "skipped": false,
+       "issues": [],
+       "notes": []
+      }
+     ]
+    },
+    "self_contained": false,
+    "remote": [
+     "cdn.jsdelivr.net",
+     "unpkg.com"
+    ],
+    "vendored": [],
+    "hint": "The charts load their libraries from cdn.jsdelivr.net and unpkg.com, so the file needs the network: opened offline it shows the text and no charts. Call bundle_story with vendor=true for a file that works offline."
+   }
+  },
+  {
+   "tool": "get_story",
+   "args": {
+    "project": "china-co2-per-person"
+   },
+   "result": {
+    "project": "china-co2-per-person",
+    "meta": {
+     "title": "China's CO2 emissions per person",
+     "subtitle": "",
+     "deck": "",
+     "author": "",
+     "published": "2026-12-20",
+     "theme": "editorial-noir",
+     "audience": "general-public",
+     "mode": "scroll",
+     "sources": [
+      {
+       "name": "Our World in Data, from the Global Carbon Project"
+      }
+     ],
+     "lang": "en",
+     "dir": "ltr",
+     "description": ""
+    },
+    "scenes": [
+     {
+      "id": "scene-trend",
+      "kind": "simple",
+      "headline": "Tonnes per person tripled between 2000 and 2023",
+      "commentary": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "source_line": "Source: Our World in Data, from the Global Carbon Project.",
+      "dataset": "trend",
+      "alt": "Line chart of tonnes per person from 2000 to 2023: it goes from 2.9 to 8.7.",
+      "width": "default",
+      "chrome": true,
+      "config": {
+       "x": "year",
+       "y": "tonnes_per_person",
+       "parse": "%Y-%m-%d",
+       "format": ",.1f"
+      },
+      "script": "scenes/scene-trend.js",
+      "recipe": "line-reveal"
+     }
+    ],
+    "claims": [
+     {
+      "id": "c-trend",
+      "text": "Tonnes per person tripled between 2000 and 2023",
+      "value": 200.3472,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+       "op": "pct",
+       "after": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2023-01-01"
+        }
+       },
+       "before": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2000-01-01"
+        }
+       }
+      }
+     },
+     {
+      "id": "c-trend-step",
+      "text": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "value": 17.1875,
+      "unit": "pct",
+      "scene": "scene-trend",
+      "from": {
+       "op": "pct",
+       "after": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2003-01-01"
+        }
+       },
+       "before": {
+        "sum": "tonnes_per_person",
+        "where": {
+         "year": "2002-01-01"
+        }
+       }
+      }
+     }
+    ],
+    "datasets": {
+     "trend": {
+      "rows": 24,
+      "columns": [
+       "year",
+       "tonnes_per_person"
+      ],
+      "sample": [
+       {
+        "year": "2000-01-01",
+        "tonnes_per_person": 2.88
+       },
+       {
+        "year": "2001-01-01",
+        "tonnes_per_person": 2.92
+       },
+       {
+        "year": "2002-01-01",
+        "tonnes_per_person": 3.2
+       }
+      ],
+      "used_by": [
+       "scene-trend"
+      ]
+     }
+    },
+    "html": "china-co2-per-person/dist/story.html",
+    "stale": false
+   }
+  },
+  {
+   "tool": "add_scene",
+   "args": {
+    "project": "china-co2-per-person",
+    "id": "scene-countries",
+    "recipe": "bar-steps",
+    "data_file": "co2-per-person-2023.csv",
+    "headline": "China emits 1.9 times as much per person as the United Kingdom",
+    "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+    "source_line": "Our World in Data, from the Global Carbon Project",
+    "steps": [
+     {
+      "headline": "China is second of these eight",
+      "commentary": "8.6 tonnes of CO2 per person in 2023.",
+      "state": "China"
+     },
+     {
+      "headline": "The United States is still well ahead",
+      "commentary": "14.3 tonnes per person.",
+      "state": "United States"
+     },
+     {
+      "headline": "The United Kingdom is below China",
+      "commentary": "4.5 tonnes per person.",
+      "state": "United Kingdom"
+     }
+    ]
+   },
+   "result": {
+    "ok": false,
+    "errors": [
+     {
+      "field": "scenes.scene-countries.config.label",
+      "message": "The bar-steps recipe takes its label from a column: with no config.label it reads 'label', and dataset 'countries' has no such column. Set config.label to one of its columns.",
+      "got": "label",
+      "columns": [
+       "country",
+       "tonnes_co2_per_person"
+      ]
+     },
+     {
+      "field": "scenes.scene-countries.config.y",
+      "message": "The bar-steps recipe takes its y from a column: with no config.y it reads 'value', and dataset 'countries' has no such column. Set config.y to one of its columns.",
+      "got": "value",
+      "columns": [
+       "country",
+       "tonnes_co2_per_person"
+      ]
+     }
+    ],
+    "wrote": [],
+    "next": "Nothing was changed. Correct the fields under `errors` and call again."
+   }
+  },
+  {
+   "tool": "add_scene",
+   "args": {
+    "project": "china-co2-per-person",
+    "id": "scene-countries",
+    "recipe": "bar-steps",
+    "data_file": "co2-per-person-2023.csv",
+    "headline": "China emits 1.9 times as much per person as the United Kingdom",
+    "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+    "source_line": "Our World in Data, from the Global Carbon Project",
+    "steps": [
+     {
+      "headline": "China is second of these eight",
+      "commentary": "8.6 tonnes of CO2 per person in 2023.",
+      "state": "China"
+     },
+     {
+      "headline": "The United States is still well ahead",
+      "commentary": "14.3 tonnes per person.",
+      "state": "United States"
+     },
+     {
+      "headline": "The United Kingdom is below China",
+      "commentary": "4.5 tonnes per person.",
+      "state": "United Kingdom"
+     }
+    ],
+    "config": {
+     "label": "country",
+     "y": "tonnes_co2_per_person"
+    }
+   },
+   "result": {
+    "ok": true,
+    "project": "china-co2-per-person",
+    "scene": {
+     "id": "scene-countries",
+     "kind": "scrolly",
+     "headline": "China emits 1.9 times as much per person as the United Kingdom",
+     "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+     "source_line": "Our World in Data, from the Global Carbon Project",
+     "config": {
+      "label": "country",
+      "y": "tonnes_co2_per_person"
+     },
+     "steps": [
+      {
+       "headline": "China is second of these eight",
+       "commentary": "8.6 tonnes of CO2 per person in 2023.",
+       "state": "China"
+      },
+      {
+       "headline": "The United States is still well ahead",
+       "commentary": "14.3 tonnes per person.",
+       "state": "United States"
+      },
+      {
+       "headline": "The United Kingdom is below China",
+       "commentary": "4.5 tonnes per person.",
+       "state": "United Kingdom"
+      }
+     ],
+     "dataset": "countries"
+    },
+    "recipe": {
+     "name": "bar-steps",
+     "kind": "scrolly",
+     "script": "scenes/scene-countries.js",
+     "documentation": "recipe: bar-steps\nkind: scrolly\nsummary: A sticky bar chart where each scroll step spotlights a different bar.\n\nDataset rows: { \"<label>\": \"Product\", \"<y>\": -38 }   (positive or negative)\nscene.steps[i].state (optional): a bar label to spotlight; defaults to bar i.\nscene.config (all optional):\n  { \"label\": \"label\", \"y\": \"value\", \"format\": \"\" }   (format e.g. \"+\" → \"+12\")\n\nSet scene.alt in data.json — one sentence: what the chart shows and the takeaway."
+    },
+    "wrote": [
+     "data.json",
+     "scenes/scene-countries.js",
+     "index.html"
+    ],
+    "warnings": [],
+    "fidelity": {
+     "passed": true,
+     "failures": [],
+     "notes": [
+      "Changes no claim checks: scene 'scene-countries' says \"1.9 times\", but no claim is tied to it, so the data never checks it. Register a claim with scene='scene-countries' (compute_claim(..., scene='scene-countries')) for each change it states."
+     ]
+    },
+    "next": "bundle_story, then vet_story"
+   }
+  },
+  {
+   "tool": "set_claim",
+   "args": {
+    "project": "china-co2-per-person",
+    "id": "china-vs-uk",
+    "scene": "scene-countries",
+    "text": "China emits {value:.1f} times as much per person as the United Kingdom",
+    "compute": {
+     "op": "ratio",
+     "after": {
+      "sum": "tonnes_co2_per_person",
+      "where": {
+       "country": "China"
+      }
+     },
+     "before": {
+      "sum": "tonnes_co2_per_person",
+      "where": {
+       "country": "United Kingdom"
+      }
+     }
+    }
+   },
+   "result": {
+    "ok": true,
+    "project": "china-co2-per-person",
+    "claim": {
+     "id": "china-vs-uk",
+     "scene": "scene-countries",
+     "value": 1.911111111111111,
+     "from": {
+      "op": "ratio",
+      "after": {
+       "sum": "tonnes_co2_per_person",
+       "where": {
+        "country": "China"
+       }
+      },
+      "before": {
+       "sum": "tonnes_co2_per_person",
+       "where": {
+        "country": "United Kingdom"
+       }
+      }
+     },
+     "unit": "ratio",
+     "text": "China emits 1.9 times as much per person as the United Kingdom"
+    },
+    "wrote": [
+     "data.json"
+    ],
+    "warnings": [],
+    "fidelity": {
+     "passed": true,
+     "failures": [],
+     "notes": []
+    },
+    "next": "bundle_story, then vet_story"
+   }
+  },
+  {
+   "tool": "update_scene",
+   "args": {
+    "project": "china-co2-per-person",
+    "id": "scene-countries",
+    "headline": "China emits 2.9 times as much per person as the United Kingdom"
+   },
+   "result": {
+    "ok": true,
+    "project": "china-co2-per-person",
+    "scene": {
+     "id": "scene-countries",
+     "kind": "scrolly",
+     "headline": "China emits 2.9 times as much per person as the United Kingdom",
+     "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+     "source_line": "Our World in Data, from the Global Carbon Project",
+     "config": {
+      "label": "country",
+      "y": "tonnes_co2_per_person"
+     },
+     "steps": [
+      {
+       "headline": "China is second of these eight",
+       "commentary": "8.6 tonnes of CO2 per person in 2023.",
+       "state": "China"
+      },
+      {
+       "headline": "The United States is still well ahead",
+       "commentary": "14.3 tonnes per person.",
+       "state": "United States"
+      },
+      {
+       "headline": "The United Kingdom is below China",
+       "commentary": "4.5 tonnes per person.",
+       "state": "United Kingdom"
+      }
+     ],
+     "dataset": "countries"
+    },
+    "changed": {
+     "headline": {
+      "from": "China emits 1.9 times as much per person as the United Kingdom",
+      "to": "China emits 2.9 times as much per person as the United Kingdom"
+     }
+    },
+    "wrote": [
+     "data.json"
+    ],
+    "warnings": [],
+    "fidelity": {
+     "passed": false,
+     "failures": [
+      {
+       "message": "Scene 'scene-countries' says \"2.9 times\", but its claim(s) 'china-vs-uk' have ratio 1.91. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states).",
+       "claim": "china-vs-uk",
+       "scene": "scene-countries"
+      }
+     ],
+     "notes": [
+      "Claim 'china-vs-uk' (\"China emits 1.9 times as much per person as the United Kingdom\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+     ]
+    },
+    "next": "Fix what `fidelity.failures` lists first (update_scene or set_claim): bundle_story refuses a story whose text and claims disagree."
+   }
+  },
+  {
+   "tool": "bundle_story",
+   "args": {
+    "project": "china-co2-per-person",
+    "vendor": true
+   },
+   "result": {
+    "bundled": false,
+    "claim_drift": [
+     "Scene 'scene-countries' says \"2.9 times\", but its claim(s) 'china-vs-uk' have ratio 1.91. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+    ],
+    "message": "Claims contradict their values (fix the text or the data, or pass check_claims=False / --no-check-claims):"
+   }
+  },
+  {
+   "tool": "update_scene",
+   "args": {
+    "project": "china-co2-per-person",
+    "id": "scene-countries",
+    "headline": "China emits 1.9 times as much per person as the United Kingdom"
+   },
+   "result": {
+    "ok": true,
+    "project": "china-co2-per-person",
+    "scene": {
+     "id": "scene-countries",
+     "kind": "scrolly",
+     "headline": "China emits 1.9 times as much per person as the United Kingdom",
+     "alt": "Bar chart of CO2 emissions per person in 2023 for eight countries: the United States 14.3 tonnes, China 8.6, Japan 7.9, Germany 7.0, the United Kingdom 4.5, Brazil 2.3, India 2.1 and Nigeria 0.5.",
+     "source_line": "Our World in Data, from the Global Carbon Project",
+     "config": {
+      "label": "country",
+      "y": "tonnes_co2_per_person"
+     },
+     "steps": [
+      {
+       "headline": "China is second of these eight",
+       "commentary": "8.6 tonnes of CO2 per person in 2023.",
+       "state": "China"
+      },
+      {
+       "headline": "The United States is still well ahead",
+       "commentary": "14.3 tonnes per person.",
+       "state": "United States"
+      },
+      {
+       "headline": "The United Kingdom is below China",
+       "commentary": "4.5 tonnes per person.",
+       "state": "United Kingdom"
+      }
+     ],
+     "dataset": "countries"
+    },
+    "changed": {
+     "headline": {
+      "from": "China emits 2.9 times as much per person as the United Kingdom",
+      "to": "China emits 1.9 times as much per person as the United Kingdom"
+     }
+    },
+    "wrote": [
+     "data.json"
+    ],
+    "warnings": [],
+    "fidelity": {
+     "passed": true,
+     "failures": [],
+     "notes": []
+    },
+    "next": "bundle_story, then vet_story"
+   }
+  },
+  {
+   "tool": "set_meta",
+   "args": {
+    "project": "china-co2-per-person",
+    "title": "China's emissions per person tripled",
+    "deck": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries.",
+    "theme": "warm-print",
+    "published": "2026-12-20",
+    "sources": [
+     {
+      "name": "Our World in Data, from the Global Carbon Project",
+      "url": "https://ourworldindata.org"
+     }
+    ]
+   },
+   "result": {
+    "ok": true,
+    "project": "china-co2-per-person",
+    "meta": {
+     "title": "China's emissions per person tripled",
+     "subtitle": "",
+     "deck": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries.",
+     "author": "",
+     "published": "2026-12-20",
+     "theme": "warm-print",
+     "audience": "general-public",
+     "mode": "scroll",
+     "sources": [
+      {
+       "name": "Our World in Data, from the Global Carbon Project",
+       "url": "https://ourworldindata.org"
+      }
+     ],
+     "lang": "en",
+     "dir": "ltr",
+     "description": ""
+    },
+    "changed": {
+     "title": {
+      "from": "China's CO2 emissions per person",
+      "to": "China's emissions per person tripled"
+     },
+     "deck": {
+      "from": "",
+      "to": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries."
+     },
+     "theme": {
+      "from": "editorial-noir",
+      "to": "warm-print"
+     },
+     "sources": {
+      "from": [
+       {
+        "name": "Our World in Data, from the Global Carbon Project"
+       }
+      ],
+      "to": [
+       {
+        "name": "Our World in Data, from the Global Carbon Project",
+        "url": "https://ourworldindata.org"
+       }
+      ]
+     }
+    },
+    "wrote": [
+     "data.json"
+    ],
+    "warnings": [
+     "The new theme is applied to the project at the next bundle_story."
+    ],
+    "fidelity": {
+     "passed": true,
+     "failures": [],
+     "notes": []
+    },
+    "next": "bundle_story, then vet_story"
+   }
+  },
+  {
+   "tool": "bundle_story",
+   "args": {
+    "project": "china-co2-per-person",
+    "vendor": true
+   },
+   "result": {
+    "bundled": true,
+    "html": "china-co2-per-person/dist/story.html",
+    "bytes": 462636,
+    "self_contained": true,
+    "remote": [],
+    "vendored": [
+     "d3@7",
+     "scrollama",
+     "motion@10"
+    ],
+    "warnings": [
+     "Re-themed the project from 'editorial-noir' to 'warm-print' (meta.theme)."
+    ]
+   }
+  },
+  {
+   "tool": "vet_story",
+   "args": {
+    "project": "china-co2-per-person"
+   },
+   "result": {
+    "html_path": "china-co2-per-person/dist/story.html",
+    "data_path": "china-co2-per-person/data.json",
+    "passed": true,
+    "complete": true,
+    "skipped": [],
+    "failures": [],
+    "dimensions": [
+     {
+      "name": "Renders correctly",
+      "key": "renders_correctly",
+      "passed": true,
+      "skipped": false,
+      "issues": [],
+      "notes": []
+     },
+     {
+      "name": "Data fidelity",
+      "key": "data_fidelity",
+      "passed": true,
+      "skipped": false,
+      "issues": [],
+      "notes": []
+     },
+     {
+      "name": "Editorial integrity",
+      "key": "editorial_integrity",
+      "passed": true,
+      "skipped": false,
+      "issues": [],
+      "notes": []
+     },
+     {
+      "name": "Visual quality",
+      "key": "visual_quality",
+      "passed": true,
+      "skipped": false,
+      "issues": [],
+      "notes": [
+       "Screenshot saved: china-co2-per-person/vetting/screenshots/1440.png",
+       "Screenshot saved: china-co2-per-person/vetting/screenshots/768.png",
+       "Screenshot saved: china-co2-per-person/vetting/screenshots/390.png"
+      ]
+     },
+     {
+      "name": "Accessibility & ethics (static)",
+      "key": "accessibility_ethics_static",
+      "passed": true,
+      "skipped": false,
+      "issues": [],
+      "notes": []
+     }
+    ]
+   }
+  },
+  {
+   "tool": "get_screenshot",
+   "args": {
+    "project": "china-co2-per-person",
+    "scene": "scene-countries"
+   },
+   "result": {
+    "image": "scene-countries.png",
+    "mimeType": "image/png",
+    "width": 1440,
+    "height": 900
+   }
+  }
+ ]
+}
