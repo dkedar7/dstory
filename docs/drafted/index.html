@@ -50,6 +50,7 @@ dstory.build(d.story, &quot;mix&quot;, scenes=d.scenes, vet=True)
   source: categorical (4 distinct)
   share_pct: measure (19 distinct, averaged when rows repeat)
 Scenes:
+  (note) share_pct is a rate or percent, so changes are compared in percentage points, not relative percent (pass compare=&quot;percent&quot; / --compare percent to change)
   1. scene-trend: line-reveal over year x share_pct -- time series detected; share_pct is a share, compared in percentage points, so it follows the largest source in 2024 (Gas)
   2. scene-panels: small-multiples of share_pct by source over year -- 4 source values; one shared scale
   3. scene-shift: slope-chart of source, 2014 vs 2024 -- category x first/last period (4 source values present in both)

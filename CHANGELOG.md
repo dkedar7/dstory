@@ -13,9 +13,9 @@ All notable changes to `dstory` are documented here. This project adheres to
   `dstory draft`. Both files are live on the page, next to what
   `scripts/build_compare.py` measured:
   - the author writes 63 lines (30 of them Python), or one command;
-  - the build takes 21 s, or 19 s with dstory's browser checks included
+  - the build takes 23 s, or 18 s with dstory's browser checks included
     (timed one after the other; the page shows each run);
-  - as one file it is 1,490 KB (`embed-resources: true`) or 471 KB
+  - as one file it is 1,490 KB (`embed-resources: true`) or 472 KB
     (`--vendor`). With no network both draw all three charts. The Closeread
     file asks the network for nothing; dstory's asks for its web fonts;
   - on a 390 px phone the smallest chart label is about 6.4 px in the
@@ -171,13 +171,39 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- The labels of the series a chart does not highlight can be read (#90).
+  With a `highlight` set, slope-chart, range-dots, bump-chart and
+  dot-timeline faded those labels with opacity. As a reader sees them that
+  was 1.3:1 to 4.0:1 against the chart card, where text this size needs
+  4.5:1, and six of the nine gallery stories carried it. Now only the lines
+  and dots of the other series are muted. Their labels are `--ink-soft` at
+  full opacity in normal weight, and the highlighted series keeps the accent
+  and the heavier weight. Measured in all eight themes, the lowest label is
+  4.7:1. A project drafted before this release keeps its old scene files:
+  `dstory vet` names the label and the command that copies the recipe again.
+- `dstory vet` measures a faded chart label as the reader sees it (#90). The
+  chart contrast check read a label's colour as if it were opaque, and
+  skipped anything under half opacity, so it passed every label above. It
+  now blends the colour with the chart card by the label's effective opacity
+  (its own, its `fill-opacity` and that of every group it sits in), once the
+  chart's entrance animations have finished:
+  `the chart label "Gas  39.3" is drawn at 55% opacity, so a reader sees it
+  at 2.80:1 against the chart background, and 5 more labels in this chart
+  like it`. Under 3:1 in a scene a cookbook recipe draws, it fails the
+  story. From 3:1 to 4.5:1 it is a note, as it is for an opaque label. In a
+  scene written by hand it is always a note, because such a scene may fade a
+  label on purpose. Text set on a bar, and text whose colour fails with no
+  fading at all, are left to the check that was already there. Two cases
+  join the vetter benchmark (an old copy of slope-chart, and an annotation
+  added at 30% opacity; both blocked): 60 of 63 caught (95%).
 - The small text of a story can be read in every theme. The byline, the
   scroll cue, the source line under a chart and the credits were set in
   `--ink-faint`, which is under the 4.5:1 that WCAG asks of text in seven of
   the eight bundled themes (2.4:1 in playful-pastel). They are now set in
   `--ink-soft`, which is 6.9:1 or better in all eight. An axe-core audit, run
-  for the side by side with Closeread, found it; the vetter's own contrast
-  check reads chart text only.
+  for the side by side with Closeread, found it; the vetter's own sample of
+  page text covers the first paragraph, heading and commentary, and none of
+  these (#91).
 - A claim whose `scene` names no scene is no longer passed over in silence
   (#89). A typo there (`scene-sales` for `scene-saels`) left the scene
   checked against nothing, and the only note told the author to "register a

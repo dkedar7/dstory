@@ -112,8 +112,8 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(NARROW ? 36 : 80,
     Math.ceil(measure(svg, texts, wt)) + 20));
   const margin = { top: 48, bottom: 24,
-                   left: NARROW ? side(rows.map(d => fmt(d.start)), 400)
-                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
+                   left: NARROW ? side(rows.map(d => fmt(d.start)), highlight.size ? 600 : 400)
+                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), highlight.size ? 600 : 400),
                    right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
@@ -132,9 +132,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("text-anchor", "middle").attr("font-weight", 600).text(name);
   }
 
-  const color = d => highlight.size === 0 || highlight.has(d.label)
-    ? "var(--accent)" : "var(--ink-faint)";
-  const emphasis = d => highlight.size === 0 || highlight.has(d.label) ? 1 : 0.55;
+  const lit = d => highlight.size === 0 || highlight.has(d.label);
+  const color = d => lit(d) ? "var(--accent)" : "var(--ink-faint)";
+  // Only the lines and dots of the other series are muted. Their labels stay
+  // at full opacity in --ink-soft: at 55% a label was under 3:1 against the
+  // card, and a label nobody can read is not a label (#90). The highlighted
+  // series keeps the accent and the heavier weight, so it still stands out.
+  const emphasis = d => lit(d) ? 1 : 0.55;
 
   // Dodge label rows that would overlap (greedy pass, preserves order).
   function dodge(values, gap) {
@@ -164,16 +168,17 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   slope.append("text").attr("class", "annotation")
     .attr("x", -10).attr("y", (d, i) => startLabelY[i]).attr("dy", "0.32em")
-    .attr("text-anchor", "end").attr("opacity", emphasis)
+    .attr("text-anchor", "end")
+    .attr("font-weight", d => highlight.size && lit(d) ? 600 : 400)
     .text(d => NARROW ? fmt(d.start) : `${d.label}  ${fmt(d.start)}`)
     .call(sel => NARROW ? sel
       : fitText(sel, "left", d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
-  slope.append("text").attr("class", "annotation annotation--strong")
+  slope.append("text").attr("class", d => lit(d) ? "annotation annotation--strong" : "annotation")
     .attr("x", w + 10).attr("y", (d, i) => endLabelY[i]).attr("dy", "0.32em")
-    .attr("fill", color).attr("opacity", 0)
+    .attr("opacity", 0)
     .text(d => `${fmt(d.end)}  ${d.label}`)
     .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
-    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", emphasis);
+    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
   return null;
 });

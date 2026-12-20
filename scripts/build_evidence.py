@@ -371,6 +371,28 @@ def c_contrast(ctx):
     ctx.story["extra_css"] = "svg text { fill: #e8e2d6 !important; }"
 
 
+def c_faded_labels(ctx):
+    """What slope-chart did up to 0.16.1 (#90): the vetter read a label's
+    colour as if it were opaque, so this passed."""
+    js = ctx.scenes["scene-shift"]
+    ctx.show("the current slope-chart recipe",
+             "a copy from before 0.17.0: the labels of the sources that are not highlighted "
+             "are drawn at 55% opacity")
+    old = (js.replace('.attr("font-weight", d => highlight.size && lit(d) ? 600 : 400)',
+                      '.attr("opacity", emphasis)')
+             .replace('.duration(300).attr("opacity", 1);', '.duration(300).attr("opacity", emphasis);'))
+    assert old.count('.attr("opacity", emphasis)') == js.count('.attr("opacity", emphasis)') + 2
+    ctx.scenes["scene-shift"] = old
+
+
+def c_faded_annotation(ctx):
+    ctx.show("the recipe as shipped",
+             'an annotation added to the chart at 30% opacity: "Joined the WTO in 2001"')
+    ctx.inject_js("scene-trend",
+                  'd3.select(mount).select("svg").append("text").attr("class", "annotation")'
+                  '.attr("x", 150).attr("y", 30).attr("opacity", 0.3).text("Joined the WTO in 2001");')
+
+
 def c_squeeze(ctx):
     ctx.show("chart at its natural height", "extra_css squeezes every chart to 28px tall")
     ctx.story["extra_css"] = "[data-mount] svg { height: 28px !important; }"
@@ -546,6 +568,11 @@ CASES: list[Case] = [
     Case("labels-overlap", "chart", "china", "Two labels printed on top of each other", c_overlap, browser=True),
     Case("low-contrast", "chart", "electricity", "Chart text nearly invisible against the page",
          c_contrast, browser=True),
+    Case("faded-labels", "chart", "electricity",
+         "The labels of the series that are not highlighted, faded to 55% opacity",
+         c_faded_labels, browser=True),
+    Case("faded-annotation", "chart", "china", "An annotation added at 30% opacity",
+         c_faded_annotation, browser=True),
     Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
     Case("number-rewritten-in-browser", "chart", "china",
          "A script changes a headline number in the browser, not in data.json", c_dom_number,

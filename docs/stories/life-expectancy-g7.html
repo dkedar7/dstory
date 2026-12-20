@@ -745,7 +745,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Japan went from last to first", "subtitle": "", "deck": "", "author": "", "published": "2026-12-19", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from the UN and the Human Mortality Database"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Japan rose 25% between 1960 and 2023, the biggest shift of any country", "value": 25.1108, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"country": "Japan"}}, "before": {"sum": "start", "where": {"country": "Japan"}}, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "United States changed least: it rose 14%.", "value": 13.6103, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"country": "United States"}}, "before": {"sum": "start", "where": {"country": "United States"}}, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Japan rose 25% between 1960 and 2023, the biggest shift of any country", "commentary": "United States changed least: it rose 14%.", "source_line": "Source: Our World in Data, from the UN and the Human Mortality Database.", "dataset": "shift", "alt": "Slope chart of value by country, 1960 versus 2023: Japan goes from 67.7 to 84.7; United States goes from 69.8 to 79.3.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "1960", "end_label": "2023", "highlight": ["Japan", "United States"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "Canada", "start": 71, "end": 82.6}, {"country": "France", "start": 70.4, "end": 83.3}, {"country": "Germany", "start": 69.3, "end": 81.4}, {"country": "Italy", "start": 69.2, "end": 83.7}, {"country": "Japan", "start": 67.7, "end": 84.7}, {"country": "United Kingdom", "start": 71, "end": 81.3}, {"country": "United States", "start": 69.8, "end": 79.3}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Japan went from last to first", "subtitle": "", "deck": "", "author": "", "published": "2026-12-20", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from the UN and the Human Mortality Database"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Japan rose 25% between 1960 and 2023, the biggest shift of any country", "value": 25.1108, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"country": "Japan"}}, "before": {"sum": "start", "where": {"country": "Japan"}}, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "United States changed least: it rose 14%.", "value": 13.6103, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"country": "United States"}}, "before": {"sum": "start", "where": {"country": "United States"}}, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Japan rose 25% between 1960 and 2023, the biggest shift of any country", "commentary": "United States changed least: it rose 14%.", "source_line": "Source: Our World in Data, from the UN and the Human Mortality Database.", "dataset": "shift", "alt": "Slope chart of value by country, 1960 versus 2023: Japan goes from 67.7 to 84.7; United States goes from 69.8 to 79.3.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "1960", "end_label": "2023", "highlight": ["Japan", "United States"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "Canada", "start": 71, "end": 82.6}, {"country": "France", "start": 70.4, "end": 83.3}, {"country": "Germany", "start": 69.3, "end": 81.4}, {"country": "Italy", "start": 69.2, "end": 83.7}, {"country": "Japan", "start": 67.7, "end": 84.7}, {"country": "United Kingdom", "start": 71, "end": 81.3}, {"country": "United States", "start": 69.8, "end": 79.3}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -2143,8 +2143,8 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
   const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(NARROW ? 36 : 80,
     Math.ceil(measure(svg, texts, wt)) + 20));
   const margin = { top: 48, bottom: 24,
-                   left: NARROW ? side(rows.map(d => fmt(d.start)), 400)
-                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), 400),
+                   left: NARROW ? side(rows.map(d => fmt(d.start)), highlight.size ? 600 : 400)
+                     : side(rows.map(d => `${d.label}  ${fmt(d.start)}`), highlight.size ? 600 : 400),
                    right: side(rows.map(d => `${fmt(d.end)}  ${d.label}`), 600) };
   const w = W - margin.left - margin.right, h = H - margin.top - margin.bottom;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
@@ -2163,9 +2163,13 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
       .attr("text-anchor", "middle").attr("font-weight", 600).text(name);
   }
 
-  const color = d => highlight.size === 0 || highlight.has(d.label)
-    ? "var(--accent)" : "var(--ink-faint)";
-  const emphasis = d => highlight.size === 0 || highlight.has(d.label) ? 1 : 0.55;
+  const lit = d => highlight.size === 0 || highlight.has(d.label);
+  const color = d => lit(d) ? "var(--accent)" : "var(--ink-faint)";
+  // Only the lines and dots of the other series are muted. Their labels stay
+  // at full opacity in --ink-soft: at 55% a label was under 3:1 against the
+  // card, and a label nobody can read is not a label (#90). The highlighted
+  // series keeps the accent and the heavier weight, so it still stands out.
+  const emphasis = d => lit(d) ? 1 : 0.55;
 
   // Dodge label rows that would overlap (greedy pass, preserves order).
   function dodge(values, gap) {
@@ -2195,16 +2199,17 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
 
   slope.append("text").attr("class", "annotation")
     .attr("x", -10).attr("y", (d, i) => startLabelY[i]).attr("dy", "0.32em")
-    .attr("text-anchor", "end").attr("opacity", emphasis)
+    .attr("text-anchor", "end")
+    .attr("font-weight", d => highlight.size && lit(d) ? 600 : 400)
     .text(d => NARROW ? fmt(d.start) : `${d.label}  ${fmt(d.start)}`)
     .call(sel => NARROW ? sel
       : fitText(sel, "left", d => d.label, (d, n) => `${n}  ${fmt(d.start)}`));
-  slope.append("text").attr("class", "annotation annotation--strong")
+  slope.append("text").attr("class", d => lit(d) ? "annotation annotation--strong" : "annotation")
     .attr("x", w + 10).attr("y", (d, i) => endLabelY[i]).attr("dy", "0.32em")
-    .attr("fill", color).attr("opacity", 0)
+    .attr("opacity", 0)
     .text(d => `${fmt(d.end)}  ${d.label}`)
     .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
-    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", emphasis);
+    .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
   return null;
 });

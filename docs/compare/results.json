@@ -14,17 +14,17 @@
       "claims": 3
     },
     "build_seconds": [
-      23.5,
-      19.3,
-      17.4
+      18.8,
+      18.4,
+      18.5
     ],
-    "build_median": 19.3,
+    "build_median": 18.5,
     "file": "dstory/britain-quit-coal.html",
-    "bytes": 482748,
-    "sha256": "4f577704bab24082667e30d291f622e383b82fa2f7ce3e7fd0bc73b5b6a3cce5",
+    "bytes": 483130,
+    "sha256": "efaaabdb5341cb1b7bba5937d7fd6812c9a4cd48bd30156f6a857d79a84fdc40",
     "default": {
       "files": 1,
-      "bytes": 166878,
+      "bytes": 167260,
       "alone": {
         "sentences": 3,
         "charts": 0,
@@ -135,7 +135,7 @@
     ]
   },
   "axe": "4.14.1",
-  "built": "2026-12-19",
+  "built": "2026-12-20",
   "machine": "Windows, Python 3.10",
   "closeread": {
     "tool": "Closeread",
@@ -155,14 +155,14 @@
       "total": 63
     },
     "build_seconds": [
-      25.5,
-      21.1,
-      21.1
+      24.6,
+      22.9,
+      22.3
     ],
-    "build_median": 21.1,
+    "build_median": 22.9,
     "file": "closeread/britain-quit-coal.html",
     "bytes": 1526232,
-    "sha256": "f9fd5861a8bfbbfff4de0027d603bc5284dfe49a03e61ecc23969831aa38efcd",
+    "sha256": "ea91b7b4326de100579ecd606c139064885f56d15102d68e457bdccd5c79a9bc",
     "default": {
       "files": 20,
       "bytes": 1168977,

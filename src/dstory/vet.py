@@ -2137,6 +2137,34 @@ def recopy_hint(sid: str, recipe: str | None = None) -> str:
             "any edits you made to it)")
 
 
+def dimmed_label_message(sid: str, label: str, ratio: float, opacity: float, large: bool,
+                         count: int, recopy: str | None) -> tuple[str, bool]:
+    """What the vetter says about a chart label that opacity made hard to
+    read, and whether it fails the story (#90).
+
+    It fails only in a scene a cookbook recipe draws, and only under 3:1: the
+    recipes no longer dim a label, so one that is dimmed there is an old copy
+    of the recipe or an edit to it, and the fix is one command or one line.
+    Anywhere else it is a note, because a scene written by hand may dim a
+    label on purpose (the steps it is not on).
+    """
+    need = 3.0 if large else 4.5
+    others = count - 1
+    msg = (f'scene {sid!r}: the chart label "{label}" is drawn at {round(opacity * 100)}% '
+           f"opacity, so a reader sees it at {ratio:.2f}:1 against the chart background")
+    if others > 0:
+        msg += f", and {others} more label{'s' if others > 1 else ''} in this chart like it"
+    msg += f" (text this size needs {need:g}:1, WCAG 1.4.3)."
+    quieter = ("draw it at full opacity in a quieter colour, such as var(--ink-soft), "
+               "in place of fading it")
+    if recopy:
+        msg += (" Since 0.17.0 the recipes mute only the lines and dots of the other series "
+                "and leave their labels readable: copy the recipe again with " + recopy
+                + ". If you faded the label yourself, " + quieter + ".")
+        return msg, ratio < 3.0
+    return msg + " If a reader needs the label, " + quieter + ".", False
+
+
 def _recipe_categories(recipe: str, scene: dict[str, Any], rows: list) -> list[str]:
     """The categories a pre-0.15.6 recipe colored by index, in its order."""
     cfg = scene.get("config") or {}
@@ -2750,8 +2778,7 @@ SHORTENED_AUDIT_JS = r"""
 # de-emphasised context on purpose and are skipped, as are marks faded
 # below half opacity. Returns [[scene id, "text"|"line", label, ratio,
 # large], ...], the worst of each kind per scene.
-SVG_CONTRAST_AUDIT_JS = r"""
-(() => {
+_SVG_COLOUR_JS = r"""
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
   const rgba = s => {
@@ -2798,6 +2825,9 @@ SVG_CONTRAST_AUDIT_JS = r"""
     }
     return null;
   };
+"""
+
+SVG_CONTRAST_AUDIT_JS = "(() => {" + _SVG_COLOUR_JS + r"""
   const out = [];
   for (const g of document.querySelectorAll('[data-mount]')) {
     const sid = g.getAttribute('data-mount');
@@ -2830,6 +2860,81 @@ SVG_CONTRAST_AUDIT_JS = r"""
     for (const k of ['line', 'text']) if (worst[k]) out.push(worst[k]);
   }
   return out;
+})()
+"""
+
+# The check above reads a label's colour as if it were opaque, and skips a
+# mark under half opacity. So a recipe that dimmed the labels of the series
+# it did not highlight passed at 1.3:1 (#90). This one reads chart text whose
+# colour is fine at full opacity and that opacity brings under the line: its
+# own, its fill-opacity and every ancestor's inside the SVG, blended with the
+# background as a screen does. Text whose colour fails on its own is the
+# check above's business, and so is text set on a bar (its colour does not
+# pass against the chart background to begin with).
+#
+# A label on its way in must not be read half-way, and one that has not
+# started must not be missed, so the audit first waits for entrances to end,
+# up to 4 s: a d3 transition that is scheduled or running keeps a record on
+# its node, a CSS one is listed by getAnimations(), and anything else shows
+# as an opacity that moved between two readings. A label still moving after
+# that (one that pulses) is left out. Returns [[scene id, label, ratio as
+# seen, opacity, large, labels dimmed in the scene], ...], the worst per scene.
+SVG_DIMMED_AUDIT_JS = "(async () => {" + _SVG_COLOUR_JS + r"""
+  const seen = (c, bg, o) => ratio(c.slice(0, 3).map((v, i) => v * o + bg[i] * (1 - o)), bg);
+  const eff = (m, svg) => {
+    const cs = getComputedStyle(m), c = rgba(cs.fill);
+    return c ? opacity(m, svg) * +cs.fillOpacity * c[3] : 0;
+  };
+  const words = m => Array.from(m.childNodes).filter(n => n.nodeName.toLowerCase() !== 'title')
+    .map(n => n.textContent).join('').trim();
+  const texts = [];
+  for (const g of document.querySelectorAll('[data-mount]')) {
+    const sid = g.getAttribute('data-mount');
+    for (const svg of g.querySelectorAll('svg')) {
+      if (svg.parentElement.closest('svg')) continue;
+      const shown = svg.getBoundingClientRect();
+      if (!(shown.width > 0 && shown.height > 0)) continue;
+      const bg = ownBg(svg) || bgOf(svg.parentElement);
+      for (const m of svg.querySelectorAll('text')) {
+        if (m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+        if (words(m)) texts.push({ sid, svg, bg, m });
+      }
+    }
+  }
+  if (!texts.length) return [];
+  const inFlight = k => {
+    for (let e = k.m; e && e !== k.svg.parentElement; e = e.parentElement) {
+      if (e.__transition && Object.keys(e.__transition).length) return true;
+      if (e.getAnimations && e.getAnimations().length) return true;
+    }
+    return false;
+  };
+  const read = () => texts.map(k => eff(k.m, k.svg));
+  let was = read(), moving = [];
+  for (let i = 0; i < 16; i++) {
+    await new Promise(done => setTimeout(done, 250));
+    const now = read();
+    moving = texts.map((k, j) => inFlight(k) || Math.abs(now[j] - was[j]) > 0.02);
+    was = now;
+    if (!moving.some(Boolean)) break;
+  }
+  const worst = {}, count = {};
+  texts.forEach((k, j) => {
+    if (moving[j] || !k.m.isConnected) return;
+    const cs = getComputedStyle(k.m);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return;
+    const c = rgba(cs.fill), o = was[j];
+    if (!c || o < 0.05 || o > 0.95) return;
+    const size = parseFloat(cs.fontSize) || 0;
+    const large = size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700);
+    const need = large ? 3 : 4.5;
+    if (ratio(c, k.bg) < need) return;
+    const r = seen(c, k.bg, o);
+    if (r >= need) return;
+    count[k.sid] = (count[k.sid] || 0) + 1;
+    if (!worst[k.sid] || r < worst[k.sid][2]) worst[k.sid] = [k.sid, words(k.m).slice(0, 24), r, o, large];
+  });
+  return Object.values(worst).map(w => [...w, count[w[0]]]);
 })()
 """
 
@@ -3462,6 +3567,16 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                                       "barely see it. Pick a darker colour or another theme.")
                     elif kind == "text" and not large and ratio < 4.5:
                         extra_notes.append(msg + " (small text should reach 4.5:1).")
+                try:
+                    dimmed = page.evaluate(SVG_DIMMED_AUDIT_JS)
+                except Exception as e:
+                    dimmed = []
+                    extra_notes.append(f"dimmed-label check skipped — {e}")
+                for sid, label, ratio, opac, large, count in dimmed:
+                    msg, fails = dimmed_label_message(
+                        sid, label, ratio, opac, large, count,
+                        recopy(sid) if sid in recipe_scenes else None)
+                    (extras if fails else extra_notes).append(msg)
                 try:
                     table_issues = page.evaluate(DATA_TABLE_AUDIT_JS)
                 except Exception as e:

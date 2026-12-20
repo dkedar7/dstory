@@ -648,14 +648,14 @@ repository.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 21 s | 19 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 471 KB (`--vendor`) |
+| Build time, median of 3 | 23 s | 18 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 472 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-19 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-20 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:
@@ -939,7 +939,7 @@ data.json --json` (same exit code as without it).
 2. **Data fidelity** — every numeric claim cross-checked against `data.json` (catches "tripled" vs `value=2.4`), a note for every number a reader sees that no claim and no data value accounts for, and the datasets, scenes and claims inlined in the HTML compared with `data.json`, so a stale bundle (data.json edited, `dstory bundle` not re-run) is blocked
 3. **Editorial integrity** — no slop phrases, no leftover template text (the "Untitled Story" title, `{{…}}`, `[Insert …]`, "Headline goes here", FIXME, a field that is just "TBD", each failure naming the field; a marker that can be real copy, like "Super Bowl XXX", is only a note, and `meta.vet.allow_text: ["…"]` silences it), sources present, headlines are insights
 4. **Visual quality** — full-page screenshots saved at all viewports for manual review
-5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card), no PII leaks, dual-axis warnings, alt text
+5. **Accessibility & ethics** — color contrast (page text, and chart lines and labels against the chart card; a label faded with opacity is measured as the reader sees it, blended with the card), no PII leaks, dual-axis warnings, alt text
 
 A bundled story is "ready to ship" only when all five pass.
 

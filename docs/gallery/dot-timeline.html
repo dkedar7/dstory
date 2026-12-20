@@ -1966,7 +1966,7 @@ STORY.register("scene-dot-timeline", function draw(mount, data, scene) {
     .call(d3.axisBottom(x).tickValues(ticks).tickFormat(tickFmt).tickSize(4).tickPadding(4))
     .call(s => s.select(".domain").remove())
     .call(s => s.selectAll("line").attr("stroke", "var(--rule)"))
-    .selectAll("text").attr("class", "annotation").attr("opacity", 0.8);
+    .selectAll("text").attr("class", "annotation");
 
   const isHero = d => highlight.size === 0 || highlight.has(d.full);
   const len = d => d.dir * (STEM + d.lane * LANE);
@@ -1999,18 +1999,19 @@ STORY.register("scene-dot-timeline", function draw(mount, data, scene) {
     .attr("opacity", 0)
     .text(d => d.text);
   label.filter(d => d.text !== d.full).append("title").text(d => d.full);
+  // Every label ends at full opacity: the other events are told apart by
+  // colour and weight, not by fading text a reader then cannot read (#90).
   label.transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 250)
-    .attr("opacity", d => isHero(d) ? 1 : 0.75);
+    .attr("opacity", 1);
   tx.append("text").attr("class", "annotation dot-timeline__date")
     .attr("x", d => d.lx - x(d.x))
     .attr("y", d => len(d) + d.dir * 4)
     .attr("dy", d => (d.dir < 0 ? "0" : "0.7em"))
     .attr("text-anchor", "middle")
     .attr("opacity", 0)
-    .attr("fill", "var(--ink-faint)")
     .text(d => d.date)
     .transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 320)
-    .attr("opacity", 0.8);
+    .attr("opacity", 1);
 
   return null;
 });
