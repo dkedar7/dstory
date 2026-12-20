@@ -1701,3 +1701,107 @@ def test_a_phone_reads_the_other_labels_too(pw, tmp_path_factory):
     for sid, seen in got.items():
         bad = [x for x in seen["labels"] if x[1] < 0.95 or x[0] < 4.5]
         assert not bad, (sid, bad[:4])
+
+
+# ---------- a label cut to keep its gap is not "shortened although it fits" (#93) ----------
+#
+# bar-steps at a tablet width draws its chart 273 px wide and puts eight
+# country names on two rows. "Germany" would sit 5.6 px from "Brazil", under
+# the 6 px the recipe keeps between labels, so the recipe cuts it. The vetter
+# counted anything short of an overlap as fitting, and noted the cut with
+# advice to copy the recipe again. The combination: bar-steps x a 768 px
+# screen x both modes x a11y extras.
+
+COUNTRY_ROWS = [{"country": c, "t": v} for c, v in (
+    ("United States", 14.3), ("China", 8.6), ("Japan", 7.9), ("Germany", 7.0),
+    ("United Kingdom", 4.5), ("Brazil", 2.3), ("India", 2.1), ("Nigeria", 0.5))]
+COUNTRY_SCENE = {"id": "g-rank", "kind": "scrolly", "headline": "Eight countries",
+                 "alt": "Bar chart of eight countries.", "dataset": "rank",
+                 "config": {"label": "country", "y": "t"},
+                 "steps": [{"headline": "China", "commentary": "Second of eight.", "state": "China"},
+                           {"headline": "Nigeria", "commentary": "Last of eight.", "state": "Nigeria"}]}
+
+CUT_LABELS_JS = r"""(sid) => {
+  const g = document.querySelector(`[data-mount="${sid}"]`);
+  const cats = [...g.querySelectorAll('svg text.cat')];
+  const root = cats[0].ownerSVGElement;
+  const svg = root.getBoundingClientRect(), k = root.getScreenCTM().a;   // px per drawing unit
+  // Where a label would be drawn with its whole name.
+  const whole = t => {
+    const title = t.querySelector('title');
+    if (!title) return t.getBoundingClientRect();
+    const probe = t.cloneNode(false);
+    probe.textContent = title.textContent;
+    probe.setAttribute('visibility', 'hidden');
+    t.parentNode.insertBefore(probe, t.nextSibling);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return r;
+  };
+  const out = [];
+  for (const t of cats) {
+    const title = t.querySelector('title');
+    if (!title) continue;
+    const r = whole(t);
+    // With every name written out: how close this one would come to another
+    // on its row, and how far inside the drawing it would stay (negative).
+    let gap = Infinity;
+    for (const o of cats) {
+      if (o === t) continue;
+      const b = whole(o);
+      if (Math.abs(b.top - r.top) > 4) continue;
+      gap = Math.min(gap, Math.max(b.left - r.right, r.left - b.right));
+    }
+    out.push({ full: title.textContent, gap: Math.round(gap / k * 10) / 10,
+               outside: Math.round(Math.max(svg.left - r.left, r.right - svg.right) / k * 10) / 10 });
+  }
+  return { cut: out, all: cats.length };
+}"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(768, 1024), (390, 844), (1440, 900)])
+def test_a_label_cut_to_keep_its_gap_is_not_reported(pw, tmp_path_factory, mode, extras, w, h):
+    from dstory.vet import SHORTENED_AUDIT_JS, TEXT_OVERLAP_AUDIT_JS
+    story = {"meta": dict(META, mode=mode), "scenes": [COUNTRY_SCENE],
+             "datasets": {"rank": COUNTRY_ROWS}}
+    d = tmp_path_factory.mktemp(f"rank-{mode}-{extras}-{w}")
+    html = build(story, d / "p", scenes={"g-rank": recipe_js("bar-steps", "g-rank")},
+                 vendor=True, a11y_extras=extras, check_claims=False).html
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("[data-mount='g-rank'] svg text.cat", state="attached", timeout=15000)
+    page.evaluate("document.fonts && document.fonts.ready")
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        for _ in range(total):
+            if page.locator(".is-current").first.get_attribute("id") == "g-rank":
+                break
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(120)
+        assert page.locator(".is-current").first.get_attribute("id") == "g-rank"
+    else:
+        page.locator("#g-rank").scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+    assert page.locator("[data-mount='g-rank'] svg").first.bounding_box()["width"] > 100
+    short = [x for x in page.evaluate(SHORTENED_AUDIT_JS) if x[0] == "g-rank"]
+    overlap = [x for x in page.evaluate(TEXT_OVERLAP_AUDIT_JS) if x[0] == "g-rank"]
+    got = page.evaluate(CUT_LABELS_JS, "g-rank")
+    page.close()
+    where = f"{mode}/{extras}/{w}"
+    assert got["all"] == 8, (where, got)
+    assert not overlap, (where, overlap)
+    # The vetter says nothing: every cut here was needed.
+    assert not short, (where, short, got)
+    # And it was: with every name written out, each cut one would come within
+    # the recipe's 6 units (measured: under 7) of the next name on its row,
+    # or within 3 of the edge of the drawing.
+    for c in got["cut"]:
+        assert c["gap"] < 7 or c["outside"] > -3, (where, c)
+    if w == 768 and mode == "scroll":
+        # The combination that broke: these two are cut, by half a pixel.
+        assert {"Germany", "Nigeria"} <= {c["full"] for c in got["cut"]}, (where, got)
+    if w == 1440:
+        assert not got["cut"], (where, got)

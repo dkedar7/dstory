@@ -26,7 +26,9 @@ All notable changes to `dstory` are documented here. This project adheres to
     out, writes `{phrase}` or `{value}` into the sentence, and keeps the
     recipe as the claim's `from`, so the bundle and the vetter work it out
     again when the data changes. A column, a row or a dataset the data does
-    not have is named in `errors`.
+    not have is named in `errors`, and so is a `rank` dstory could not check.
+    A number typed by hand goes in `value`, with `unit` ("ratio", "pct",
+    "pp", or "none" for a level).
   - A change that makes the text contradict a claim is written and reported
     under `fidelity` by claim id. `bundle_story` then refuses the story, and
     `vet_story` fails it on that claim.
@@ -217,6 +219,18 @@ All notable changes to `dstory` are documented here. This project adheres to
   inlined) and, when the file needs the network, a `hint` naming
   `vendor=true`. `BundleResult.self_contained` in Python keeps its meaning,
   and `BundleResult.remote` is the list.
+- The vetter no longer says a label "is shortened although it fits" when a
+  recipe cut it to keep its gap (#93). The check asked only that the whole
+  name not overlap the labels as drawn, while the recipes keep 6 px between
+  two labels. On a bar chart of eight countries at a tablet width it
+  reported "Germa…", where "Germany" would sit 5.6 px from "Brazil", and
+  told the author to copy the recipe again, which changes nothing. It now
+  asks what the recipes ask: with every name written out, the label clears
+  the others by that gap and stays inside the drawing. The note was on one
+  of the live stories.
+- bar-steps gives a label the room a shorter neighbour leaves, in place of
+  the same share for every label: on a phone "United…" is now "United S…".
+  No label that was whole is cut.
 - The labels of the series a chart does not highlight can be read (#90).
   With a `highlight` set, slope-chart, range-dots, bump-chart and
   dot-timeline faded those labels with opacity. As a reader sees them that

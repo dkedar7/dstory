@@ -230,3 +230,68 @@ def test_a_scene_written_by_hand_gets_a_note_not_a_failure(browser, by_hand):
     assert 'the chart label "Short…" is drawn at 25% opacity' in hit[0]
     assert "1 more label in this chart like it" in hit[0]
     assert "--force" not in hit[0]
+
+
+# ---------- #93: "fits" means with the gap the recipes keep ----------
+
+GAP_PAGE = """<!doctype html><html><body>
+<div data-mount="tight"><svg viewBox="0 0 400 100" width="400" height="100">
+  <text class="a" x="10" y="50" font-size="11">Germa…<title>Germany</title></text>
+  <text class="b" y="50" font-size="11">Brazil</text>
+</svg></div>
+<div data-mount="roomy"><svg viewBox="0 0 400 100" width="400" height="100">
+  <text class="a" x="10" y="50" font-size="11">Germa…<title>Germany</title></text>
+  <text class="b" y="50" font-size="11">Brazil</text>
+</svg></div>
+<div data-mount="other-row"><svg viewBox="0 0 400 100" width="400" height="100">
+  <text class="a" x="10" y="50" font-size="11">Germa…<title>Germany</title></text>
+  <text class="b" x="12" y="80" font-size="11">Brazil</text>
+</svg></div>
+<div data-mount="both-cut"><svg viewBox="0 0 400 100" width="400" height="100">
+  <text class="a" x="10" y="50" font-size="11">Germa…<title>Germany</title></text>
+  <text class="b" y="50" font-size="11" text-anchor="middle">Br…<title>Brazil</title></text>
+</svg></div>
+<div data-mount="edge"><svg viewBox="0 0 400 100" width="400" height="100">
+  <text class="a" y="50" font-size="11" text-anchor="end">Germa…<title>Germany</title></text>
+</svg></div>
+<script>
+  const width = (svg, word) => {
+    const probe = svg.querySelector(".a").cloneNode(false);
+    probe.textContent = word;
+    svg.appendChild(probe);
+    const w = probe.getComputedTextLength();
+    probe.remove();
+    return w;
+  };
+  // Put "Brazil" a set distance past where the whole word "Germany" would end.
+  for (const [id, gap] of [["tight", 5.6], ["roomy", 12]]) {
+    const svg = document.querySelector(`[data-mount="${id}"] svg`);
+    svg.querySelector(".b").setAttribute("x", 10 + width(svg, "Germany") + gap);
+  }
+  // Both cut: as drawn, "Br…" is well clear of a whole "Germany"; written
+  // out, "Brazil" would start 5 px after it.
+  {
+    const svg = document.querySelector('[data-mount="both-cut"] svg');
+    svg.querySelector(".b").setAttribute("x", 10 + width(svg, "Germany") + 5 + width(svg, "Brazil") / 2);
+  }
+  // Whole, the name would end 1 px inside the left edge of the drawing.
+  {
+    const svg = document.querySelector('[data-mount="edge"] svg');
+    svg.querySelector(".a").setAttribute("x", 1 + width(svg, "Germany"));
+  }
+</script>
+</body></html>"""
+
+
+def test_a_name_fits_only_with_the_gap_the_recipes_keep(browser):
+    """The recipes keep 6 px between two labels on a row. A name that would
+    sit 5.6 px from the next one was cut on purpose; the vetter said it
+    "fits" and told the author to copy the recipe again (#93)."""
+    page = browser.new_page(viewport={"width": 900, "height": 900})
+    page.set_content(GAP_PAGE)
+    found = page.evaluate(vet_mod.SHORTENED_AUDIT_JS)
+    page.close()
+    # 12 px of room, or a label on another row: the name fits, and is reported.
+    # Not reported: 5.6 px from the next label; a neighbour that is cut too
+    # and would touch it written out; a name that would reach the edge.
+    assert found == [["roomy", "Germa…", "Germany"], ["other-row", "Germa…", "Germany"]], found

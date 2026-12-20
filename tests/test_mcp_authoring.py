@@ -649,3 +649,172 @@ def test_the_readme_s_python_example_runs(project, monkeypatch):
     assert (project / "my-story" / "scenes" / "scene-vote.js").is_file()
     assert agent.bundle_story("my-story", root=project)["bundled"] is True
     assert agent.vet_story("my-story", root=project, browser=False)["passed"] is True
+
+
+# ---------- what a review of the first version found ----------
+
+def test_rows_that_cannot_be_stored_are_refused_before_anything_is_written(project):
+    import decimal
+
+    index = (project / "mix" / "index.html").read_text(encoding="utf-8")
+    for rows in ([{"fuel": "Coal", "y2014": decimal.Decimal("39"), "y2024": 15}],
+                 [{"fuel": "Coal", "y2014": float("nan"), "y2024": 15}],
+                 [{}], []):
+        r = _add(project, rows=rows)
+        assert r["ok"] is False and _fields(r) == ["rows"], (rows, r)
+    # The script used to be written and wired before data.json failed to save.
+    assert not (project / "mix" / "scenes" / "scene-two.js").exists()
+    assert (project / "mix" / "index.html").read_text(encoding="utf-8") == index
+    (project / "empty.csv").write_text("fuel,y2014,y2024\n", encoding="utf-8")
+    r = _add(project, rows=None, data_file="empty.csv")
+    assert _fields(r) == ["data_file"] and "no rows" in r["errors"][0]["message"]
+    r = agent.update_scene("mix", "scene-shift", root=project, data_file="empty.csv")
+    assert _fields(r) == ["data_file"] and len(_data(project)["datasets"]["shift"]) == 4
+
+
+def test_a_kind_given_in_fields_is_the_kind(project):
+    r = agent.add_scene("mix", "scene-k", root=project, recipe="slope-chart", rows=ROWS,
+                        config=CONFIG, fields={"kind": "scrolly"})
+    assert _fields(r) == ["kind"] and "'simple'" in r["errors"][0]["message"]
+    r = agent.add_scene("mix", "scene-b", root=project, headline="Then the plants closed",
+                        fields={"kind": "bleed"})
+    assert r["ok"] is True and r["scene"]["kind"] == "bleed"
+
+
+def test_rows_for_a_scene_of_text_are_refused(project):
+    assert agent.add_scene("mix", "scene-aside", root=project, headline="An aside")["ok"]
+    r = agent.update_scene("mix", "scene-aside", root=project, rows=ROWS)
+    assert _fields(r) == ["rows"] and "text only" in r["errors"][0]["message"]
+    assert "aside" not in _data(project)["datasets"]
+
+
+def test_a_script_whose_header_names_no_recipe_does_not_stop_an_update(project):
+    f = project / "mix" / "scenes" / "scene-shift.js"
+    js = f.read_text(encoding="utf-8")
+    assert "// recipe: slope-chart" in js
+    f.write_text(js.replace("// recipe: slope-chart", "// recipe: my-own-chart"), encoding="utf-8")
+    r = agent.update_scene("mix", "scene-shift", root=project, commentary="Edited.")
+    assert r["ok"] is True, r
+    assert agent.get_story("mix", root=project)["scenes"][2]["recipe"] == "my-own-chart"
+
+
+def test_set_claim_answers_wrong_shapes_with_fields(project):
+    assert _add(project)["ok"]
+    before = (project / "mix" / "data.json").read_text(encoding="utf-8")
+
+    def refused(**kw):
+        r = agent.set_claim("mix", "c-x", root=project, scene="scene-two", **kw)
+        assert r["ok"] is False and r["wrote"] == [], r
+        return _fields(r)
+
+    where = dict(COAL, after={"sum": "y2024", "where": "fuel = Coal"})
+    assert refused(text="x {phrase}", compute=where) == ["compute.after.where"]
+    assert refused(text="x", compute={"op": ["pp"]}) == ["compute.op"]
+    # A rank dstory cannot read used to be stored and never checked.
+    assert refused(text="x {phrase}", compute=dict(COAL, rank={"by": "fule"})) == ["compute.rank.by"]
+    assert refused(text="x {phrase}", compute=dict(COAL, rank="fuel")) == ["compute.rank"]
+    assert refused(text="x {phrase}", compute=dict(COAL, rank={"by": "fuel", "is": 0})) == [
+        "compute.rank.is"]
+    assert refused(text="x {phrase}", compute=COAL, unit="pct") == ["unit"]
+    # A change across zero has no words; a placeholder Python cannot fill.
+    assert refused(text="Profit {phrase}", value=-150.0, unit="pct") == ["text"]
+    assert refused(text="x {value.real.imag.x}", value=2.0) == ["text"]
+    assert refused(text="x {value[0]}", value=2.0) == ["text"]
+    assert (project / "mix" / "data.json").read_text(encoding="utf-8") == before
+    # The same value stated with {value} is fine.
+    r = agent.set_claim("mix", "c-x", root=project, scene="scene-two",
+                        text="Profit went from a gain to a loss ({value:+.0f}%)", value=-150.0,
+                        unit="pct")
+    assert r["ok"] is True and r["claim"]["text"].endswith("(-150%)")
+
+
+def test_a_claim_s_unit_follows_its_value(project):
+    d = _data(project)
+    claim = next(c for c in d["claims"] if c.get("unit") == "pp" and c["scene"] == "scene-shift")
+    # The value is worked out with op "pp": a unit alone cannot contradict it.
+    r = agent.set_claim("mix", claim["id"], root=project, unit="pct")
+    assert _fields(r) == ["unit"] and "'pp'" in r["errors"][0]["message"]
+    # A typed level: the unit goes with "none", and the recipe goes too.
+    r = agent.set_claim("mix", claim["id"], root=project, value=0.42, unit="none")
+    assert r["ok"] is True and "unit" not in r["claim"] and "from" not in r["claim"]
+    # A typed value without a unit keeps the one the claim has.
+    r = agent.set_claim("mix", claim["id"], root=project, value=-24.0, unit="pp")
+    assert r["claim"]["unit"] == "pp"
+    r = agent.set_claim("mix", claim["id"], root=project, value=-25.0)
+    assert r["claim"]["unit"] == "pp" and r["claim"]["value"] == -25.0
+
+
+def test_removing_a_claim_from_a_story_the_schema_refuses_writes_nothing(project):
+    p = project / "mix" / "data.json"
+    d = _data(project)
+    d["meta"].pop("title")
+    p.write_text(json.dumps(d), encoding="utf-8")
+    before = p.read_text(encoding="utf-8")
+    r = agent.set_claim("mix", d["claims"][0]["id"], root=project, remove=True)
+    assert r["ok"] is False and r["wrote"] == [] and p.read_text(encoding="utf-8") == before
+
+
+@pytest.mark.parametrize("key,value", [("datasets", None), ("claims", None), ("meta", None),
+                                       ("scenes", {"a": 1})])
+def test_a_data_json_of_the_wrong_shape_is_named(project, key, value):
+    p = project / "mix" / "data.json"
+    d = _data(project)
+    d[key] = value
+    p.write_text(json.dumps(d), encoding="utf-8")
+    for call in (lambda: agent.get_story("mix", root=project),
+                 lambda: agent.add_scene("mix", "scene-n", root=project, headline="x"),
+                 lambda: agent.set_claim("mix", "c-n", root=project, scene="scene-shift",
+                                         text="x", value=1.0),
+                 lambda: agent.set_meta("mix", root=project, title="x"),
+                 lambda: agent.bundle_story("mix", root=project)):
+        with pytest.raises(agent.AgentError, match=f"`{key}` must be"):
+            call()
+
+
+def test_an_extra_key_inside_meta_is_not_blamed_on_meta(project):
+    r = agent.set_meta("mix", root=project, sources=[{"name": "IEA", "link": "https://x.org"}])
+    assert r["ok"] is False and r["errors"][0]["field"].startswith("meta.sources")
+    assert "not a field of meta" not in r["errors"][0]["message"] and "allowed" not in r["errors"][0]
+    # null in fields removes a key, the theme included: the default applies.
+    r = agent.set_meta("mix", root=project, fields={"theme": None})
+    assert r["ok"] is True and "theme" not in _data(project)["meta"]
+    assert agent.bundle_story("mix", root=project)["bundled"] is True
+
+
+def test_a_config_value_a_recipe_reads_as_missing_is_checked_as_missing(project):
+    r = _add(project, config=dict(CONFIG, start=None))
+    assert _fields(r) == ["scenes.scene-two.config.start"]
+    assert "with no config.start it reads 'start'" in r["errors"][0]["message"]
+    r = agent.add_scene("mix", "scene-n", root=project, recipe="slope-chart", dataset="shift",
+                        config={"label": "source", "start": 2014})
+    assert _fields(r) == ["scenes.scene-n.config.start"] and r["errors"][0]["got"] == "2014"
+    d = _data(project)
+    d["datasets"]["hollow"] = []
+    (project / "mix" / "data.json").write_text(json.dumps(d), encoding="utf-8")
+    r = agent.add_scene("mix", "scene-h", root=project, recipe="waffle", dataset="hollow")
+    assert r["ok"] is False and "no rows" in r["errors"][0]["message"]
+
+
+def test_a_bundle_refused_for_another_reason_comes_back_as_data(project):
+    r = agent.update_scene("mix", "scene-mix", root=project,
+                           fields={"figure": "figures/not-there.svg"})
+    assert r["ok"] is True
+    b = agent.bundle_story("mix", root=project)
+    assert b["bundled"] is False and "not-there.svg" in b["message"]
+
+
+def test_a_browser_that_will_not_start_does_not_hang_the_caller(monkeypatch):
+    import types
+
+    fake = types.ModuleType("playwright.sync_api")
+
+    def sync_playwright():
+        raise RuntimeError("no playwright here")
+
+    fake.sync_playwright = sync_playwright
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", fake)
+    browser = agent._SharedBrowser()
+    for _ in range(2):                      # and the next call gets the same answer
+        with pytest.raises(RuntimeError, match="no playwright here"):
+            browser.run(lambda b: 1)
+    browser.close()

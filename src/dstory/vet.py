@@ -2730,12 +2730,34 @@ REPEATED_TICKS_AUDIT_JS = r"""
 SHORTENED_AUDIT_JS = r"""
 (() => {
   const out = [];
+  // A name "fits" when, with every label on the chart written out whole, it
+  // would clear the others by the gap the recipes keep between two labels
+  // (6 units, about a character) and stay inside the drawing. The slack on
+  // top of that is the difference between a recipe's width estimate and the
+  // measured width. This used to ask only that the name not overlap the
+  // labels as drawn, so a label a current recipe cut to keep its gap was
+  // reported, with advice to copy the recipe again (#93).
+  const GAP = 8, EDGE = 3;
+  const cut = el => {
+    const title = el.querySelector(':scope > title');
+    const shown = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('');
+    return title && shown.includes('…') ? { full: title.textContent, shown } : null;
+  };
+  // Where a label would be drawn with its whole name.
+  const whole = (el, name) => {
+    const probe = el.cloneNode(false);
+    probe.textContent = name;
+    probe.setAttribute('visibility', 'hidden');
+    el.parentNode.insertBefore(probe, el.nextSibling);
+    const r = probe.getBoundingClientRect();
+    probe.remove();
+    return r;
+  };
   for (const g of document.querySelectorAll('[data-mount]')) {
     const sid = g.getAttribute('data-mount');
     for (const t of g.querySelectorAll('svg text')) {
-      const title = t.querySelector('title');
-      const shown = [...t.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('');
-      if (!title || !shown.includes('…')) continue;
+      const c = cut(t);
+      if (!c) continue;
       const svg = t.ownerSVGElement;
       // The drawing area is the viewBox, not the element box: a letterboxed
       // SVG (slides) is wider than what it draws.
@@ -2748,23 +2770,22 @@ SHORTENED_AUDIT_JS = r"""
       }
       const r0 = t.getBoundingClientRect();
       if (r0.width < 1) continue;
-      const probe = t.cloneNode(false);
-      probe.textContent = title.textContent;
-      probe.setAttribute('visibility', 'hidden');
-      t.parentNode.insertBefore(probe, t.nextSibling);
-      const r = probe.getBoundingClientRect();
-      probe.remove();
-      if (r.left < box.left - 0.5 || r.right > box.right + 0.5) continue;
+      // The recipes lay out in the drawing's own units; a drawing shown
+      // larger or smaller than its viewBox scales the gap with it.
+      const k = m ? Math.hypot(m.a, m.b) || 1 : 1;
+      const r = whole(t, c.full);
+      if (r.left < box.left + EDGE * k || r.right > box.right - EDGE * k) continue;
       let clear = true;
       for (const o of svg.querySelectorAll('text')) {
         if (o === t || o.closest('defs')) continue;
-        const b = o.getBoundingClientRect();
-        if (b.width < 1) continue;
+        if (o.getBoundingClientRect().width < 1) continue;
+        const oc = cut(o);
+        const b = oc ? whole(o, oc.full) : o.getBoundingClientRect();
         const ox = Math.min(r.right, b.right) - Math.max(r.left, b.left);
         const oy = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
-        if (ox > 1 && oy > 0.5 * Math.min(r.height, b.height)) { clear = false; break; }
+        if (ox > -GAP * k && oy > 0.5 * Math.min(r.height, b.height)) { clear = false; break; }
       }
-      if (clear) { out.push([sid, shown.trim().slice(0, 40), title.textContent.slice(0, 60)]); break; }
+      if (clear) { out.push([sid, c.shown.trim().slice(0, 40), c.full.slice(0, 60)]); break; }
     }
   }
   return out;
@@ -3485,7 +3506,9 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 renders.note(f"viewport {w}x{h}: in scene {sid!r}, the label \"{shown}\" is "
                              f"shortened although \"{full}\" fits"
                              + (" — copy the recipe again with " + recopy(sid)
-                                + " (fixed in 0.15.11)." if sid in recipe_scenes else "."))
+                                + ": the recipes as shipped cut a name only when it would "
+                                  "touch the next label or leave the chart."
+                                if sid in recipe_scenes else "."))
             try:
                 offchart = page.evaluate(OFFCHART_AUDIT_JS)
             except Exception:

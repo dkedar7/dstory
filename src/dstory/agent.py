@@ -16,6 +16,7 @@ import queue
 import re
 import threading
 from concurrent.futures import Future
+from concurrent.futures import TimeoutError as FutureTimeout
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -157,6 +158,8 @@ def bundle_story(project: str, *, root: str | Path = ".", vendor: bool = False) 
     except ClaimDriftError as e:
         lines = [ln.strip()[2:] for ln in str(e).splitlines() if ln.strip().startswith("- ")]
         return {"bundled": False, "claim_drift": lines, "message": str(e).splitlines()[0]}
+    except ValueError as e:        # a figure file that is not there, a script that is gone
+        return {"bundled": False, "message": str(e)}
     return {"bundled": True, "html": str(r.out), "bytes": r.size_bytes,
             **_network(r), "warnings": list(r.warnings)}
 
@@ -178,43 +181,68 @@ class _SharedBrowser:
 
     def run(self, fn: Callable[..., Any], *args: Any) -> Any:
         """Call fn(browser, *args) on the browser's thread and return its result."""
-        with self._lock:
-            if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._loop, name="dstory-browser",
-                                                daemon=True)
-                self._thread.start()
         done: Future = Future()
-        self._jobs.put((fn, args, done))
-        return done.result()
+        with self._lock:
+            # The job goes in under the lock, so close() cannot put its stop
+            # between the check and the job. Each thread has a queue of its own.
+            if self._thread is None or not self._thread.is_alive():
+                self._jobs = queue.Queue()
+                self._jobs.put((fn, args, done))     # before the thread starts: if it
+                self._thread = threading.Thread(     # cannot, this job hears why
+                    target=self._loop, args=(self._jobs,), name="dstory-browser", daemon=True)
+                self._thread.start()
+            else:
+                self._jobs.put((fn, args, done))
+            thread = self._thread
+        while True:
+            try:
+                return done.result(timeout=1.0)
+            except FutureTimeout:
+                if not thread.is_alive() and not done.done():
+                    raise AgentError("The browser stopped before it answered. Call again; if "
+                                     "it keeps happening, run: playwright install chromium")
 
-    def _loop(self) -> None:
-        from playwright.sync_api import sync_playwright
+    def _loop(self, jobs: "queue.Queue[Any]") -> None:
+        failure: Optional[BaseException] = None
+        try:
+            from playwright.sync_api import sync_playwright
 
-        with sync_playwright() as pw:
-            browser = None
-            while True:
-                job = self._jobs.get()
-                if job is None:
-                    break
-                fn, args, done = job
-                try:
-                    if browser is None or not browser.is_connected():
-                        browser = pw.chromium.launch()
-                        self.launches += 1
-                    done.set_result(fn(browser, *args))
-                except BaseException as e:  # hand every failure to the caller
-                    done.set_exception(e)
-            if browser is not None:
-                try:
-                    browser.close()
-                except Exception:
-                    pass
+            with sync_playwright() as pw:
+                browser = None
+                while True:
+                    job = jobs.get()
+                    if job is None:
+                        break
+                    fn, args, done = job
+                    try:
+                        if browser is None or not browser.is_connected():
+                            browser = pw.chromium.launch()
+                            self.launches += 1
+                        done.set_result(fn(browser, *args))
+                    except BaseException as e:  # hand every failure to the caller
+                        done.set_exception(e)
+                if browser is not None:
+                    try:
+                        browser.close()
+                    except Exception:
+                        pass
+        except BaseException as e:      # Playwright itself would not start, or stop
+            failure = e
+        # Nobody will serve what is still queued: say why.
+        while True:
+            try:
+                job = jobs.get_nowait()
+            except queue.Empty:
+                break
+            if job is not None and not job[2].done():
+                job[2].set_exception(failure or AgentError("The browser was closed."))
 
     def close(self) -> None:
         with self._lock:
             thread, self._thread = self._thread, None
-        if thread is not None and thread.is_alive():
-            self._jobs.put(None)
+            if thread is not None and thread.is_alive():
+                self._jobs.put(None)
+        if thread is not None:
             thread.join(timeout=5)
 
 
@@ -292,6 +320,11 @@ def _read_story(p: Path) -> dict[str, Any]:
         raise AgentError(f"{p / 'data.json'} is not valid JSON ({e}). Repair the file first.") from e
     if not isinstance(raw, dict):
         raise AgentError(f"{p / 'data.json'} must hold a JSON object.")
+    for key, kind, word in (("meta", dict, "an object"), ("scenes", list, "a list"),
+                            ("claims", list, "a list"), ("datasets", dict, "an object")):
+        if key in raw and not isinstance(raw[key], kind):
+            raise AgentError(f"{p / 'data.json'}: `{key}` must be {word}, and it is "
+                             f"{_short(raw[key], 60)}. Repair the file first.")
     return raw
 
 
@@ -349,7 +382,8 @@ def _schema_errors(raw: dict[str, Any], project: Path) -> list[dict[str, Any]]:
             item = _err(_field_name(loc, raw), err["msg"].removeprefix("Value error, "),
                         got=None if err["type"] == "missing" else _short(err.get("input")))
             model = {"meta": Meta, "claims": Claim}.get(str(loc[0])) if loc else None
-            if err["type"] == "extra_forbidden" and model is not None:
+            if (err["type"] == "extra_forbidden" and model is not None
+                    and len(loc) == (2 if model is Meta else 3)):
                 names = sorted({f.alias or n for n, f in model.model_fields.items()})
                 where = "meta" if model is Meta else "a claim"
                 item["message"] = (f"{loc[-1]!r} is not a field of {where}."
@@ -412,18 +446,31 @@ def _rows_given(rows: Any, data_file: Optional[str], root: str | Path
     """The rows a tool was handed, inline or as a file under the root."""
     if rows is not None and data_file:
         return None, [_err("rows", "Pass rows or data_file, not both.")]
+    field = "rows"
     if data_file:
+        field = "data_file"
         src = resolve(data_file, root)
         if not src.is_file():
             return None, [_err("data_file", f"No such data file: {src}", got=data_file)]
         from .prep import to_records
-        return to_records(_read_table(src)), []
-    if rows is None:
+        try:
+            rows = to_records(_read_table(src))
+        except (ValueError, TypeError) as e:
+            return None, [_err("data_file", f"{src.name} cannot be used as rows: {e}",
+                               got=data_file)]
+        if not rows:
+            return None, [_err("data_file", f"{src.name} has no rows.", got=data_file)]
+    elif rows is None:
         return None, []
-    if not isinstance(rows, list) or not rows or not all(isinstance(r, dict) for r in rows):
-        return None, [_err("rows", "rows must be a list of objects, one per row, with the "
-                                   'column names as keys: [{"label": "Coal", "start": 39, '
-                                   '"end": 15}, ...].', got=_short(rows))]
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows) or not any(rows):
+        return None, [_err(field, "rows must be a list of objects, one per row, with the "
+                                  'column names as keys: [{"label": "Coal", "start": 39, '
+                                  '"end": 15}, ...].', got=_short(rows))]
+    try:
+        json.dumps(rows, allow_nan=False)
+    except (TypeError, ValueError) as e:
+        return None, [_err(field, f"The rows hold a value JSON cannot store ({e}). Every cell "
+                                  "must be a number, a string, true, false or null.")]
     return rows, []
 
 
@@ -441,18 +488,23 @@ def _recipe_column_errors(scene: dict[str, Any], recipe: str, raw: dict[str, Any
                      f"The {recipe} recipe draws a dataset and this scene has none. Pass rows, "
                      "data_file, or the name of a dataset already in the story.",
                      datasets=sorted(datasets))]
+    if name not in datasets:
+        return []                      # a dataset that is not there is the schema's to report
     cols = dataset_columns(datasets.get(name))
     if not cols:
-        return []                      # a missing or empty dataset is the schema's to report
+        return [_err(f"scenes.{sid}.dataset", f"Dataset {name!r} has no rows for the {recipe} "
+                                              "recipe to draw. Pass rows or data_file.",
+                     got=name)]
     cfg = scene.get("config") if isinstance(scene.get("config"), dict) else {}
     optional = recipe_optional_columns(recipe)
     out = []
     for key, default in recipe_columns(recipe).items():
-        col = cfg.get(key, default)
-        if key in optional and key not in cfg:
+        named = cfg.get(key) not in (None, "")       # the recipes read `cfg.key || default`
+        col = str(cfg[key]) if named else default
+        if key in optional and not named:
             continue
-        if isinstance(col, str) and col not in cols:
-            how = f"config.{key} names" if key in cfg else f"with no config.{key} it reads"
+        if col not in cols:
+            how = f"config.{key} names" if named else f"with no config.{key} it reads"
             out.append(_err(f"scenes.{sid}.config.{key}",
                             f"The {recipe} recipe takes its {key} from a column: {how} "
                             f"{col!r}, and dataset {name!r} has no such column. Set config.{key} "
@@ -484,7 +536,7 @@ def _dataset_summary(raw: dict[str, Any], sample: int = 3) -> dict[str, Any]:
         rows = rows if isinstance(rows, list) else []
         out[name] = {"rows": len(rows), "columns": dataset_columns(rows),
                      "sample": rows[:max(0, int(sample))],
-                     "used_by": [s["id"] for s in raw.get("scenes") or []
+                     "used_by": [s.get("id") for s in raw.get("scenes") or []
                                  if isinstance(s, dict) and s.get("dataset") == name]}
     return out
 
@@ -537,6 +589,10 @@ def add_scene(project: str, id: str, *, root: str | Path = ".", recipe: Optional
         return _refused([_err("recipe", f"No recipe {recipe!r}." + _did_you_mean(recipe, list(known)),
                               got=recipe, recipes={n: r.summary for n, r in known.items()})])
     errors: list[dict[str, Any]] = []
+    fields = dict(fields or {})
+    if kind is None and isinstance(fields.get("kind"), str):
+        kind = fields["kind"]                    # the same thing, said in `fields`
+    fields.pop("kind", None)
     scene_kind = recipe_kind(recipe) if recipe else (kind or "simple")
     if recipe and kind and kind != scene_kind:
         errors.append(_err("kind", f"The {recipe} recipe is a {scene_kind!r} scene. Leave kind "
@@ -632,12 +688,14 @@ def update_scene(project: str, id: str, *, root: str | Path = ".",
     set to null is removed; `fields` sets any other scene field, and null
     removes it."""
     from .bundle import _scene_scripts
+    from .cookbook import list_recipes
 
     p = _project(project, root)
     raw = _read_story(p)
     scene = _find_scene(raw, id)
     if scene is None:
         return _refused([_no_scene(id, raw)])
+    scripts = _scene_scripts(p)
     before = copy.deepcopy(scene)
     errors: list[dict[str, Any]] = []
     for key, value in (fields or {}).items():
@@ -666,7 +724,12 @@ def update_scene(project: str, id: str, *, root: str | Path = ".",
     new_rows, row_errors = _rows_given(rows, data_file, root)
     errors += row_errors
     replaced = None
-    if new_rows is not None:
+    if (new_rows is not None and not before.get("dataset") and id not in scripts
+            and scene.get("kind") != "vizzu" and not scene.get("figure")):
+        errors.append(_err("rows", f"Scene {id!r} is text only: it has no chart to draw rows "
+                                   "with. Remove it and add it again with add_scene and a "
+                                   "recipe."))
+    elif new_rows is not None:
         name = scene.get("dataset") or id.removeprefix("scene-")
         datasets = raw.setdefault("datasets", {})
         if datasets.get(name) != new_rows:
@@ -682,8 +745,8 @@ def update_scene(project: str, id: str, *, root: str | Path = ".",
 
     if not errors:
         errors += _schema_errors(raw, p)
-    recipe = _scene_scripts(p).get(id)
-    if not errors and recipe:
+    recipe = scripts.get(id)          # the name in the script's header, if it is still a recipe
+    if not errors and recipe in {r.name for r in list_recipes()}:
         errors += _recipe_column_errors(scene, recipe, raw)
     if errors:
         return _refused(errors)
@@ -759,7 +822,8 @@ def _compute_claim(spec: Any, scene: dict[str, Any], raw: dict[str, Any]
     from .prep import _FROM_OPS, _same, recompute_claim
     from .schema import dataset_columns
 
-    if not isinstance(spec, dict) or spec.get("op") not in _FROM_OPS:
+    if (not isinstance(spec, dict) or not isinstance(spec.get("op"), str)
+            or spec["op"] not in _FROM_OPS):
         return None, [_err("compute.op", "compute needs an op: " + ", ".join(
             f'"{op}" ({" and ".join(parts)})' for op, parts in _FROM_OPS.items()) + ".",
             got=_short(spec.get("op") if isinstance(spec, dict) else spec),
@@ -788,18 +852,46 @@ def _compute_claim(spec: Any, scene: dict[str, Any], raw: dict[str, Any]
             errors.append(_err(f"compute.{part}.sum", f"Dataset {name!r} has no column "
                                f"{o['sum']!r}." + _did_you_mean(o["sum"], cols),
                                got=o["sum"], columns=cols))
-        where = o.get("where") if isinstance(o.get("where"), dict) else {}
-        for col, want in where.items():
+        where = o.get("where")
+        if where is not None and not isinstance(where, dict):
+            errors.append(_err(f"compute.{part}.where", 'where must be an object, {"<column>": '
+                                                        "<value>}: the rows to add up.",
+                               got=_short(where), columns=cols))
+            continue
+        for col, want in (where or {}).items():
             if col not in cols:
                 errors.append(_err(f"compute.{part}.where.{col}", f"Dataset {name!r} has no "
                                    f"column {col!r}." + _did_you_mean(col, cols),
                                    got=col, columns=cols))
                 continue
-            seen = list(dict.fromkeys(r.get(col) for r in rows if isinstance(r, dict)))
+            seen: list[Any] = []
+            for r in rows:
+                v = r.get(col) if isinstance(r, dict) else None
+                if v not in seen:
+                    seen.append(v)
             if not any(_same(v, want) for v in seen):
                 errors.append(_err(f"compute.{part}.where.{col}", f"No row of {name!r} has "
                                    f"{col} = {want!r}." + _did_you_mean(want, [str(v) for v in seen]),
                                    got=want, values=seen[:20]))
+    rank = spec.get("rank")
+    if rank is not None and not errors:
+        # A rank dstory cannot read is never checked, so the superlative it
+        # stands for would pass whatever the data says.
+        named = sorted({c for part in _FROM_OPS[spec["op"]]
+                        for c in (spec[part].get("where") or {})})
+        place = rank.get("is", 1) if isinstance(rank, dict) else None
+        if not isinstance(rank, dict) or not isinstance(rank.get("by"), str):
+            errors.append(_err("compute.rank", 'rank must be {"by": "<column>", "is": 1}: the '
+                                               "column that names what is ranked, and its place.",
+                               got=_short(rank), columns=named))
+        elif rank["by"] not in named:
+            errors.append(_err("compute.rank.by", "rank.by must be a column that `where` picks "
+                                                  "a value of, so dstory can try every other "
+                                                  "value of it." + _did_you_mean(rank["by"], named),
+                               got=rank["by"], columns=named))
+        elif isinstance(place, bool) or not isinstance(place, int) or place == 0:
+            errors.append(_err("compute.rank.is", "rank.is is a place: 1 for first, 2 for "
+                                                  "second, -1 for last.", got=_short(place)))
     if errors:
         return None, errors
     try:
@@ -836,6 +928,9 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
             return _refused([_err("id", f"No claim {id!r} in the story." + _did_you_mean(id, known),
                                   got=id, claims=known)])
         claims.remove(old)
+        errors = _schema_errors(raw, p)
+        if errors:
+            return _refused(errors)
         _write_story(p, raw)
         return _done(p, raw, ["data.json"], [], removed={"claim": id})
 
@@ -855,10 +950,17 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
     if value is not None and compute is not None:
         errors.append(_err("value", "Pass value or compute, not both: with compute the value is "
                                     "worked out from the data."))
-    if unit is not None and unit not in ("ratio", "pct", "pp"):
+    if unit is not None and unit not in ("ratio", "pct", "pp", "none"):
         errors.append(_err("unit", 'unit is "ratio" (after/before: 2.0 is doubled), "pct" '
-                                   '(percent change: 50.0 is up 50%) or "pp" (change in '
-                                   "percentage points). Leave it out for a level or a share.",
+                                   '(percent change: 50.0 is up 50%), "pp" (change in '
+                                   'percentage points) or "none" (a level or a share).',
+                           got=unit))
+    computed = claim.get("from") if isinstance(claim.get("from"), dict) else None
+    if (unit is not None and compute is None and value is None and computed
+            and unit != (_UNIT_OF_OP.get(computed.get("op")) or "none")):
+        errors.append(_err("unit", f"This claim's value is worked out from the data (op "
+                                   f"{computed.get('op')!r}), and that sets its unit. Pass "
+                                   "compute with another op, or value to type the number.",
                            got=unit))
     if style not in ("auto", "percent"):
         errors.append(_err("style", 'style is "auto" (a change in words: tripled, fell 24 '
@@ -870,9 +972,13 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
         worked, errors = _compute_claim(compute, target or {}, raw)
         if errors:
             return _refused(errors)
+        op_unit = _UNIT_OF_OP.get(compute["op"])
+        if unit is not None and unit != (op_unit or "none"):
+            return _refused([_err("unit", f"With compute the unit follows the op: "
+                                          f"{compute['op']!r} gives {op_unit or 'none'!r}. "
+                                          "Leave unit out.", got=unit)])
         claim["value"] = worked
         claim["from"] = compute
-        op_unit = _UNIT_OF_OP.get(compute["op"])
         if op_unit:
             claim["unit"] = op_unit
         else:
@@ -882,7 +988,10 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
         # A value typed by hand no longer follows from the data.
         claim.pop("from", None)
     if unit is not None and compute is None:
-        claim["unit"] = unit
+        if unit == "none":
+            claim.pop("unit", None)
+        else:
+            claim["unit"] = unit
     if claim.get("value") is None:
         return _refused([_err("value", "A new claim needs a number: pass value (with unit for a "
                                        "change), or compute to work it out from the data.")])
@@ -890,8 +999,13 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
     template = text if text is not None else claim.get("text", "")
     if text is not None and "{" in template:
         phrase = None
-        if claim.get("unit") in ("ratio", "pct", "pp"):
-            phrase = derive_claim_text(claim["value"], kind=claim["unit"], style=style)
+        if "{phrase}" in template and claim.get("unit") in ("ratio", "pct", "pp"):
+            try:
+                phrase = derive_claim_text(claim["value"], kind=claim["unit"], style=style)
+            except ValueError as e:
+                return _refused([_err("text", f"{{phrase}} cannot be written for this value: "
+                                              f"{e} Write the number yourself with {{value}}.",
+                                      got=template, value=claim["value"])])
         if "{phrase}" in template and phrase is None:
             return _refused([_err("text", "{phrase} writes a change in words, so the claim must "
                                           "be a change: unit ratio, pct or pp, or a compute with "
@@ -900,7 +1014,7 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
                                   got=template)])
         try:
             claim["text"] = template.format(phrase=phrase, value=claim["value"])
-        except (KeyError, IndexError, ValueError) as e:
+        except (KeyError, IndexError, ValueError, AttributeError, TypeError) as e:
             return _refused([_err("text", "The text has a placeholder dstory cannot fill "
                                           f"({type(e).__name__}: {e}). Use {{phrase}} or {{value}} "
                                           "(with a format, {value:.1f}); write a literal brace "
@@ -950,7 +1064,8 @@ def set_meta(project: str, *, root: str | Path = ".", title: Optional[str] = Non
             meta[key] = value
     errors = []
     presets = list_presets()
-    if meta.get("theme") != before.get("theme") and meta.get("theme") not in presets:
+    if ("theme" in meta and meta["theme"] != before.get("theme")
+            and meta["theme"] not in presets):
         errors.append(_err("meta.theme", f"No theme {meta.get('theme')!r}."
                            + _did_you_mean(meta.get("theme"), presets),
                            got=_short(meta.get("theme")), themes=presets))

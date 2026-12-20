@@ -386,17 +386,15 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 442.4,
-      "draft_seconds": 0.3,
+      "size_kb": 443.1,
+      "draft_seconds": 0.9,
       "vet_seconds": 9.2,
       "vet": [
         {
           "name": "Renders correctly",
           "passed": true,
           "skipped": false,
-          "notes": [
-            "viewport 768x1024: in scene 'scene-rank', the label \"Germa…\" is shortened although \"Germany\" fits — copy the recipe again with `dstory scene <project> scene-rank --from bar-steps --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (fixed in 0.15.11)."
-          ]
+          "notes": []
         },
         {
           "name": "Data fidelity",

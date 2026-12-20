@@ -193,7 +193,8 @@ def make_server(root: str | Path = "."):
         ("tripled", "fell 24 percentage points") and {value} by the number
         ({value:.0%} for a share). style="percent" writes {phrase} as a
         percentage ("rose 200%") in place of words. Or pass `value` with `unit`
-        ("ratio", "pct", "pp"; none for a level) to state a number yourself.
+        ("ratio", "pct", "pp", or "none" for a level or a share) to state a
+        number yourself.
 
         Returns {"ok": true, claim, fidelity}. A claim the scene's text
         contradicts is still written, and `fidelity.failures` names it:

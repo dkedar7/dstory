@@ -680,7 +680,7 @@
    "result": {
     "bundled": true,
     "html": "china-co2-per-person/dist/story.html",
-    "bytes": 461883,
+    "bytes": 462636,
     "self_contained": true,
     "remote": [],
     "vendored": [
@@ -712,9 +712,7 @@
       "passed": true,
       "skipped": false,
       "issues": [],
-      "notes": [
-       "viewport 768x1024: in scene 'scene-countries', the label \"Germa…\" is shortened although \"Germany\" fits — copy the recipe again with `dstory scene <project> scene-countries --from bar-steps --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (fixed in 0.15.11)."
-      ]
+      "notes": []
      },
      {
       "name": "Data fidelity",
