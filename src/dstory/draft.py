@@ -49,6 +49,7 @@ from .prep import (
     ratio_phrase, to_long, PctChange, PointChange,
 )
 from .schema import Story
+from .tables import decimal_comma_example, from_decimal_comma, uses_decimal_comma
 
 _PREP_HINT = 'dstory.draft() needs pandas. Install it with: pip install "dstory[prep]"'
 
@@ -71,6 +72,7 @@ _MONTH_STR = re.compile(r"^[A-Za-z]{3,9}\.? \d{4}$")            # "Jan 2024", "M
 _QUARTER_STR = re.compile(r"^(?:(\d{4})\s*-?\s*Q([1-4])|Q([1-4])\s*-?\s*(\d{4}))$", re.I)
 # Spreadsheet number formatting to strip before parsing: "$1,200", "12%", "(5)".
 _NUM_JUNK = re.compile(r"[\s,$\u00a3\u20ac\u00a5%]")
+_NUM_JUNK_BAR_COMMA = re.compile(r"[\s$\u00a3\u20ac\u00a5%]")
 # A text column becomes a measure when at least this share of its non-blank
 # values parse as numbers; the rest are dropped and reported.
 NUMERIC_COERCE_MIN = 0.8
@@ -201,6 +203,16 @@ def draft(
         raise TypeError(f"draft() takes a pandas DataFrame, got {type(df).__name__}.")
     if df.empty:
         raise ValueError("draft() got an empty DataFrame.")
+    for sep, name in ((";", "semicolons"), ("\t", "tabs")):
+        # pd.read_csv(path) on a file that is not comma-separated: one column
+        # named "country;tonnes", or several that each hold a piece of the header.
+        if all(sep in str(c) for c in df.columns):
+            raise ValueError(
+                f"The table has a column named {str(df.columns[0])!r}: the file is separated "
+                f"by {name} and was read as if by commas. Read it with "
+                f"pd.read_csv(path, sep={sep!r}, decimal=\",\") if its numbers use a decimal "
+                f"comma, or pd.read_csv(path, sep={sep!r}); `dstory draft` on the file finds "
+                "the separator itself.")
     if theme is not None and theme not in list_presets():
         raise ValueError(f"Unknown theme {theme!r}. Available: {', '.join(list_presets())}")
     if max_scenes < 1:
@@ -519,8 +531,14 @@ class _Drafter:
                     or text.str.match(_DATE_STR).all() or text.str.match(_QUARTER_STR).all():
                 continue
             neg = text.str.match(r"^\(.*\)$")            # accounting negatives: (5)
-            cleaned = text.str.replace(r"^\((.*)\)$", r"\1", regex=True).str.replace(
-                _NUM_JUNK, "", regex=True)
+            bare = text.str.replace(r"^\((.*)\)$", r"\1", regex=True).str.replace(
+                _NUM_JUNK_BAR_COMMA, "", regex=True)
+            # "14,3" is 14.3, not 143: a comma that is not followed by exactly
+            # three digits cannot be a thousands separator (#97). A column in
+            # which every comma could be one ("1,234") is read as before.
+            comma = uses_decimal_comma(bare)
+            cleaned = bare.map(from_decimal_comma) if comma else bare.str.replace(
+                ",", "", regex=False)
             nums = pd.to_numeric(cleaned, errors="coerce")
             nums[neg] = -nums[neg]
             ok = nums.notna()
@@ -538,7 +556,9 @@ class _Drafter:
                              f"dropped ({shown}{more})")
             if blanks:
                 parts.append(f"{blanks} blank{'s' if blanks > 1 else ''} skipped")
-            note = f"read as numbers; {'; '.join(parts)}" if parts else "read as numbers"
+            how = (f"read as numbers, with a decimal comma ({decimal_comma_example(bare)})"
+                   if comma else "read as numbers")
+            note = f"{how}; {'; '.join(parts)}" if parts else how
             self.cleaning.append(f"(cleaned) {c}: {note}")
         return df
 

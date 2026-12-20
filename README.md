@@ -133,6 +133,12 @@ elsewhere. The output is a normal project: edit `mix/data.json`, then
 Real exports are messy, and `draft` copes:
 
 - Numbers stored as text ("$1,200", "12%", "(300)") are read as numbers.
+- A file with semicolons between fields and a comma in its numbers, which is
+  what a spreadsheet exports in most of Europe, is read as such, and `draft`
+  says what it assumed before it writes anything
+  (`Read tonnes with a decimal comma: "14,3" is 14.3.`). Tabs and vertical
+  bars are found the same way. Coming in 0.17: 0.16 needs commas between
+  fields and a point in numbers.
 - A stray typo or blank cell is dropped and named in `explain()`
   (`(cleaned) sales: read as numbers; 1 non-numeric value dropped ('abc')`),
   rather than aborting the draft.

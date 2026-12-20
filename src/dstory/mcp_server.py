@@ -111,7 +111,8 @@ def make_server(root: str | Path = "."):
         `out` are relative to the server root. mode: "scroll" or "slides".
         vendor=True inlines the runtime libraries so the file works offline;
         without it `self_contained` is false and `remote` lists the hosts the
-        charts load from.
+        charts load from. `read_as` says what was assumed about a file that is
+        not comma-separated with decimal points (semicolons, a decimal comma).
         """
         return _quiet(agent.draft_story, path, root=root, out=out, title=title, theme=theme,
                       mode=mode, source=source, vendor=vendor, opener=opener)

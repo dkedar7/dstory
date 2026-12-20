@@ -323,12 +323,18 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
         console.print(f"[red]{CROSS}[/red] Unsupported file type {path.suffix!r}. "
                       f"Use one of: {', '.join(sorted(_READERS))}.")
         sys.exit(1)
-    kwargs = {"sep": "\t"} if path.suffix.lower() == ".tsv" else {}
+    read_as: list[str] = []
     try:
-        df = getattr(pd, reader)(path, **kwargs)
+        if reader == "read_csv":
+            from .tables import read_delimited
+            df, read_as = read_delimited(path)
+        else:
+            df = getattr(pd, reader)(path)
     except Exception as e:  # pandas raises many types; surface the message
         console.print(f"[red]{CROSS}[/red] Could not read {escape(path.name)}: {escape(str(e))}")
         sys.exit(1)
+    for note in read_as:           # what was assumed about the file, before anything is drawn from it
+        console.print(escape(note), soft_wrap=True, highlight=False)
 
     slug = out or path.stem.lower().replace(" ", "-")
     if title is None:

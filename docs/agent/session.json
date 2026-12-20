@@ -72,6 +72,7 @@
      }
     ],
     "explain": "Profile: 24 rows x 2 columns, long format\n  year: temporal (24 distinct, year)\n  tonnes_per_person: measure (24 distinct, averaged when rows repeat)\nScenes:\n  1. scene-trend: line-reveal over year x tonnes_per_person -- time series detected\n  (skipped) slope-chart, waffle: no category column.\nClaims (2), each checked by the vetter:\n  c-trend: Tonnes per person tripled between 2000 and 2023\n  c-trend-step: The sharpest move came in 2003, when it rose 17% from 2002.",
+    "read_as": [],
     "vet": {
      "html_path": "china-co2-per-person/dist/story.html",
      "data_path": "china-co2-per-person/data.json",

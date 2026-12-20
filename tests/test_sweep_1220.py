@@ -15,6 +15,7 @@ the background by its effective opacity before it measures it.
 from __future__ import annotations
 
 import importlib
+import re
 from pathlib import Path
 
 import pytest
@@ -358,7 +359,10 @@ def test_bundle_says_where_a_data_json_stops_being_json(tmp_path):
 
     code, out, _ = _hand_edited(tmp_path, lambda d: json.dumps(d, indent=2)[:-2] + ",\n}")
     assert code == 1 and "data.json has 1 problem." in out, out
-    assert "line " in out and "column 1: Expecting property name" in out, out
+    # The parser's own words differ by Python version: 3.13 names the comma
+    # ("Illegal trailing comma before end of object", a line earlier).
+    assert re.search(r"- line \d+, column \d+: ", out), out
+    assert "Expecting property name" in out or "Illegal trailing comma" in out, out
     assert "not valid JSON" in out and "trailing comma" in out
     code, out, _ = _hand_edited(tmp_path / "b", lambda d: "[1, 2]")
     assert code == 1 and "must hold one object" in out, out
@@ -374,3 +378,223 @@ def test_bundle_still_reports_other_failures_as_they_were(tmp_path):
     # And an untouched project bundles.
     code, out, _ = _hand_edited(tmp_path / "ok", lambda d: None)
     assert code == 0 and "Wrote" in out, out
+
+
+# ---------- a file that is not comma-separated (#97) ----------
+
+# What a spreadsheet exports as CSV in most of Europe.
+SEMI = ("country;tonnes\nUnited States;14,3\nChina;8,6\nCôte d'Ivoire;0,5\n"
+        "Japan;7,9\nGermany;7,0\n")
+
+
+def test_the_separator_is_found_from_the_first_lines():
+    from dstory.tables import sniff_separator
+
+    assert sniff_separator(SEMI) == ";"
+    assert sniff_separator("a,b\n1,2\n") == ","
+    assert sniff_separator("a\tb\n1\t2\n") == "\t"
+    assert sniff_separator("a|b|c\n1|2|3\n") == "|"
+    # A comma file stays one, whatever its text holds.
+    assert sniff_separator('name,note\nA,"x; y"\nB,z;w\n') == ","
+    assert sniff_separator("a,b\n1,x;y\n2,z;w\n") == ","
+    assert sniff_separator('a,b\n"x\ny",1\n"p\nq",2\n') == ","      # a cell with a line break
+    # A comma inside a column name, in a semicolon file with decimal commas.
+    assert sniff_separator("Country;GDP, bn;Year\nGermany;4,1;2023\nFrance;2,8;2023\n") == ";"
+    # One column and an empty file: as before.
+    assert sniff_separator("value\n1\n2\n") == ","
+    assert sniff_separator("") == ","
+
+
+def test_a_decimal_comma_is_told_from_a_thousands_separator():
+    from dstory.tables import from_decimal_comma, uses_decimal_comma
+
+    assert uses_decimal_comma(["14,3", "8,6", "7"])
+    assert uses_decimal_comma(["1.234,5", "12", "3.000"])
+    assert uses_decimal_comma(["0,125", "0,250"])           # no thousands group starts with 0
+    assert uses_decimal_comma(["1,234", "14,3"])            # one proof decides the column
+    assert not uses_decimal_comma(["1,234", "12,500"])      # every comma could group thousands
+    assert not uses_decimal_comma(["14,3", "7.5"])          # a decimal point: not one style
+    assert not uses_decimal_comma(["1,234,567", "2,5"])
+    assert not uses_decimal_comma(["12", "13"])
+    assert [from_decimal_comma(v) for v in ("14,3", "1.234,5", "1.234", "-0,5", "0.125", "n/a")] \
+        == ["14.3", "1234.5", "1234", "-0.5", "0.125", "n/a"]
+
+
+def test_a_semicolon_file_with_decimal_commas_is_read_as_its_author_wrote_it(tmp_path):
+    pd = pytest.importorskip("pandas")
+    from dstory.tables import read_delimited
+
+    f = tmp_path / "co2.csv"
+    f.write_text(SEMI, encoding="utf-8")
+    df, notes = read_delimited(f)
+    assert list(df.columns) == ["country", "tonnes"]
+    assert df["tonnes"].tolist() == [14.3, 8.6, 0.5, 7.9, 7.0]
+    assert notes == ["Read co2.csv as separated by semicolons.",
+                     'Read tonnes with a decimal comma: "14,3" is 14.3.']
+
+    # Thousands grouped with points, in the same style: 1.200 is 1200, not 1.2.
+    f.write_text("region;sales;units;year\nNord;1.234,5;1.200;2023\nSüd;987,25;950;2023\n"
+                 "West;;3.450;2024\n", encoding="utf-8")
+    df, notes = read_delimited(f)
+    assert df["sales"].tolist()[:2] == [1234.5, 987.25] and pd.isna(df["sales"][2])
+    assert df["units"].tolist() == [1200, 950, 3450] and df["year"].tolist() == [2023, 2023, 2024]
+    assert notes[1:] == ['Read sales with a decimal comma: "1.234,5" is 1234.5.',
+                         'Read units as whole numbers grouped with points: "1.200" is 1200.']
+
+    # A decimal point anywhere in a column: it is not one style, and is left as read.
+    f.write_text("a;b\nx;14,3\ny;7.5\n", encoding="utf-8")
+    df, notes = read_delimited(f)
+    assert df["b"].tolist() == ["14,3", "7.5"] and notes == ["Read co2.csv as separated by semicolons."]
+
+
+def test_a_comma_file_is_read_as_before(tmp_path):
+    pd = pytest.importorskip("pandas")
+    from dstory.tables import read_delimited
+
+    f = tmp_path / "plain.csv"
+    f.write_text('city,pop,share,note\nOslo,"1,234",0.125,"a; b"\nRome,"12,500",1.5,c\n',
+                 encoding="utf-8")
+    df, notes = read_delimited(f)
+    assert notes == [] and df.equals(pd.read_csv(f))
+    assert df["pop"].tolist() == ["1,234", "12,500"]         # the drafter reads these as 1234, 12500
+    t = tmp_path / "plain.tsv"
+    t.write_text("city\tpop\nOslo\t7,5\nRome\t8,25\n", encoding="utf-8")
+    df, notes = read_delimited(t)
+    assert df["pop"].tolist() == [7.5, 8.25]
+    assert notes == ['Read pop with a decimal comma: "7,5" is 7.5.']
+
+
+def test_rows_with_more_fields_than_the_header_are_refused(tmp_path):
+    pytest.importorskip("pandas")
+    from click.testing import CliRunner
+
+    from dstory.cli import cli
+    from dstory.tables import read_delimited
+
+    f = tmp_path / "ragged.csv"
+    # An unquoted comma in every value: pandas would take "Oslo" as an index.
+    f.write_text("city,pop\nOslo,1,234\nRome,12,500\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="more fields than the header line, which has 2"):
+        read_delimited(f)
+    res = CliRunner().invoke(cli, ["draft", str(f), "--out", str(tmp_path / "out"), "--no-browser"])
+    out = " ".join(res.output.split())
+    assert res.exit_code == 1 and "Could not read ragged.csv: the rows have more fields" in out
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.fixture(scope="module")
+def semicolon_story(tmp_path_factory):
+    """`dstory draft` on the semicolon file, as a new user would run it."""
+    pytest.importorskip("pandas")
+    from click.testing import CliRunner
+
+    from dstory.cli import cli
+
+    root = tmp_path_factory.mktemp("semi")
+    (root / "co2.csv").write_text(SEMI, encoding="utf-8")
+    res = CliRunner().invoke(cli, ["draft", str(root / "co2.csv"), "--out", str(root / "co2"),
+                                   "--no-browser"])
+    return root, res
+
+
+def test_draft_on_a_semicolon_file_states_the_numbers_in_the_file(semicolon_story):
+    import json
+
+    root, res = semicolon_story
+    out = " ".join(res.output.split())
+    assert res.exit_code == 0, res.output
+    # What was assumed is said before anything is drawn from it.
+    assert "Read co2.csv as separated by semicolons." in out
+    assert 'Read tonnes with a decimal comma: "14,3" is 14.3.' in out
+    assert out.index("Read co2.csv") < out.index("Profile:")
+    assert "country;tonnes" not in out
+    data = json.loads((root / "co2" / "data.json").read_text(encoding="utf-8"))
+    rows = next(iter(data["datasets"].values()))
+    assert {r["country"]: r["tonnes"] for r in rows} == {
+        "United States": 14.3, "China": 8.6, "Japan": 7.9, "Germany": 7.0, "Côte d'Ivoire": 0.5}
+    claims = {c["id"]: c for c in data["claims"]}
+    assert claims["c-rank-low"]["text"] == "Côte d'Ivoire has the lowest tonnes, at 0.50."
+    assert claims["c-rank-low"]["value"] == 0.5
+
+
+def test_a_reader_sees_the_numbers_in_the_file(semicolon_story, browser):
+    root, res = semicolon_story
+    assert res.exit_code == 0, res.output
+    page = browser.new_page(viewport={"width": 1440, "height": 900})
+    page.goto((root / "co2" / "dist" / "story.html").as_uri())
+    page.wait_for_timeout(1500)
+    seen = page.evaluate("""() => document.body.innerText + ' ' +
+        [...document.querySelectorAll('svg text')].map(t => t.textContent).join(' ')""")
+    page.close()
+    assert "14.3" in seen, seen[:600]
+    for wrong in ("143", "country;tonnes", "#5"):
+        assert wrong not in seen, seen[:600]
+
+
+def test_the_mcp_tools_read_the_file_the_same_way(tmp_path):
+    import json
+
+    pytest.importorskip("pandas")
+    agent = importlib.import_module("dstory.agent")
+    (tmp_path / "co2.csv").write_text(SEMI, encoding="utf-8")
+    r = agent.draft_story("co2.csv", root=tmp_path, browser=False)
+    assert r["read_as"] == ["Read co2.csv as separated by semicolons.",
+                            'Read tonnes with a decimal comma: "14,3" is 14.3.']
+    assert [c["text"] for c in r["claims"]][-1] == "Côte d'Ivoire has the lowest tonnes, at 0.50."
+    # A file handed to add_scene as rows.
+    a = agent.add_scene("co2", "scene-two", root=tmp_path, recipe="bar-steps",
+                        data_file="co2.csv", config={"label": "country", "y": "tonnes"},
+                        headline="By country")
+    assert a["ok"] is True, a
+    data = json.loads((tmp_path / "co2" / "data.json").read_text(encoding="utf-8"))
+    added = data["datasets"][next(s for s in data["scenes"] if s["id"] == "scene-two")["dataset"]]
+    assert [row["tonnes"] for row in added] == [14.3, 8.6, 0.5, 7.9, 7.0]
+    # A comma file has nothing to say.
+    (tmp_path / "plain.csv").write_text(SEMI.replace(",", ".").replace(";", ","), encoding="utf-8")
+    assert agent.draft_story("plain.csv", root=tmp_path, browser=False)["read_as"] == []
+
+
+def test_draft_reads_a_decimal_comma_in_a_table_it_is_handed(tmp_path):
+    """The notebook path: pd.read_csv(path, sep=";") leaves "14,3" as text,
+    and the drafter's cleaning stripped the comma: 143."""
+    pd = pytest.importorskip("pandas")
+    import dstory
+
+    f = tmp_path / "co2.csv"
+    f.write_text(SEMI, encoding="utf-8")
+    d = dstory.draft(pd.read_csv(f, sep=";"), title="Emissions")
+    rows = next(iter(d.story["datasets"].values()))
+    assert [r["tonnes"] for r in rows][:2] == [14.3, 8.6]
+    assert '(cleaned) tonnes: read as numbers, with a decimal comma ("14,3" is 14.3)' in d.explain()
+    assert d.story["claims"][-1]["text"] == "Côte d'Ivoire has the lowest tonnes, at 0.50."
+
+    # One value that is not a number is dropped and reported, as before.
+    df = pd.DataFrame({"country": list("abcdef"), "share": ["14,3 %", "8,6 %", "n/a", "7,9 %",
+                                                            "1.234,5 %", "(0,5 %)"]})
+    d = dstory.draft(df, title="Shares")
+    rows = next(iter(d.story["datasets"].values()))
+    assert sorted(r["share"] for r in rows) == [-0.5, 7.9, 8.6, 14.3, 1234.5]
+    assert "with a decimal comma" in d.explain() and "1 non-numeric value dropped ('n/a')" in d.explain()
+
+    # A column where every comma can group thousands is read as it always was.
+    df = pd.DataFrame({"city": ["Oslo", "Rome", "Bern"], "pop": ["1,234", "12,500", "3,100"]})
+    d = dstory.draft(df, title="Cities")
+    rows = next(iter(d.story["datasets"].values()))
+    assert sorted(r["pop"] for r in rows) == [1234, 3100, 12500]
+    assert "decimal comma" not in d.explain()
+
+
+def test_draft_refuses_a_table_read_with_the_wrong_separator(tmp_path):
+    pd = pytest.importorskip("pandas")
+    import dstory
+
+    f = tmp_path / "co2.csv"
+    f.write_text(SEMI, encoding="utf-8")
+    with pytest.raises(ValueError, match=r"column named 'country;tonnes'.*sep=';', decimal=\","):
+        dstory.draft(pd.read_csv(f), title="Emissions")
+    f.write_text(SEMI.replace(";", "\t").replace(",", "."), encoding="utf-8")
+    with pytest.raises(ValueError, match="separated by tabs"):
+        dstory.draft(pd.read_csv(f), title="Emissions")
+    # A semicolon in one column name of several is a name, not a separator.
+    df = pd.DataFrame({"city; region": ["Oslo", "Rome", "Bern"], "pop": [1, 2, 3]})
+    assert dstory.draft(df, title="Cities").story["scenes"]

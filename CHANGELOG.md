@@ -211,6 +211,26 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`dstory draft` wrote a story of wrong numbers from a file that is not
+  comma-separated** (#97). A CSV with semicolons between fields and a comma
+  in its numbers is what a spreadsheet exports in most of Europe. Its header
+  was read as one column, `country;tonnes`; each row then had one field more
+  than the header, pandas took the first as an index, and the story charted
+  the digit after each decimal comma, vetted. `dstory draft`, and
+  `draft_story`, `add_scene` and `update_scene` over MCP, now find the
+  separator from the first lines (comma, semicolon, tab or vertical bar),
+  read `14,3` as 14.3 and `1.234,5` as 1234.5, and say what they assumed: in
+  the command's output before the profile, and as `read_as` in the MCP
+  answer. A comma-separated file is read as before. A file whose rows have
+  more fields than its header line is refused.
+- **`dstory.draft()` read `14,3` in a table it was handed as 143.** A text
+  column of numbers has its commas stripped as thousands separators. A comma
+  that is not followed by exactly three digits cannot be one, so it is now
+  read as a decimal mark, and `explain()` says so
+  (`read as numbers, with a decimal comma ("14,3" is 14.3)`). A column where
+  every comma can group thousands (`1,234`) is read as before. A table read
+  with the wrong separator, one column named `country;tonnes`, is refused
+  with the `pd.read_csv` call that reads it.
 - **`bundle_story` and `draft_story` said `self_contained: true` for a file
   whose charts load from a CDN** (#92). The MCP tools repeated the bundle's
   narrow meaning of the word: no reference to a local file survived. They now

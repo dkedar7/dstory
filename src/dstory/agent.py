@@ -65,9 +65,13 @@ def _read_table(src: Path) -> Any:
     if reader is None:
         raise AgentError(f"Unsupported file type {src.suffix!r}. Use one of: "
                          f"{', '.join(sorted(READERS))}.")
-    kwargs = {"sep": "\t"} if src.suffix.lower() == ".tsv" else {}
     try:
-        return getattr(pd, reader)(src, **kwargs)
+        if reader == "read_csv":
+            from .tables import read_delimited
+            df, notes = read_delimited(src)
+            df.attrs["read_as"] = notes      # what was assumed: separator, decimal comma
+            return df
+        return getattr(pd, reader)(src)
     except Exception as e:  # pandas raises many types; pass the message on
         raise AgentError(f"Could not read {src.name}: {e}") from e
 
@@ -122,6 +126,7 @@ def draft_story(path: str, *, root: str | Path = ".", out: Optional[str] = None,
         "scenes": _scene_summary(d.story),
         "claims": d.story.get("claims", []),
         "explain": d.explain(),
+        "read_as": list(df.attrs.get("read_as") or []),
         "vet": result.report.to_json() if result.report else None,
         **_network(result.bundle),
     }
