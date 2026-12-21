@@ -2086,12 +2086,17 @@ def check_vizzu_series(html: str, data: dict[str, Any]) -> list[str]:
     marks (#84). On a phone that frame holds enough ink to pass for a chart,
     so it is read from the data instead, the same at every width. A scene
     with a script of its own may build its columns itself and is left alone."""
-    from .schema import _vizzu_series_issues
+    from .schema import _vizzu_series_issues, vizzu_shape_issues
     own = set(_REGISTER.findall(html))
     datasets = data.get("datasets") if isinstance(data.get("datasets"), dict) else {}
     out: list[str] = []
     for s in data.get("scenes") or []:
-        if isinstance(s, dict) and s.get("id") not in own:
+        if not isinstance(s, dict):
+            continue
+        # No dataset, series or frames at all (#101): nothing is drawn.
+        out += [f"{e} The chart is blank."
+                for e in vizzu_shape_issues(s, datasets, s.get("id") in own)]
+        if s.get("id") not in own:
             out += [f"{e} The chart draws an empty frame."
                     for e in _vizzu_series_issues(s, datasets)[0]]
     return out
@@ -3783,7 +3788,8 @@ def vet(
         raise FileNotFoundError(f"data.json not found: {data_path}")
 
     html_text = html_path.read_text(encoding="utf-8")
-    data_obj  = json.loads(data_path.read_text(encoding="utf-8"))
+    from .textio import read_text
+    data_obj  = json.loads(read_text(data_path))
 
     fidelity  = check_data_fidelity(html_text, data_obj)
     check_bundle_matches_data(fidelity, html_text, data_obj)

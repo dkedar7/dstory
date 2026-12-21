@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-21
+
 ### Added
 
 - **An assistant can author a story, not only draft one** (#21, milestone 2).
@@ -53,7 +55,7 @@ All notable changes to `dstory` are documented here. This project adheres to
   `dstory draft`. Both files are live on the page, next to what
   `scripts/build_compare.py` measured:
   - the author writes 63 lines (30 of them Python), or one command;
-  - the build takes 23 s, or 18 s with dstory's browser checks included
+  - the build takes 19 s, or 17 s with dstory's browser checks included
     (timed one after the other; the page shows each run);
   - as one file it is 1,490 KB (`embed-resources: true`) or 472 KB
     (`--vendor`). With no network both draw all three charts. The Closeread
@@ -71,8 +73,7 @@ All notable changes to `dstory` are documented here. This project adheres to
   its one-file build fetches nothing. The Closeread document is in the
   repository (`docs/compare/closeread/britain-quit-coal.qmd`) and shown on
   the page, so anyone can check that it is a fair one. Live at
-  [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/)
-  from the next release.
+  [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/).
 - `dstory draft` and `dstory bundle` say when the file they wrote needs the
   network. Without `--vendor` a story is one file whose charts load their
   libraries from a CDN, so opened with no network it shows the text and no
@@ -149,8 +150,7 @@ All notable changes to `dstory` are documented here. This project adheres to
     without `ax=`).
   - Live example: [dkedar7.github.io/dstory/figures](https://dkedar7.github.io/dstory/figures/),
     one script on Our World in Data's UK electricity series, with the figures
-    as matplotlib drew them and the story in three themes. On the site from
-    the next release.
+    as matplotlib drew them and the story in three themes.
   - The vetter benchmark has a fifth story (one with a figure) and 8 new
     cases: 4 blocked, 3 noted and 1 missed. Three of them need a browser to
     see: a scene script that never shows the figure (blocked), a wide figure
@@ -211,6 +211,30 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **A Vizzu scene with nothing to draw built, passed the static vet and
+  showed an empty box** (#101). A `kind: "vizzu"` scene with no `frames`, no
+  `series` or no `dataset` is now refused by `build()`, `dstory bundle` and
+  the MCP tools, with what to write in data.json and the dataset's own
+  columns: `Scene 'scene-v' is kind 'vizzu' and has no frames. Add at least
+  one, for example "frames": [{"headline": "<what it shows>", "config":
+  {"channels": {"x": "month", "y": "value"}}}].` A scene drawn by a script of
+  its own needs only the dataset. `dstory vet --no-browser` fails a file
+  that was bundled before this check.
+- **`dstory bundle` refused a data.json saved with a byte-order mark, and a
+  file that was not UTF-8 got a codec error that named no file** (#96).
+  Windows PowerShell 5.1 writes a mark with `Set-Content -Encoding utf8` and
+  UTF-16 with `>`. data.json, scene scripts and stylesheets are now read as
+  UTF-8 with or without a mark, or as UTF-16 with its mark, by `bundle`,
+  `vet`, `scene`, `--theme` and the MCP tools, and bundle to the same bytes.
+  Anything else is refused by name: `my-story\data.json is not saved as
+  UTF-8 (byte 0xc9 at position 34). Save it as UTF-8 and run the command
+  again.`
+- **`dstory draft` refused a CSV saved by Excel as plain "CSV" or as
+  "Unicode Text"** (#96). A data file in Windows-1252 or in UTF-16 is now
+  read, and the command says so before the profile
+  (`Read sales.csv as Windows-1252: it is not UTF-8. If names with accents
+  look wrong, save the file as UTF-8.`); `draft_story` returns it in
+  `read_as`. A file that is none of these is refused with what to do.
 - **`dstory draft` wrote a story of wrong numbers from a file that is not
   comma-separated** (#97). A CSV with semicolons between fields and a comma
   in its numbers is what a spreadsheet exports in most of Europe. Its header

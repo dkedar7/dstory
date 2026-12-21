@@ -131,7 +131,7 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
             for line in problems:
                 console.print(f"  - {escape(line)}", soft_wrap=True)
         else:
-            console.print(f"[red]{CROSS} Bundle failed:[/red] {escape(str(e))}")
+            console.print(f"[red]{CROSS} Bundle failed:[/red] {escape(str(e))}", soft_wrap=True)
         sys.exit(1)
 
     console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.out))} ({result.size_bytes/1024:.1f} KB)")
@@ -161,12 +161,13 @@ def _data_json_problems(slug: str, error: Exception) -> list[str]:
     if not isinstance(error, (ValidationError, json.JSONDecodeError)):
         return []
     project = Path(slug)
+    from .textio import read_text
     try:
-        raw = json.loads((project / "data.json").read_text(encoding="utf-8"))
+        raw = json.loads(read_text(project / "data.json"))
     except json.JSONDecodeError as e:
         return [f"line {e.lineno}, column {e.colno}: {e.msg}. The file is not valid JSON; "
                 "a trailing comma, a missing quote or a comment is the usual cause."]
-    except OSError:
+    except (OSError, ValueError):
         return []
     if not isinstance(raw, dict):
         return ['The file must hold one object: {"meta": {...}, "scenes": [...], ...}.']
@@ -331,7 +332,7 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
         else:
             df = getattr(pd, reader)(path)
     except Exception as e:  # pandas raises many types; surface the message
-        console.print(f"[red]{CROSS}[/red] Could not read {escape(path.name)}: {escape(str(e))}")
+        console.print(f"[red]{CROSS}[/red] Could not read {escape(path.name)}: {escape(str(e))}", soft_wrap=True)
         sys.exit(1)
     for note in read_as:           # what was assumed about the file, before anything is drawn from it
         console.print(escape(note), soft_wrap=True, highlight=False)
@@ -497,7 +498,8 @@ def _figure_scene(slug: str, scene_id: str, kind: str, recipe: str | None,
                 target = project / rels[key]
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(src, target)
-        data = json.loads(data_path.read_text(encoding="utf-8"))
+        from .textio import read_text
+        data = json.loads(read_text(data_path))
         scenes = data.setdefault("scenes", [])
         value: object = rels if "narrow" in rels else rels["src"]
         entry = next((s for s in scenes if isinstance(s, dict) and s.get("id") == scene_id), None)

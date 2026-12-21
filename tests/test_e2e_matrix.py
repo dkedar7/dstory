@@ -1805,3 +1805,33 @@ def test_a_label_cut_to_keep_its_gap_is_not_reported(pw, tmp_path_factory, mode,
         assert {"Germany", "Nigeria"} <= {c["full"] for c in got["cut"]}, (where, got)
     if w == 1440:
         assert not got["cut"], (where, got)
+
+
+# ---------- a Vizzu scene with nothing to draw is refused, not shipped blank (#101) ----------
+#
+# A kind "vizzu" scene with no frames, no series or no dataset built in both
+# modes, with and without the a11y extras, passed the static vet, and showed
+# an empty box (a console error was the only sign). The combination: vizzu x
+# both modes x a11y extras x each missing part. Nothing is written for any of
+# them now; the same scene with all three parts is drawn (checked above).
+
+BLANK_VIZZU = {"id": "v-blank", "kind": "vizzu", "dataset": "m", "alt": "Bars by month.",
+               "headline": "By month",
+               "series": [{"name": "month", "type": "dimension"},
+                          {"name": "value", "type": "measure"}],
+               "frames": [{"headline": "Up", "config": {"channels": {"x": "month", "y": "value"}}}]}
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("missing", ["frames", "series", "dataset"])
+def test_a_vizzu_scene_with_nothing_to_draw_is_never_written(tmp_path, mode, extras, missing):
+    scene = {k: v for k, v in BLANK_VIZZU.items() if k != missing}
+    story = {"meta": dict(META, mode=mode), "scenes": [scene],
+             "datasets": {"m": [{"month": "Jan", "value": 1}, {"month": "Feb", "value": 2}]}}
+    with pytest.raises(ValueError, match=f"is kind 'vizzu' and has no {missing}"):
+        build(story, tmp_path / "p", a11y_extras=extras, check_claims=False)
+    assert not (tmp_path / "p" / "dist" / "story.html").exists()
+    # With the part put back, the same story builds.
+    story["scenes"] = [dict(BLANK_VIZZU)]
+    assert build(story, tmp_path / "q", a11y_extras=extras, check_claims=False).html.exists()

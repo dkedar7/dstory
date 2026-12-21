@@ -4,11 +4,11 @@
 
 **[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
 **[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
-**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — nine stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report (on the site from the next release) ·
-**[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes (on the site from the next release) ·
+**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — nine stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report ·
+**[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes ·
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
-**[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured (on the site from the next release) ·
-**[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built (on the site from the next release) ·
+**[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured ·
+**[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -30,7 +30,7 @@ It picks the charts and writes the
 headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. A reader can click a number in a
 headline to see the rows and the arithmetic behind it, recomputed in their
-browser (coming in 0.17). Every chart comes with a data table, a
+browser. Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
 `dstory bundle sales` to make it yours. The
@@ -137,8 +137,10 @@ Real exports are messy, and `draft` copes:
   what a spreadsheet exports in most of Europe, is read as such, and `draft`
   says what it assumed before it writes anything
   (`Read tonnes with a decimal comma: "14,3" is 14.3.`). Tabs and vertical
-  bars are found the same way. Coming in 0.17: 0.16 needs commas between
-  fields and a point in numbers.
+  bars are found the same way.
+- A file Excel saved as plain "CSV" (Windows-1252) or as "Unicode Text"
+  (UTF-16) is read, and draft says which it took it for
+  (`Read sales.csv as Windows-1252: it is not UTF-8.`).
 - A stray typo or blank cell is dropped and named in `explain()`
   (`(cleaned) sales: read as numbers; 1 non-numeric value dropped ('abc')`),
   rather than aborting the draft.
@@ -207,8 +209,7 @@ The prose follows newsroom conventions so a reader can't be misled:
   gets its own labelled scale and the text says "compare shapes, not heights".
 
 An offline build (`--vendor`, or `build(df, vendor=True)`) keeps the opener:
-Vizzu and its WebAssembly go into the file with the other libraries (coming
-in 0.17; until then an offline build uses the D3 line chart instead). Pass
+Vizzu and its WebAssembly go into the file with the other libraries. Pass
 `--no-opener` (`opener=False`) to always use the line chart.
 
 The vetter enforces the same rules for hand-written claims:
@@ -241,9 +242,9 @@ took and its vet report. Nothing is edited by hand between the command and
 the page, and `tests/test_stories.py` runs every command again and fails when
 what it writes no longer matches the committed file.
 
-The docs site is deployed with each release, so this page and the live
-cookbook gallery are on the site from the next release. Until then they are
-in the repository: open `docs/stories/index.html` from a checkout.
+The docs site is deployed with each release. This page and the live cookbook
+gallery are also in the repository: open `docs/stories/index.html` from a
+checkout.
 
 ```bash
 python scripts/build_stories.py       # run every command, vet in a browser, write docs/stories/
@@ -278,7 +279,7 @@ points, not abstractions.
 
 ## Bring your own figure
 
-*Coming in 0.17: on `main` today, on PyPI with the next release.*
+*New in 0.17.*
 
 You may already have the chart: a matplotlib figure in a notebook, a seaborn
 grid, an SVG from R, a PNG from a colleague. A scene can show it. Pass the
@@ -318,9 +319,8 @@ it on the way:
   page shows that drawing under 560 px.
 
 **[See it live](https://dkedar7.github.io/dstory/figures/)**: one script, the
-two figures as matplotlib drew them, and the story in three themes. Like the
-live stories page, it is on the site from the next release; until then open
-`docs/figures/index.html` from a checkout.
+two figures as matplotlib drew them, and the story in three themes. In a
+checkout it is `docs/figures/index.html`.
 
 Everything stays yours to change:
 
@@ -413,8 +413,8 @@ yours to `.dstory-backup/`. `--no-upgrade` on `dstory bundle` (or
 
 ## Works with no network: `--vendor`
 
-*Coming in 0.17. In 0.16 `--vendor` inlines D3, scrollama and Motion, and a
-Vizzu scene still needs the network.*
+*Vizzu is inlined since 0.17. In 0.16 and earlier `--vendor` inlines D3,
+scrollama and Motion, and a Vizzu scene still needs the network.*
 
 A story is one HTML file, but by default that file loads its chart libraries
 from a CDN, and `dstory draft` and `dstory bundle` say so when they write
@@ -598,7 +598,7 @@ not checked. Everything `dstory draft` writes passes with no note.
 
 ### Receipts: click a number, see where it comes from
 
-*Coming in 0.17: on `main` today, on PyPI with the next release.*
+*New in 0.17.*
 
 The figure each claim with a `from` states ("31 points", "99.9%", "halved")
 is a small dotted link in the story. Click it, or tab to it and press Enter,
@@ -648,21 +648,20 @@ version and receipts for rankings are the next milestones (#76).
 [Closeread](https://closeread.dev/) is a Quarto extension for scrollytelling.
 The **[comparison page](https://dkedar7.github.io/dstory/compare/)** builds one
 story twice from the same CSV, with the same three findings in the same words,
-and shows both files live next to what a script measured. It is on the site
-from the next release; until then it is `docs/compare/index.html` in this
-repository.
+and shows both files live next to what a script measured. In a checkout it
+is `docs/compare/index.html`.
 
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 23 s | 18 s, browser checks included |
+| Build time, median of 3 | 19 s | 17 s, browser checks included |
 | As one file | 1,490 KB (`embed-resources: true`) | 472 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-20 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-21 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:
@@ -904,7 +903,7 @@ By default the story plays as a scroll-driven essay. Set `meta.mode: "slides"` i
 ## From an AI assistant: `dstory mcp`
 
 *New in 0.14. The authoring tools (`get_story`, `add_scene`, `update_scene`,
-`remove_scene`, `set_claim`, `set_meta`) are coming in 0.17.*
+`remove_scene`, `set_claim`, `set_meta`) are new in 0.17.*
 
 More and more data stories start in an AI assistant with a CSV attached.
 `dstory mcp` serves dstory to Claude Code, Claude Desktop, Cursor or any MCP
