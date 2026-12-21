@@ -35,7 +35,8 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
         url = f"dkedar7.github.io/dstory/{page}/"
         assert url in readme
         waiting = url in unreleased
-        has_note = "from the next release" in readme
+        # Read as a reader does: the note may be wrapped over two lines.
+        has_note = "from the next release" in " ".join(readme.split())
         assert has_note is waiting, (
             f"README: say that {url} is on the site from the next release" if waiting
             else f"README: {url} is released; remove the 'from the next release' notes")
