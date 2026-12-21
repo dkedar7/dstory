@@ -190,14 +190,39 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     }
 
     const last = pts[pts.length - 1];
+    const ex = xScale(last.x), ey = yScale(last.y);
     cell.append("circle")
-      .attr("cx", xScale(last.x)).attr("cy", yScale(last.y)).attr("r", 2.5)
+      .attr("cx", ex).attr("cy", ey).attr("r", 2.5)
       .attr("fill", hero ? "var(--accent)" : "var(--ink-faint)");
-    cell.append("text").attr("class", "annotation")
-      .attr("x", xScale(last.x)).attr("y", yScale(last.y) - 7)
+    const label = cell.append("text").attr("class", "annotation sm-end")
+      .attr("x", ex).attr("y", ey - 7)
       .attr("text-anchor", "end")
       .attr("fill", hero ? "var(--accent)" : "var(--ink-faint)")
       .text(fmt(last.y));
+    // The value is written over the end of the line, reaching left from the
+    // last point. A line that falls into its last point runs through that
+    // spot and struck the figure out (#102). So measure the line where the label
+    // would cover it: the label stays where it was when the line is clear of
+    // it, and otherwise goes just under the line when that is clear of the
+    // rule and the name, or else above the highest part of the line it covers.
+    const UP = 8, GAP = 5;                       // an 11 px figure is about 8 px tall
+    const place = () => {
+      const node = p.node(), total = node.getTotalLength();
+      const from = ex - textLen(label.node()) - 3;
+      let hi = ey, lo = ey;                      // the line's reach over the label's width
+      for (let s = total; s >= 0; s -= 2) {
+        const q = node.getPointAtLength(s);
+        if (q.x < from) break;
+        hi = Math.min(hi, q.y); lo = Math.max(lo, q.y);
+      }
+      const above = Math.min(ey - 7, hi - GAP);
+      const below = Math.max(ey + 7, lo + GAP) + UP;
+      const crossesRule = below - UP - 2 < base && base < below + 3;
+      const clear = above === ey - 7;
+      label.attr("y", clear || crossesRule || below + 3 > cellH - 21 ? above : below);
+    };
+    place();
+    if (document.fonts) document.fonts.ready.then(place);   // a web font changes the width
   });
 
   return null;
