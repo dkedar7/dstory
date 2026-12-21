@@ -53,6 +53,17 @@ All notable changes to `dstory` are documented here. This project adheres to
     answers to five mistakes (`scripts/build_markdown_example.py`; a test
     holds every answer on the page to what dstory says today).
 
+### Changed
+
+- `dstory draft` says what is wrong with a table it cannot draft, in the
+  terms of the file (#100): `sales.csv has column names (region, sales) and
+  no rows.`, `sales.csv has one row. A story needs at least two values to
+  compare.`, and `There is nothing to compare: sales is 5 in every row.` The
+  first said "draft() got an empty DataFrame", the other two that there is
+  "no numeric measure column", which sent the reader looking for a
+  formatting problem. `dstory.draft()` and the MCP `draft_story` say the
+  same of "the table".
+
 ### Fixed
 
 - **The vetter measured a label on a bar or a circle against the chart's

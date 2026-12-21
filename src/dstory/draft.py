@@ -213,8 +213,12 @@ def draft(
     pd = _require_pandas()
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"draft() takes a pandas DataFrame, got {type(df).__name__}.")
-    if df.empty:
-        raise ValueError("draft() got an empty DataFrame.")
+    if not len(df.columns):
+        raise ValueError("The table is empty: it has no columns and no rows.")
+    if not len(df):
+        names = [str(c) for c in df.columns]
+        shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
+        raise ValueError(f"The table has column names ({shown}) and no rows.")
     for sep, name in ((";", "semicolons"), ("\t", "tabs")):
         # pd.read_csv(path) on a file that is not comma-separated: one column
         # named "country;tonnes", or several that each hold a piece of the header.
@@ -1272,7 +1276,19 @@ class _Drafter:
         measures = [p.name for p in prof if p.role == "measure"]
         cats = [p for p in prof if p.role == "categorical"]
         if not measures:
-            raise ValueError("draft() found no numeric measure column to chart. "
+            if len(df) == 1:
+                raise ValueError("The table has one row. A story needs at least two values "
+                                 "to compare.")
+            # Numbers, and the same one in every row: not a formatting problem.
+            same = [p.name for p in prof if p.role == "constant"
+                    and pd.api.types.is_numeric_dtype(df[p.name]) and df[p.name].notna().any()]
+            if same:
+                said = " and ".join(
+                    f"{name} is {df[name].dropna().iloc[0]:.10g} in every row"
+                    + ("" if df[name].notna().all() else " that has a value") for name in same[:3])
+                raise ValueError(f"There is nothing to compare: {said}. A chart needs a column "
+                                 "of numbers that differ from row to row.")
+            raise ValueError("The table has no numeric measure column to chart. "
                              f"Columns: {', '.join(p.describe() for p in prof)}")
         M = "value" if "value" in measures else measures[0]
         if len(measures) > 1:
