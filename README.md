@@ -929,8 +929,7 @@ make sure every number is right."*
 
 **[A recorded session](https://dkedar7.github.io/dstory/agent/)** shows twelve
 calls to the real server on two public CSV files, each with what was sent and
-what came back, and the story they built. It is on the site from the next
-release; until then it is `docs/agent/index.html` in this repository.
+what came back, and the story they built.
 
 | Tool | Does | Returns |
 |---|---|---|
