@@ -411,22 +411,24 @@ _TOTAL_RE = re.compile(r"^(?:all\b.*|overall|sum|(?:.*\W)?(?:sub)?totals?(?:\W.*
                        r"summe|totale|totaal|suma)$", re.IGNORECASE)
 
 
-def _is_total(values: list[tuple[float, list[float]]], named: bool) -> bool:
-    """Whether a row is the sum of the others of its column, given (its value,
-    theirs) for each period. The arithmetic decides, within what rounding every
-    value can add up to. A name that says "total" is evidence; without one it
-    takes three periods in a row, since one sum can be a coincidence (3 = 1 + 2)."""
-    if not values or any(len(rest) < 2 for _, rest in values) or not any(v for v, _ in values):
-        return False
-    if not named and len(values) < 3:
-        return False
-    decimals = max(len(f"{abs(x):.6f}".rstrip("0").split(".")[1])
-                   for v, rest in values for x in (v, *rest))
-    for v, rest in values:
-        slack = 0.5 * 10.0 ** -decimals * (len(rest) + 1) + 1e-9 * abs(v)
-        if abs(v - sum(rest)) > (slack if named else min(slack, 0.005 * abs(v))):
-            return False
-    return True
+def _totals_in(table, named: set[Any]) -> list[Any]:
+    """The columns of `table` (one row per period) that are the sum of the
+    others in every period they have a value. The arithmetic decides, within
+    what rounding every value can add up to. A name that says "total" (`named`)
+    is evidence; without one it takes three periods, since one sum can be a
+    coincidence (3 = 1 + 2)."""
+    here = table.notna()
+    count = here.sum(axis=1)
+    decimals = next((d for d in range(6)
+                     if float((table - table.round(d)).abs().max().max()) < 1e-7), 6)
+    gap = (2 * table).sub(table.sum(axis=1), axis=0).abs()      # value - (sum - value)
+    slack = (table.abs() * 1e-9).add(0.5 * 10.0 ** -decimals * count, axis=0)
+    tight = slack.clip(upper=table.abs() * 0.005)
+    enough = ~here.mul(count < 3, axis=0).any()                 # at least two others, always
+    real = here.any() & (table.fillna(0) != 0).any()
+    loose_ok = ((gap <= slack) | ~here).all() & enough & real
+    tight_ok = ((gap <= tight) | ~here).all() & enough & real & (here.sum() >= 3)
+    return [c for c in table.columns if (loose_ok[c] if c in named else tight_ok[c])]
 
 
 def _drift(v0: float, v1: float) -> str:
@@ -1302,31 +1304,28 @@ class _Drafter:
         the name has to say so: revenue is the sum of cost and profit, and
         belongs in the comparison."""
         for C in [p.name for p in cats]:
-            by = [T, C] if T is not None else [C]
-            sums = work.groupby(by)[M].sum()
-            per: dict[Any, dict[Any, float]] = {}
-            for key, v in sums.items():
-                when, lab = key if T is not None else (None, key)
-                per.setdefault(when, {})[lab] = float(v)
-            for lab in list(work[C].dropna().unique()):
-                named = bool(_TOTAL_RE.match(str(lab).strip()))
-                found = [(vals[lab], [v for k, v in vals.items() if k != lab])
-                         for vals in per.values() if lab in vals]
-                others = work[C].nunique() - 1
-                if (named or not self.series_melt) and _is_total(found, named):
-                    if self.series_melt:
-                        self.totals.add(lab)
-                        self.reasons.append(f"(left out) {lab!r}: it is the sum of the other "
-                                            f"{others} columns, so only the trend uses it")
-                    else:
-                        work = work[work[C] != lab]
-                        self.reasons.append(f"(left out) {C} {str(lab)!r}: it is the sum of the "
-                                            f"other {others}"
-                                            + (f" in every {T}" if T is not None else ""))
-                    break
-                if named and others >= 2:
-                    self.reasons.append(f"(note) {C} {str(lab)!r} is not the sum of the others, "
-                                        "so it is charted as one of them")
+            if T is not None:
+                table = work.groupby([T, C], observed=True)[M].sum().unstack(C)
+            else:
+                table = work.groupby(C, observed=True)[M].sum().to_frame().T
+            others = table.shape[1] - 1
+            if others < 2:
+                continue
+            named = {c for c in table.columns if _TOTAL_RE.match(str(c).strip())}
+            found = [c for c in _totals_in(table, named) if c in named or not self.series_melt]
+            for lab in found[:1]:
+                if self.series_melt:
+                    self.totals.add(lab)
+                    self.reasons.append(f"(left out) {str(lab)!r}: it is the sum of the other "
+                                        f"{others} columns, so only the trend uses it")
+                else:
+                    work = work[work[C] != lab]
+                    self.reasons.append(f"(left out) {C} {str(lab)!r}: it is the sum of the "
+                                        f"other {others}"
+                                        + (f" in every {T}" if T is not None else ""))
+            if not found:
+                self.reasons += [f"(note) {C} {str(c)!r} is not the sum of the others, so it is "
+                                 "charted as one of them" for c in sorted(named, key=str)]
         return work
 
     # ----- rules -----

@@ -96,6 +96,21 @@ def test_rounded_shares_still_add_up():
     assert d.story["scenes"][0]["id"] == "scene-mix"   # the waffle, which needs shares of 100
 
 
+def test_a_large_table_is_checked_in_one_pass():
+    """The first version looked at every label against every other in every
+    period: a year of 50 stores did not finish in two minutes."""
+    import time
+
+    from dstory.draft import _totals_in
+
+    days, stores = 365, 400
+    table = pd.DataFrame({f"s{i}": [(i * 7 + d * 3) % 900 + 1 for d in range(days)] for i in range(stores)})
+    table["Everything"] = table.sum(axis=1)
+    start = time.perf_counter()
+    assert _totals_in(table, set()) == ["Everything"]
+    assert time.perf_counter() - start < 5
+
+
 def test_the_names_that_read_as_a_total():
     for name in ("Total", "TOTAL", "Grand total", "Total sales", "Totals", "Sub-total", "All",
                  "All regions", "Overall", "Gesamt", "Summe", "Totaal"):
