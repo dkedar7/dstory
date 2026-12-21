@@ -1,0 +1,149 @@
+{
+ "dstory": "0.17.0",
+ "lines": {
+  "markdown": 29,
+  "markdown_written": 20,
+  "closeread_qmd_written": 63
+ },
+ "scenes": [
+  {
+   "id": "scene-coal-made-of-britain-s",
+   "headline": "Coal made 39.2% of Britain's electricity in 2012 and 0.7% in 2024",
+   "text": "Its share fell 38.5 percentage points in twelve years. No year since 2000 had a higher share than 2012.",
+   "alt": "Line chart of share by year, for source Coal. Coal made 39.2% of Britain's electricity in 2012 and 0.7% in 2024."
+  },
+  {
+   "id": "scene-wind-took-most-of-its",
+   "headline": "Wind took most of its place",
+   "text": "Wind's share rose 23.8 percentage points over the same years, to 29.3%. The panels share one scale, so heights compare directly.",
+   "alt": "Small multiples of share by year. Wind took most of its place."
+  },
+  {
+   "id": "scene-since-2000-coal-s-share",
+   "headline": "Since 2000 coal's share fell 31.1 percentage points, the biggest shift of any source",
+   "text": "Gas is still the largest source, at 30.4%, and solar started from 0%.",
+   "alt": "Slope chart of share by source, 2000 against 2024. Since 2000 coal's share fell 31.1 percentage points, the biggest shift of any source."
+  }
+ ],
+ "numbers": [
+  {
+   "line": 10,
+   "expression": "value(share_pct, source=\"Coal\", year=2012, rank=year)",
+   "writes": "39.2"
+  },
+  {
+   "line": 10,
+   "expression": "value(share_pct, source=\"Coal\", year=2024):.1f",
+   "writes": "0.7"
+  },
+  {
+   "line": 12,
+   "expression": "pp(share_pct, source=\"Coal\", year=2012..2024)",
+   "writes": "fell 38.5 percentage points"
+  },
+  {
+   "line": 19,
+   "expression": "pp(share_pct, source=\"Wind\", year=2012..2024)",
+   "writes": "rose 23.8 percentage points"
+  },
+  {
+   "line": 19,
+   "expression": "value(share_pct, source=\"Wind\", year=2024)",
+   "writes": "29.3"
+  },
+  {
+   "line": 24,
+   "expression": "pp(share_pct, source=\"Coal\", year=2000..2024, rank=source)",
+   "writes": "fell 31.1 percentage points"
+  },
+  {
+   "line": 26,
+   "expression": "value(share_pct, source=\"Gas\", year=2024, rank=source)",
+   "writes": "30.4"
+  },
+  {
+   "line": 26,
+   "expression": "value(share_pct, source=\"Solar\", year=2000)",
+   "writes": "0"
+  }
+ ],
+ "changes": [
+  {
+   "cell": "Wind's share in 2024",
+   "from": "29.3",
+   "to": "29.9",
+   "built": true,
+   "rewritten": [
+    {
+     "line": 19,
+     "expression": "pp(share_pct, source=\"Wind\", year=2012..2024)",
+     "was": "rose 23.8 percentage points",
+     "now": "rose 24.4 percentage points"
+    },
+    {
+     "line": 19,
+     "expression": "value(share_pct, source=\"Wind\", year=2024)",
+     "was": "29.3",
+     "now": "29.9"
+    }
+   ]
+  },
+  {
+   "cell": "Wind's share in 2024",
+   "from": "29.3",
+   "to": "31.0",
+   "built": false,
+   "says": "britain-quit-coal.md, line 26: {=value(share_pct, source=\"Gas\", year=2024, rank=source)}: it says Gas ranks first by source, but Wind now does."
+  },
+  {
+   "cell": "Coal's share in 2013",
+   "from": "36.4",
+   "to": "40.1",
+   "built": false,
+   "says": "britain-quit-coal.md, line 10: {=value(share_pct, source=\"Coal\", year=2012, rank=year)}: it says 2012 ranks first by year, but 2013 now does."
+  }
+ ],
+ "mistakes": [
+  {
+   "what": "A column name is misspelled",
+   "find": "{=pp(share_pct, source=\"Wind\", year=2012..2024)}",
+   "replace": "{=pp(share, source=\"Wind\", year=2012..2024)}",
+   "says": "britain-quit-coal.md, line 19: 'share' is not a column of 'uk-electricity'. Did you mean 'share_pct'? Its columns are: year, source, share_pct."
+  },
+  {
+   "what": "A value is misspelled",
+   "find": "{=value(share_pct, source=\"Wind\", year=2024)}",
+   "replace": "{=value(share_pct, source=\"Wnid\", year=2024)}",
+   "says": "britain-quit-coal.md, line 19: No row of 'uk-electricity' has source = 'Wnid'. Did you mean 'Wind'? source is one of: Coal, Gas, Nuclear, Solar, Wind."
+  },
+  {
+   "what": "A year the table does not have",
+   "find": "{=value(share_pct, source=\"Solar\", year=2000)}",
+   "replace": "{=value(share_pct, source=\"Solar\", year=1999)}",
+   "says": "britain-quit-coal.md, line 26: No row of 'uk-electricity' has year = 1999. year is one of: 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011 and 13 more."
+  },
+  {
+   "what": "A recipe name is misspelled",
+   "find": "::: chart small-multiples",
+   "replace": "::: chart small-multiple",
+   "says": "britain-quit-coal.md, line 21: 'small-multiple' is not a recipe. Did you mean 'small-multiples'? The recipes are: annotated-scatter, bar-steps, beeswarm, bump-chart, dot-timeline, line-reveal, range-dots, slope-chart, small-multiples, waffle."
+  },
+  {
+   "what": "A word typed by hand contradicts the number beside it",
+   "find": "Its share {=pp(share_pct, source=\"Coal\", year=2012..2024)} in",
+   "replace": "Its share rose {=pp(share_pct, source=\"Coal\", year=2012..2024):.1f} points in",
+   "says": "britain-quit-coal.md, line 12: The text contradicts the data.\n  - line 12, {=pp(share_pct, source=\"Coal\", year=2012..2024):.1f}: prose says rose 38.5 points, value is -38.50 points (tolerance 0.5)."
+  }
+ ],
+ "vet": {
+  "passed": true,
+  "complete": true,
+  "dimensions": [
+   "Renders correctly",
+   "Data fidelity",
+   "Editorial integrity",
+   "Visual quality",
+   "Accessibility & ethics (static)"
+  ]
+ }
+}

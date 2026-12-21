@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory: a story written in Markdown</title>
+<meta name="description" content="One Markdown file of 29 lines, built into a vetted scrollytelling story with dstory build. Every statistic in the text is worked out from the data, so it changes when the data does.">
+<style>
+  :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 26ch; }
+  h2 { font-size: 1.4rem; line-height: 1.2; margin: 3rem 0 0.5rem; padding-top: 2rem;
+       border-top: 1px solid var(--line); }
+  h3 { font-size: 1.02rem; margin: 1.75rem 0 0.25rem; }
+  p, li { color: #333; max-width: 72ch; }
+  a { color: inherit; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: #14110f; color: #f4efe6; padding: 0.9rem 1rem; border-radius: 6px;
+        overflow: auto; font-size: 0.8rem; line-height: 1.5; margin: 0.35rem 0 0;
+        white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { font-size: 1em; }
+  pre .l { display: block; padding-left: 2.6em; text-indent: -2.6em; min-height: 1.5em; }
+  pre .n { color: #8f867a; user-select: none; display: inline-block; width: 2.6em; text-indent: 0; }
+  pre mark { background: #5b4a12; color: #fff3c4; border-radius: 2px; }
+  pre.says { background: #fbeeee; color: #6d1818; border: 1px solid #e0a8a8; }
+  pre.diff { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  pre.diff .del { color: #8a1f1f; }
+  pre.diff .add { color: #1d5c33; }
+  .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+           color: var(--mute); margin: 0 0 0.5rem; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem;
+         margin-top: 1rem; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .two .label { margin: 0; }
+  .frame { border: 1px solid #bbb3a6; border-radius: 8px; overflow: hidden; background: #fff;
+           height: 46rem; max-width: 100%; margin-top: 0.35rem; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 0.75rem 0 0; }
+  th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  th { font-weight: 600; color: var(--mute); font-size: 0.78rem; text-transform: uppercase;
+       letter-spacing: 0.04em; vertical-align: bottom; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td code { overflow-wrap: anywhere; }
+  .tag { font-size: 0.78rem; padding: 0.1rem 0.6rem; border-radius: 999px; border: 1px solid;
+         white-space: nowrap; }
+  .tag.ok { color: #1d5c33; border-color: #9cc7aa; background: #eaf5ee; }
+  .tag.no { color: #8a1f1f; border-color: #e0a8a8; background: #fbeeee; }
+  ol.cases { list-style: none; padding: 0; margin: 1rem 0 0; }
+  ol.cases > li { max-width: none; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+  .head { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; margin: 0 0 0.4rem; }
+  .head strong { font-size: 1.02rem; }
+  footer { margin: 4rem 0 0; color: var(--mute); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>A story written in Markdown</h1>
+<p><code>dstory build story.md</code> turns one Markdown file into a scrollytelling story: front
+matter for the title, the theme and the data file, a <code>##</code> heading for each scene, a
+<code>::: chart</code> block for its chart, and <code>{=...}</code> wherever the text states a
+statistic. dstory works each of those out from the data and writes it into the sentence, so
+the author does not type a statistic, and the story changes when the data does.</p>
+<p>The file below is the whole source of the story beside it: 29 lines, 20 of
+them not blank, with no Python and no JavaScript. It is in the repository as
+<a href="britain-quit-coal.md">britain-quit-coal.md</a>, next to its data,
+<a href="uk-electricity.csv">uk-electricity.csv</a> (Our World in Data, from Ember and the
+Energy Institute). A script builds this page
+(<a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_markdown_example.py">scripts/build_markdown_example.py</a>)
+and a test checks every answer on it against dstory.</p>
+
+<div class="two">
+<div><p class="label">britain-quit-coal.md, all of it</p>
+<pre><code><span class="l"><span class="n">1</span>---</span><span class="l"><span class="n">2</span>title: Britain quit coal in twelve years</span><span class="l"><span class="n">3</span>subtitle: Share of UK electricity by source, 2000 to 2024</span><span class="l"><span class="n">4</span>theme: warm-print</span><span class="l"><span class="n">5</span>published: 2026-12-21</span><span class="l"><span class="n">6</span>data: uk-electricity.csv</span><span class="l"><span class="n">7</span>source: Our World in Data, from Ember and the Energy Institute</span><span class="l"><span class="n">8</span>---</span><span class="l"><span class="n">9</span></span><span class="l"><span class="n">10</span>## Coal made <mark>{=value(share_pct, source="Coal", year=2012, rank=year)}</mark>% of Britain's electricity in 2012 and <mark>{=value(share_pct, source="Coal", year=2024):.1f}</mark>% in 2024</span><span class="l"><span class="n">11</span></span><span class="l"><span class="n">12</span>Its share <mark>{=pp(share_pct, source="Coal", year=2012..2024)}</mark> in twelve years. No year since 2000 had a higher share than 2012.</span><span class="l"><span class="n">13</span></span><span class="l"><span class="n">14</span>::: chart line-reveal x=year y=share_pct where source=Coal</span><span class="l"><span class="n">15</span>:::</span><span class="l"><span class="n">16</span></span><span class="l"><span class="n">17</span>## Wind took most of its place</span><span class="l"><span class="n">18</span></span><span class="l"><span class="n">19</span>Wind's share <mark>{=pp(share_pct, source="Wind", year=2012..2024)}</mark> over the same years, to <mark>{=value(share_pct, source="Wind", year=2024)}</mark>%. The panels share one scale, so heights compare directly.</span><span class="l"><span class="n">20</span></span><span class="l"><span class="n">21</span>::: chart small-multiples x=year series=source y=share_pct</span><span class="l"><span class="n">22</span>:::</span><span class="l"><span class="n">23</span></span><span class="l"><span class="n">24</span>## Since 2000 coal's share <mark>{=pp(share_pct, source="Coal", year=2000..2024, rank=source)}</mark>, the biggest shift of any source</span><span class="l"><span class="n">25</span></span><span class="l"><span class="n">26</span>Gas is still the largest source, at <mark>{=value(share_pct, source="Gas", year=2024, rank=source)}</mark>%, and solar started from <mark>{=value(share_pct, source="Solar", year=2000)}</mark>%.</span><span class="l"><span class="n">27</span></span><span class="l"><span class="n">28</span>::: chart slope-chart label=source x=year y=share_pct start=2000 end=2024 highlight=Coal,Wind</span><span class="l"><span class="n">29</span>:::</span></code></pre></div>
+<div><p class="label">What it builds, live (<a href="britain-quit-coal.html">open it</a>, 474 KB, one file, no network)</p>
+<div class="frame"><iframe src="britain-quit-coal.html" title="Britain quit coal in twelve years: the story built from the Markdown file, live"></iframe></div></div>
+</div>
+
+<h2>What each <code>{=...}</code> wrote</h2>
+<p>8 expressions, highlighted in the file above. Each one is also registered as a claim with
+the rows it was worked out from: the bundle and the vetter work it out again, and a reader who
+clicks the number in the story sees those rows and the arithmetic. <code>pp()</code>,
+<code>pct()</code> and <code>ratio()</code> write the change in words ("fell 38.5 percentage
+points"); add a format, as line 10 does with <code>:.1f</code>, to write the bare figure and
+choose the words yourself. The vetter passed the story on all 5 dimensions in a browser,
+with nothing skipped.</p>
+<table>
+  <tr><th>Line</th><th>In the file</th><th>In the story</th></tr>
+  <tr><td class="num">10</td><td><code>{=value(share_pct, source="Coal", year=2012, rank=year)}</code></td><td>39.2</td></tr>
+  <tr><td class="num">10</td><td><code>{=value(share_pct, source="Coal", year=2024):.1f}</code></td><td>0.7</td></tr>
+  <tr><td class="num">12</td><td><code>{=pp(share_pct, source="Coal", year=2012..2024)}</code></td><td>fell 38.5 percentage points</td></tr>
+  <tr><td class="num">19</td><td><code>{=pp(share_pct, source="Wind", year=2012..2024)}</code></td><td>rose 23.8 percentage points</td></tr>
+  <tr><td class="num">19</td><td><code>{=value(share_pct, source="Wind", year=2024)}</code></td><td>29.3</td></tr>
+  <tr><td class="num">24</td><td><code>{=pp(share_pct, source="Coal", year=2000..2024, rank=source)}</code></td><td>fell 31.1 percentage points</td></tr>
+  <tr><td class="num">26</td><td><code>{=value(share_pct, source="Gas", year=2024, rank=source)}</code></td><td>30.4</td></tr>
+  <tr><td class="num">26</td><td><code>{=value(share_pct, source="Solar", year=2000)}</code></td><td>0</td></tr>
+</table>
+
+<h2>When the data changes</h2>
+<p>The same file, built again after one cell of the table is changed. Nothing in the Markdown
+is edited.</p>
+<ol class="cases">
+<li>
+<p class="head"><strong>Wind&#x27;s share in 2024: 29.3 becomes 29.9</strong><span class="tag ok">built</span></p>
+<p>The two numbers that depend on the cell are written again. Nobody edited the text.</p>
+<table>
+  <tr><th>Line</th><th>In the file</th><th>Was</th><th>Now</th></tr>
+  <tr><td class="num">19</td><td><code>{=pp(share_pct, source="Wind", year=2012..2024)}</code></td><td>rose 23.8 percentage points</td><td><strong>rose 24.4 percentage points</strong></td></tr>
+  <tr><td class="num">19</td><td><code>{=value(share_pct, source="Wind", year=2024)}</code></td><td>29.3</td><td><strong>29.9</strong></td></tr>
+</table>
+</li>
+<li>
+<p class="head"><strong>Wind&#x27;s share in 2024: 29.3 becomes 31.0</strong><span class="tag no">not built</span></p>
+<p>Now wind is ahead of gas, and the third scene still calls gas the largest source. Its number was written with <code>rank=source</code>, which says it is the largest of all sources, so the story is not built.</p>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 26: {=value(share_pct, source="Gas", year=2024, rank=source)}: it says Gas ranks first by source, but Wind now does.</code></pre>
+</li>
+<li>
+<p class="head"><strong>Coal&#x27;s share in 2013: 36.4 becomes 40.1</strong><span class="tag no">not built</span></p>
+<p>The first scene says no year had a higher share than 2012, and its number carries <code>rank=year</code>. With this cell that is no longer true.</p>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 10: {=value(share_pct, source="Coal", year=2012, rank=year)}: it says 2012 ranks first by year, but 2013 now does.</code></pre>
+</li>
+</ol>
+
+<h2>When the file is wrong</h2>
+<p>One edit each, and what <code>dstory build</code> answers. A mistake is reported with the line
+it is on, and no file is written.</p>
+<ol class="cases">
+<li>
+<p class="head"><strong>A column name is misspelled</strong><span class="tag no">not built</span></p>
+<pre class="diff"><code><span class="del">- {=pp(share_pct, source="Wind", year=2012..2024)}</span>
+<span class="add">+ {=pp(share, source="Wind", year=2012..2024)}</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 19: 'share' is not a column of 'uk-electricity'. Did you mean 'share_pct'? Its columns are: year, source, share_pct.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A value is misspelled</strong><span class="tag no">not built</span></p>
+<pre class="diff"><code><span class="del">- {=value(share_pct, source="Wind", year=2024)}</span>
+<span class="add">+ {=value(share_pct, source="Wnid", year=2024)}</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 19: No row of 'uk-electricity' has source = 'Wnid'. Did you mean 'Wind'? source is one of: Coal, Gas, Nuclear, Solar, Wind.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A year the table does not have</strong><span class="tag no">not built</span></p>
+<pre class="diff"><code><span class="del">- {=value(share_pct, source="Solar", year=2000)}</span>
+<span class="add">+ {=value(share_pct, source="Solar", year=1999)}</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 26: No row of 'uk-electricity' has year = 1999. year is one of: 2000, 2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011 and 13 more.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A recipe name is misspelled</strong><span class="tag no">not built</span></p>
+<pre class="diff"><code><span class="del">- ::: chart small-multiples</span>
+<span class="add">+ ::: chart small-multiple</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 21: 'small-multiple' is not a recipe. Did you mean 'small-multiples'? The recipes are: annotated-scatter, bar-steps, beeswarm, bump-chart, dot-timeline, line-reveal, range-dots, slope-chart, small-multiples, waffle.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A word typed by hand contradicts the number beside it</strong><span class="tag no">not built</span></p>
+<pre class="diff"><code><span class="del">- Its share {=pp(share_pct, source="Coal", year=2012..2024)} in</span>
+<span class="add">+ Its share rose {=pp(share_pct, source="Coal", year=2012..2024):.1f} points in</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory build says</p>
+<pre class="says"><code>britain-quit-coal.md, line 12: The text contradicts the data.
+  - line 12, {=pp(share_pct, source="Coal", year=2012..2024):.1f}: prose says rose 38.5 points, value is -38.50 points (tolerance 0.5).</code></pre>
+</li>
+</ol>
+
+<h2>The same story in Quarto with Closeread</h2>
+<p>The <a href="../compare/index.html">side-by-side comparison</a> builds this story's three
+charts with Quarto and Closeread from the same table. Its source,
+<a href="https://github.com/dkedar7/dstory/blob/main/docs/compare/closeread/britain-quit-coal.qmd">britain-quit-coal.qmd</a>,
+is 63 lines without the blank ones, with the plotting code in Python cells and each
+number in the text typed by hand. The file on this page is 20 lines counted the same
+way. The comparison page has the measured sizes, build times and accessibility results for
+both; it was measured with the released dstory, which is given the table and one command.</p>
+<table style="max-width: 46rem">
+  <tr><th></th><th>dstory, Markdown</th><th>Quarto with Closeread</th></tr>
+  <tr><td>Lines in the source, blank lines left out</td><td class="num">20</td><td class="num">63</td></tr>
+  <tr><td>Languages in the source</td><td>Markdown</td><td>Markdown, YAML, Python</td></tr>
+  <tr><td>Statistics in the text</td><td>8, each worked out from the table</td><td>typed by hand</td></tr>
+  <tr><td>A sentence the data contradicts</td><td>the build stops and names the line</td><td>renders as written</td></tr>
+</table>
+
+<h2>Try it</h2>
+<pre><code>pip install dstory &amp;&amp; playwright install chromium
+dstory build story.md                       # writes story/dist/story.html and vets it
+dstory draft sales.csv --markdown           # or start from a draft: writes sales/story.md</code></pre>
+<p>From Python it is <code>dstory.build("story.md")</code>. The project it writes is an ordinary
+dstory project, with the <code>data.json</code> and the scene scripts an author can edit by
+hand. The <a href="https://github.com/dkedar7/dstory#write-the-story-in-markdown">README</a>
+lists the front-matter keys, the chart options and the seven functions of
+<code>{=...}</code>.</p>
+
+<footer>Built with dstory 0.17.0. <a href="../index.html">dstory docs</a> ·
+<a href="../compare/index.html">the side-by-side comparison</a> ·
+<a href="../evidence/index.html">the vetter benchmark</a> ·
+<a href="../stories/index.html">live stories</a></footer>
+</main>
+</body>
+</html>

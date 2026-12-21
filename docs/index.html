@@ -111,6 +111,7 @@
     <a class="item" href="#draft">One command: draft</a>
     <a class="item" href="#quickstart">Quickstart: notebook, zero JS</a>
     <a class="item" href="#cli">Quickstart: CLI</a>
+    <a class="item" href="#markdown">Write it in Markdown</a>
     <div class="group">Authoring</div>
     <a class="item" href="#cookbook">The cookbook</a>
     <a class="item" href="#figure">Bring your own figure</a>
@@ -137,6 +138,7 @@
     <a class="item" href="evidence/index.html">▶ Vetter benchmark</a>
     <a class="item" href="compare/index.html">▶ Side by side with Closeread</a>
     <a class="item" href="agent/index.html">▶ A session with the MCP server</a>
+    <a class="item" href="markdown/index.html">▶ A story written in Markdown</a>
     <a class="item" href="gallery/index.html">▶ Cookbook gallery</a>
     <a class="item" href="drafted/index.html">▶ Drafted from a CSV</a>
     <a class="item" href="themes/index.html">▶ Theme showcase</a>
@@ -248,6 +250,50 @@ dstory bundle my-story --vendor
 
 <span class="c-com"># 5. Vet before delivery</span>
 dstory vet my-story/dist/story.html --data my-story/data.json</code></pre>
+
+<h2 id="markdown">Write the story in Markdown</h2>
+<p class="unreleased">Coming in 0.18: this is on <code>main</code> and not on PyPI yet.</p>
+<p>A story can be one Markdown file. Front matter names the title, the theme and the data file;
+each <code>##</code> heading is a scene; a <code>::: chart</code> block draws the scene's chart
+with a cookbook recipe; and <code>{=...}</code> writes a number <strong>from the data</strong>
+into the sentence, so no statistic is typed by hand.</p>
+<pre><code>---
+title: Britain quit coal in twelve years
+theme: warm-print
+data: uk-electricity.csv
+source: Our World in Data, from Ember and the Energy Institute
+---
+
+## Coal made {=value(share_pct, source="Coal", year=2012)}% of Britain's electricity in 2012
+
+Its share {=pp(share_pct, source="Coal", year=2012..2024)} in twelve years.
+
+::: chart line-reveal x=year y=share_pct where source=Coal
+:::</code></pre>
+<pre><code>dstory build story.md             <span class="c-com"># → story/dist/story.html, vetted</span></code></pre>
+<p>The heading comes out as "Coal made 39.2% of Britain's electricity in 2012" and the sentence
+as "Its share fell 38.5 percentage points in twelve years." dstory works both numbers out from
+the file, registers each as a claim with the rows behind it, and works them out again when the
+data changes. From Python it is <code>dstory.build("story.md")</code>.</p>
+<table>
+  <tr><td><code>{=value(col, k=v, ...)}</code></td><td>The value of the rows that match, added up. <code>max</code> and <code>min</code> find the largest and smallest.</td></tr>
+  <tr><td><code>{=pct(col, year=2012..2024)}</code></td><td>The percent change, in words: "decreased by 98.2%". <code>pp</code> writes percentage points, <code>ratio</code> a multiple ("tripled").</td></tr>
+  <tr><td><code>{=share(col, part=..., ...)}</code></td><td>The part's share of the rows the other conditions pick: "37%".</td></tr>
+  <tr><td><code>{=...:.1f}</code></td><td>A format writes the bare figure, and you choose the words. The words are still checked against the number.</td></tr>
+  <tr><td><code>rank=source</code></td><td>Says the number is the largest of all sources (<code>place=2</code>: the second). The build stops when that stops being true.</td></tr>
+  <tr><td><code>::: chart &lt;recipe&gt; x=... y=... where col=value</code></td><td>A chart from any of the ten cookbook recipes, on the rows that match. <code>alt:</code>, <code>source:</code> and <code>annotation:</code> go on lines inside the block.</td></tr>
+</table>
+<p>A mistake is reported with its line (<code>story.md, line 8: 'share' is not a column of
+'uk-electricity'. Did you mean 'share_pct'?</code>) and nothing is written.
+<code>dstory draft sales.csv --markdown</code> starts you from a draft: it writes
+<code>sales/story.md</code> with every figure already a <code>{=...}</code>. The project
+<code>dstory build</code> writes is an ordinary one, with the <code>data.json</code> and the
+scene scripts, so the vetter, <code>--vendor</code> and the themes apply. For now a
+<code>story.md</code> holds text and cookbook charts; Vizzu scenes, figures and scripts of your
+own go in a <code>data.json</code> project.</p>
+<p class="more">→ <a href="markdown/index.html">A story written in Markdown</a>: a 29-line file
+with three charts, the story it builds, what it says after its data changes, and what
+<code>dstory build</code> answers to five mistakes</p>
 
 <h2 id="cookbook">The cookbook</h2>
 <p>When you want the bespoke-D3 look without writing D3 from scratch: <strong>10
@@ -518,6 +564,7 @@ with the animated scene: save it, turn off Wi-Fi and open it.</p>
   <tr><td><code>dstory init</code></td><td>Scaffold a project — <code>--theme</code> (preset or TOML path), <code>--audience</code>, <code>--mode</code>, <code>--title</code>.</td></tr>
   <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
+  <tr><td><code>dstory build</code></td><td>Coming in 0.18. A story written as Markdown → project and <code>dist/story.html</code>, vetted. <code>--out</code> for the project folder, <code>--vendor</code> for offline, <code>--no-vet</code>, <code>--no-browser</code>, <code>--no-receipts</code>. <code>dstory draft data.csv --markdown</code> writes a <code>story.md</code> to start from.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
   <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks, <code>--no-receipts</code> to leave the numbers in the text as plain text.</td></tr>
   <tr><td><code>dstory vet</code></td><td>5-dimension report — <code>--no-browser</code> for static checks only.</td></tr>

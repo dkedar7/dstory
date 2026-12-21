@@ -202,3 +202,96 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
     if grouped:
         notes.append(f"Read {_and(grouped)} as whole numbers grouped with points: {example}.")
     return df, notes
+
+
+_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?")
+
+
+def _typed(values: list[Any]) -> list[Any]:
+    """A column of strings as numbers when every value is one. Codes with a
+    leading zero ("007") and anything mixed stay text; None stays None."""
+    texts = [v for v in values if v is not None]
+    if not texts or not all(_NUMBER.fullmatch(t) for t in texts):
+        if texts and all(_COMMA_GROUPED.fullmatch(t) or _NUMBER.fullmatch(t) for t in texts):
+            return _typed([None if v is None else v.replace(",", "") for v in values])
+        return values
+    if any(re.fullmatch(r"[+-]?0\d+", t) for t in texts):
+        return values
+    whole = all(_WHOLE.fullmatch(t) for t in texts)
+    return [None if v is None else (int(v) if whole else float(v)) for v in values]
+
+
+def read_rows(path: str | Path) -> tuple[list[dict[str, Any]], list[str]]:
+    """(rows, notes) for a .csv, .tsv or .txt file, without pandas: a list of
+    dicts with numbers as numbers and empty cells as None. The file is read
+    the way `read_delimited` reads it: the separator is found from the first
+    lines, a column written with a decimal comma becomes numeric, the
+    encoding may be UTF-8, UTF-16 or Windows-1252, and `notes` says what was
+    assumed. `dstory build story.md` uses it, so a Markdown story needs
+    nothing beyond dstory itself.
+
+    Raises ValueError when a row has more fields than the header line, or
+    two columns have one name.
+    """
+    from .textio import table_encoding
+
+    path = Path(path)
+    encoding, note = table_encoding(path)
+    rows, notes = rows_of(path.read_bytes().decode(encoding), path.name,
+                          tsv=path.suffix.lower() == ".tsv")
+    return rows, ([note] if note else []) + notes
+
+
+def rows_of(text: str, name: str = "the table", *, tsv: bool = False
+            ) -> tuple[list[dict[str, Any]], list[str]]:
+    """`read_rows` for text that is already decoded; `name` is how the notes
+    call the file."""
+    import csv
+    import io
+
+    sep = "\t" if tsv else sniff_separator(text[: 1 << 16])
+    lines = [r for r in csv.reader(io.StringIO(text, newline=""), delimiter=sep)
+             if any(c.strip() for c in r)]
+    if not lines:
+        raise ValueError("the file has no header line.")
+    header = [h.strip() for h in lines[0]]
+    doubled = sorted({h for h in header if header.count(h) > 1})
+    if doubled:
+        raise ValueError(f"two columns are named {doubled[0]!r}. Give each column its own name.")
+    notes: list[str] = []
+    if sep != "," and not tsv:
+        notes.append(f"Read {name} as separated by {_SEP_NAME[sep]}.")
+
+    columns: dict[str, list[Any]] = {h: [] for h in header}
+    for cells in lines[1:]:
+        if len(cells) > len(header):
+            raise ValueError(
+                f"the rows have more fields than the header line, which has {len(header)}. "
+                "A value that contains the separator must be in double quotes.")
+        cells = cells + [""] * (len(header) - len(cells))
+        for h, c in zip(header, cells):
+            columns[h].append(c.strip() or None)
+
+    def texts(h: str) -> list[str]:
+        return [v for v in columns[h] if v is not None]
+
+    comma = [h for h in header
+             if (lambda s: s[0] and not s[1] and not s[2])(number_style(texts(h)))]
+    if comma:
+        notes.append(f"Read {_and(comma)} with a decimal comma: "
+                     f"{decimal_comma_example(texts(comma[0]))}.")
+        grouped, example = [], ""
+        for h in header:
+            marked = [v for v in texts(h) if _POINT_GROUPED.fullmatch(v)]
+            if h not in comma and marked and all(
+                    _WHOLE.fullmatch(v) or _POINT_GROUPED.fullmatch(v) for v in texts(h)):
+                columns[h] = [None if v is None else v.replace(".", "") for v in columns[h]]
+                grouped.append(h)
+                example = example or f'"{marked[0]}" is {marked[0].replace(".", "")}'
+        for h in comma:
+            columns[h] = [None if v is None else from_decimal_comma(v) for v in columns[h]]
+        if grouped:
+            notes.append(f"Read {_and(grouped)} as whole numbers grouped with points: {example}.")
+    typed = {h: _typed(columns[h]) for h in header}
+    count = len(lines) - 1
+    return [{h: typed[h][i] for h in header} for i in range(count)], notes

@@ -156,6 +156,18 @@ class Draft:
             write_scene(project, scene_id, js)
         return project
 
+    def to_markdown(self, path: str | Path) -> Path:
+        """Write the draft as a story to edit by hand: `<path>/story.md` and
+        the tables its charts draw, in `<path>/data/`. Returns story.md;
+        build it with `dstory build <path>/story.md` or `dstory.build(...)`.
+
+        The figures in the text are written as {=...}, so they follow the
+        tables. A story.md holds cookbook charts and text for now: draft with
+        `opener=False`, since the animated opener is a Vizzu scene.
+        """
+        from .markdown import to_markdown
+        return to_markdown(self.story, self.scenes).save(path)
+
     def __repr__(self) -> str:
         ids = [s["id"] for s in self.story.get("scenes", [])]
         return f"Draft(title={self.story['meta']['title']!r}, scenes={ids})"
