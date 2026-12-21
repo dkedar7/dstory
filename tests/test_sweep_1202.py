@@ -121,11 +121,11 @@ def test_vet_fails_a_line_cut_off_by_its_chart(tmp_path, browser):
 def test_vet_fails_a_yellow_line_on_a_white_card(tmp_path, browser):
     html = _build(tmp_path, NET, recipe_js("line-reveal", "s"), theme="brutalist",
                   extra_head="<style>:root { --accent: #FFFF00 !important; }</style>")
-    found = {k: r for _, k, _, r, _ in _audit(browser, html, vet_mod.SVG_CONTRAST_AUDIT_JS)}
+    found = {k: r for _, k, _, r, *_ in _audit(browser, html, vet_mod.SVG_CONTRAST_AUDIT_JS)}
     assert found["line"] < 1.2 and found["text"] < 1.2, found
 
 
 def test_brutalist_passes_as_shipped(tmp_path, browser):
     html = _build(tmp_path, NET, recipe_js("line-reveal", "s"), theme="brutalist")
     found = _audit(browser, html, vet_mod.SVG_CONTRAST_AUDIT_JS)
-    assert found and all(r >= 4.5 for *_, r, _ in found), found
+    assert found and all(r >= 4.5 for _, _, _, r, *_ in found), found

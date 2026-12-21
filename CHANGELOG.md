@@ -55,6 +55,23 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **The vetter measured a label on a bar or a circle against the chart's
+  background** (#95). White text on a dark bar was reported at 1.00:1 and
+  failed the story, where a reader sees 11.4:1; dark text on a dark bar
+  passed. Each chart label is now measured against what is painted under it:
+  the shapes drawn before it, with their opacity, blended over the
+  background. The worst quarter of the label decides, so a name that
+  overflows its bubble is caught, and a data point behind one letter is not.
+  The message says which it was
+  (`has contrast 1.53:1 against the bar it is drawn on`). No verdict on the
+  30 stories in the docs changes other than the live demo's, where the
+  labels it now names are the ones a reader cannot read. The benchmark gains
+  a dark label on a dark bar, which passed before: 61 of 64 caught (95%).
+- The vetter failed a Vizzu treemap (#94): a frame with both axes off and a
+  `size` was reported as rectangles that "overdraw each other", where Vizzu
+  tiles them. The morph showcase failed for this. A test now runs the vetter
+  over every story in the docs, in a browser too; the live demo, bundled with
+  0.5.1, is the one page that does not pass yet.
 - **`small-multiples` wrote a panel's last value across its own line** (#102).
   The value sat 7 px above the last point, reaching left, which is where a
   line that falls into its last point runs. In the gallery's G7 inflation

@@ -393,6 +393,20 @@ def c_faded_annotation(ctx):
                   '.attr("x", 150).attr("y", 30).attr("opacity", 0.3).text("Joined the WTO in 2001");')
 
 
+def c_label_in_bar(ctx):
+    """Up to 0.17.0 every label was read against the chart's background, where
+    this one is dark on light and passed (#95)."""
+    ctx.show("the recipe as shipped",
+             'a dark blue bar added to the chart, with its label in near-black on it: '
+             '"Joined the WTO in 2001"')
+    ctx.inject_js("scene-trend",
+                  'const sv = d3.select(mount).select("svg");'
+                  'sv.append("rect").attr("x", 120).attr("y", 12).attr("width", 220).attr("height", 30)'
+                  '.attr("fill", "#123a6b");'
+                  'sv.append("text").attr("x", 132).attr("y", 32).attr("font-size", 13)'
+                  '.attr("fill", "#1a1a1a").text("Joined the WTO in 2001");')
+
+
 def c_squeeze(ctx):
     ctx.show("chart at its natural height", "extra_css squeezes every chart to 28px tall")
     ctx.story["extra_css"] = "[data-mount] svg { height: 28px !important; }"
@@ -573,6 +587,8 @@ CASES: list[Case] = [
          c_faded_labels, browser=True),
     Case("faded-annotation", "chart", "china", "An annotation added at 30% opacity",
          c_faded_annotation, browser=True),
+    Case("label-lost-in-bar", "chart", "china", "A dark label drawn on a dark bar",
+         c_label_in_bar, browser=True),
     Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
     Case("number-rewritten-in-browser", "chart", "china",
          "A script changes a headline number in the browser, not in data.json", c_dom_number,

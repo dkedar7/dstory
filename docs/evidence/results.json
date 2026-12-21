@@ -1,5 +1,5 @@
 {
-  "dstory": "0.16.1",
+  "dstory": "0.17.0",
   "browser": true,
   "stories": {
     "electricity": {
@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 163.3,
+      "size_kb": 164.7,
       "scenes": 3,
       "claims": 3
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 133.9,
+      "size_kb": 134.6,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 181.6,
+      "size_kb": 182.9,
       "scenes": 4,
       "claims": 3
     }
@@ -797,6 +797,20 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO in 2001\" is drawn at 30% opacity, so a reader sees it at 1.77:1 against the chart background (text this size needs 4.5:1, WCAG 1.4.3). Since 0.17.0 the recipes mute only the lines and dots of the other series and leave their labels readable: copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it). If you faded the label yourself, draw it at full opacity in a quieter colour, such as var(--ink-soft), in place of fading it."
+      ]
+    },
+    {
+      "id": "label-lost-in-bar",
+      "group": "chart",
+      "base": "china",
+      "error": "A dark label drawn on a dark bar",
+      "before": "the recipe as shipped",
+      "after": "a dark blue bar added to the chart, with its label in near-black on it: \"Joined the WTO in 2001\"",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO in 2001\" has contrast 1.53:1 against the bar it is drawn on (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Give the label a colour that stands out from it, or move the label off it."
       ]
     },
     {
