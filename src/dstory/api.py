@@ -40,6 +40,12 @@ class BuildResult:
     html: Path
     bundle: BundleResult
     report: Optional[Report] = None
+    # What was assumed about the data files of a story.md (its separator, a
+    # decimal comma, its encoding), one sentence each; empty otherwise.
+    notes: tuple[str, ...] = ()
+    # Each {=...} of a story.md, in order: its line, expression, the text it
+    # wrote and its value (see dstory.markdown.Loaded.numbers).
+    numbers: tuple[dict[str, Any], ...] = ()
 
     @property
     def passed(self) -> Optional[bool]:
@@ -53,8 +59,8 @@ class BuildResult:
 
 
 def build(
-    story: Union[Story, dict[str, Any]],
-    path: str | Path,
+    story: Union[Story, dict[str, Any], str, Path],
+    path: Union[str, Path, None] = None,
     *,
     brand: Union[Brand, str, None] = None,
     scenes: Optional[dict[str, str]] = None,
@@ -69,9 +75,13 @@ def build(
     """Scaffold + write + bundle (+ vet) a story in one call.
 
     Args:
-        story: a validated Story or a plain dict matching the data.json schema.
+        story: a validated Story, a plain dict matching the data.json schema,
+               a pandas DataFrame (drafted first, see dstory.draft), or the
+               path of a story written in Markdown (see dstory.markdown).
         path: project directory to create (re-running overwrites framework
               files; your data/scenes come from the arguments each time).
+              For a story.md it defaults to a folder next to the file, named
+              after it: build("coal.md") writes coal/dist/story.html.
         brand: Brand instance or preset name. Defaults to meta.theme, which
                must name a bundled preset (an unknown name raises ValueError
                listing the presets). Pass brand= to use a custom Brand.
@@ -103,6 +113,32 @@ def build(
         BuildResult with .html (the bundled file), .bundle stats, and
         .report / .passed when vet=True.
     """
+    notes: tuple[str, ...] = ()
+    numbers: tuple[dict[str, Any], ...] = ()
+    if isinstance(story, (str, Path)):           # a story.md (#78)
+        source = Path(story)
+        if source.suffix.lower() not in (".md", ".markdown"):
+            raise ValueError(f"build() takes a Story, a dict, a DataFrame or the path of a "
+                             f"story written in Markdown (.md); got {str(story)!r}.")
+        from .markdown import load
+        loaded = load(source)
+        if brand is None:
+            loaded.check_theme()     # a mistyped theme, by its line
+        if check_claims:
+            loaded.check()           # a contradiction is reported by its line in the file
+        story, notes, numbers = loaded.story, tuple(loaded.notes), tuple(loaded.numbers)
+        scenes = {**loaded.scenes, **(scenes or {})}
+        if path is None:
+            path = source.with_suffix("")
+            # A folder dstory did not write is not written into unasked.
+            if path.is_dir() and any(path.iterdir()) and not (path / "data.json").is_file():
+                raise ValueError(
+                    f"{path} already exists and is not a dstory project, so the story is not "
+                    f"built into it. Say where to build it: dstory build {source} --out "
+                    f"<folder>, or dstory.build({str(source)!r}, \"<folder>\").")
+    if path is None:
+        raise TypeError("build() needs the folder to write the project to: "
+                        "build(story, \"my-story\").")
     from .draft import _maybe_draft  # a pandas DataFrame → dstory.draft() first
     story, scenes = _maybe_draft(story, path, brand=brand, scenes=scenes, vendor=vendor)
     # A scene's "figure" may be the figure object itself (matplotlib, seaborn,
@@ -158,5 +194,5 @@ def build(
 
     return BuildResult(
         project=project, html=bundle_result.out,
-        bundle=bundle_result, report=report,
+        bundle=bundle_result, report=report, notes=notes, numbers=numbers,
     )

@@ -9,6 +9,7 @@
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured ·
 **[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built ·
+**[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** (on the site from the next release) — one Markdown file, the story it builds, and what happens when its data changes ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -251,6 +252,115 @@ python scripts/build_stories.py       # run every command, vet in a browser, wri
 python scripts/fetch_story_data.py    # download the public data again (not needed to rebuild)
 ```
 
+## Write the story in Markdown
+
+*Coming in 0.18: on `main` now, not on PyPI yet.*
+
+A story can be one Markdown file. Front matter names the title, the theme and
+the data file; each `##` heading is a scene; a `::: chart` block draws the
+scene's chart with a cookbook recipe; and `{=...}` writes a number **from the
+data** into the sentence.
+
+```markdown
+---
+title: Britain quit coal in twelve years
+theme: warm-print
+data: uk-electricity.csv
+source: Our World in Data, from Ember and the Energy Institute
+---
+
+## Coal made {=value(share_pct, source="Coal", year=2012)}% of Britain's electricity in 2012
+
+Its share {=pp(share_pct, source="Coal", year=2012..2024)} in twelve years.
+
+::: chart line-reveal x=year y=share_pct where source=Coal
+:::
+```
+
+```bash
+dstory build story.md             # -> story/dist/story.html, vetted
+```
+
+or `dstory.build("story.md")` from Python. The heading comes out as "Coal made
+39.2% of Britain's electricity in 2012" and the sentence as "Its share fell
+38.5 percentage points in twelve years." Nobody typed 39.2 or 38.5: dstory
+worked them out from `uk-electricity.csv`, registered each as a claim with the
+rows behind it, and will work them out again when the file changes. A reader
+who clicks one sees those rows ([receipts](#receipts-click-a-number-see-where-it-comes-from)).
+A CSV, TSV or JSON data file needs nothing beyond dstory itself; Excel and
+Parquet need `dstory[prep]`.
+
+**[A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)**
+(on the site from the next release) is a 29-line file with three charts, shown next to the story
+it builds, with what it says after its data changes and what `dstory build`
+answers to five mistakes. In a checkout it is `docs/markdown/index.html`.
+
+**Numbers.** The first argument is the column; the rest say which rows.
+Rows that match are added up.
+
+| In the file | In the story |
+|---|---|
+| `{=value(share_pct, source="Coal", year=2012)}` | `39.2` |
+| `{=pct(share_pct, source="Coal", year=2012..2024)}` | `decreased by 98.2%` |
+| `{=pp(share_pct, source="Coal", year=2012..2024)}` | `fell 38.5 percentage points` |
+| `{=ratio(share_pct, source="Wind", year=2012..2024):.1f} times` | `5.3 times` |
+| `{=share(share_pct, source="Wind", year=2024)}` | `37%` |
+| `{=max(share_pct, source="Coal")}` | `39.2` |
+| `{=min(share_pct, source="Coal"):.1f}` | `0.7` |
+
+- `pct`, `pp` and `ratio` compare two moments: a range in one condition
+  (`year=2012..2024`), or two columns (`{=pp(y2012..y2024, source="Coal")}`).
+  They write the change in words. `ratio` writes "tripled" or "rose 12-fold"
+  when the ratio reads well that way, and the percent change otherwise.
+- A format after a colon writes the bare figure, and you choose the words:
+  `rose {=pct(sales, year=2020..2024):.0f}%`. The words are still checked: type
+  "rose" beside a fall and the build stops.
+- `share` takes the part first and what it is a share of after:
+  `{=share(twh, source="Wind", year=2024)}` is wind's share of 2024.
+- `rank=source` says the number is the largest of all sources (`place=2` the
+  second largest, `place=-1` the smallest). The build stops when that stops
+  being true, so "the largest source" cannot outlive the data. `max` and `min`
+  set it for you.
+- With several tables (`data:` followed by indented `name: file` lines), a
+  number reads the table its scene's chart reads; `data=name` picks another.
+
+**Charts.** `::: chart <recipe> key=value ... where column=value`, closed by
+`:::`. The keys are the recipe's columns (`x=`, `y=`, `label=`, `series=`; see
+`dstory recipes`) and its options (`format=",.1f"`, `highlight=Coal,Wind`).
+`where` keeps the rows that match (`where source=Coal,Gas`), `order=-share_pct`
+orders them, and a slope chart or a range plot takes a long table:
+`::: chart slope-chart label=source x=year y=share_pct start=2000 end=2024`.
+Lines inside the block set `alt:`, `source:` and `annotation:`. Without
+`alt:` dstory writes the alt text from the chart and the headline. With
+`bar-steps`, each paragraph or list item is a scroll step, and a step
+spotlights the bar it names.
+
+**Front matter.** `title` (or a `# Title` line), `subtitle`, `deck` (or the
+text before the first `##`), `author`, `published`, `theme`, `audience`,
+`mode`, `lang`, `dir`, `description`, `source` (shown under each chart) and
+`data`.
+
+**Mistakes name their line**, and nothing is written:
+
+```text
+story.md, line 8: 'share' is not a column of 'uk-electricity'. Did you mean 'share_pct'? Its columns are: year, source, share_pct.
+story.md, line 8: No row of 'uk-electricity' has source = 'Cole'. Did you mean 'Coal'? source is one of: Coal, Gas, Nuclear, Solar, Wind.
+```
+
+**Start from a draft.** `dstory draft sales.csv --markdown` writes
+`sales/story.md` with the tables its charts draw in `sales/data/`, and builds
+it. Every figure the draft states is already a `{=...}`. Edit the file, then
+`dstory build sales`. From a notebook:
+`dstory.draft(df, opener=False).to_markdown("sales")`.
+
+**What it is underneath.** `dstory build` writes an ordinary dstory project
+(`data.json`, `scenes/*.js`, the theme), so the vetter, `--vendor`, the themes
+and everything else in this README apply. The project is written again from
+the Markdown on every build: keep your changes in the `.md`. For now a
+`story.md` holds text and cookbook charts; a Vizzu scene, a figure of your own
+or a hand-written scene script goes in a `data.json` project, which works as
+before.
+
 ## The cookbook
 
 When you want the bespoke-D3 look without writing D3 from scratch: 10 complete,
@@ -401,7 +511,7 @@ you have them; a plain string is read as the name:
 ]
 ```
 
-Other commands: `dstory draft data.csv` (a vetted story from a data file, zero config), `dstory themes` (the 8 brand presets), `dstory theme my-story warm-print` (re-theme a project), `dstory upgrade my-story` (bring a project's runtime up to date), `dstory recipes` (the cookbook), `dstory --help`.
+Other commands: `dstory build story.md` (a story written as Markdown, coming in 0.18), `dstory draft data.csv` (a vetted story from a data file, zero config), `dstory themes` (the 8 brand presets), `dstory theme my-story warm-print` (re-theme a project), `dstory upgrade my-story` (bring a project's runtime up to date), `dstory recipes` (the cookbook), `dstory --help`.
 
 **Upgrading dstory upgrades your projects.** A project keeps its own copy of
 `story.js` and `story.css`. After `pip install -U dstory`, the next
@@ -1013,6 +1123,7 @@ dstory/
 │   ├── bundle.py       # bundle() — inline CSS/JS/images/data; --vendor for offline
 │   ├── vet.py          # vet() — 5-dimension report (Playwright optional)
 │   ├── receipts.py     # where each claim's figure sits in the text (the receipt links)
+│   ├── markdown.py     # a story written as Markdown: story.md → the story build() takes, and back
 │   ├── figure.py       # a matplotlib figure or an SVG/PNG file as a scene: save, clean, restyle, inline
 │   ├── runtime/        # injected at bundle time: data panel, explorer, Listen, receipts
 │   ├── prep.py         # pandas helpers + compute_claim() (vetter-aligned)
@@ -1025,6 +1136,7 @@ dstory/
 ├── docs/gallery/       # live cookbook gallery: every recipe as a real story (GitHub Pages)
 ├── docs/stories/       # live stories on public data, one `dstory draft` command each
 ├── docs/figures/       # a matplotlib figure as a scene: the script, the drawings, the story in three themes
+├── docs/markdown/      # a story written as Markdown: the file, the story, and what dstory answers
 ├── tests/              # pytest; browser e2e (kind × mode matrix included) skips without Chromium
 └── pyproject.toml
 ```

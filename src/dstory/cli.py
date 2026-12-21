@@ -297,16 +297,23 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
                    "rows and arithmetic behind each claim.")
 @click.option("--no-vet", is_flag=True, help="Skip vetting the drafted story.")
 @click.option("--no-browser", is_flag=True, help="Vet with static checks only.")
+@click.option("--markdown", "as_markdown", is_flag=True,
+              help="Write the draft as a story.md to edit by hand, with its figures "
+                   "written as {=...} so they follow the data, and build it. Leaves "
+                   "out the animated opener.")
 @click.option("--overwrite", is_flag=True, help="Allow writing into an existing directory.")
 def draft(data_file: str, out: str | None, title: str | None, theme: str | None, mode: str,
           audience: str, source: str | None, max_scenes: int, vendor: bool, no_opener: bool,
           compare: str, no_receipts: bool, no_vet: bool, no_browser: bool,
-          overwrite: bool) -> None:
+          as_markdown: bool, overwrite: bool) -> None:
     """Draft a vetted story straight from a data file (CSV, TSV, JSON, Parquet, Excel).
 
     Picks the charts, writes headlines and alt text from the data, bundles one
     self-contained HTML and vets it, with no configuration. The project it
     writes is a normal dstory project: edit data.json and re-run `dstory bundle`.
+
+    With --markdown the draft is a story.md instead: prose with a chart block
+    per scene. Edit it and run `dstory build <folder>/story.md`.
     """
     try:
         import pandas as pd
@@ -316,7 +323,7 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
         sys.exit(1)
     from .api import build
     from .draft import draft as draft_df
-    opener = not no_opener
+    opener = not no_opener and not as_markdown    # a story.md holds recipe charts for now
 
     path = Path(data_file)
     reader = _READERS.get(path.suffix.lower())
@@ -354,19 +361,110 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
         sys.exit(1)
     console.print(d.explain(), markup=False, highlight=False)
 
+    story_md = None
     try:
-        result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=not no_vet,
-                       browser=False if no_browser else None, overwrite=True,
-                       receipts=not no_receipts)
+        if as_markdown:
+            from .markdown import to_markdown
+            written = to_markdown(d.story, d.scenes)
+            story_md = written.save(target)
+            console.print(f"[green]{CHECK}[/green] Wrote {escape(str(story_md))} and "
+                          f"{len(written.files)} table{'s' if len(written.files) != 1 else ''} "
+                          f"in {escape(str(target / 'data'))}", soft_wrap=True)
+            for note in written.notes:
+                console.print(f"  {escape(note)}", soft_wrap=True, highlight=False)
+            result = build(story_md, target / "story", vendor=vendor, vet=not no_vet,
+                           browser=False if no_browser else None, receipts=not no_receipts)
+        else:
+            result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=not no_vet,
+                           browser=False if no_browser else None, overwrite=True,
+                           receipts=not no_receipts)
     except (FileNotFoundError, ValueError) as e:
-        console.print(f"[red]{CROSS} Build failed:[/red] {escape(str(e))}")
+        console.print(f"[red]{CROSS} Build failed:[/red] {escape(str(e))}", soft_wrap=True)
         sys.exit(1)
-    console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.html))} ({result.bundle.size_bytes/1024:.1f} KB)")
+    console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.html))} ({result.bundle.size_bytes/1024:.1f} KB)",
+                  soft_wrap=True)
     if result.report is not None and not _print_report(result.report, result.html.name):
         sys.exit(1)
+    if story_md is not None:
+        console.print(f"  Edit {escape(str(story_md))}, then: dstory build {escape(str(story_md))}",
+                      soft_wrap=True)
+        if not vendor:
+            _say_if_it_needs_the_network(result.bundle, f"dstory build {story_md} --vendor")
+        return
     console.print(f"  Edit {escape(str(target / 'data.json'))}, then: dstory bundle {escape(str(target))}")
     if not vendor:
         _say_if_it_needs_the_network(result.bundle, f"dstory bundle {target} --vendor")
+
+
+@cli.command()
+@click.argument("story_md", type=click.Path(exists=True))
+@click.option("--out", "-o", "out", default=None,
+              help="Project directory to write (default: a folder named after the file).")
+@click.option("--vendor", is_flag=True,
+              help="Inline the chart libraries, so the file works with no network.")
+@click.option("--no-receipts", is_flag=True,
+              help="Leave the numbers as plain text: no link to the rows behind each one.")
+@click.option("--no-vet", is_flag=True, help="Skip vetting the story.")
+@click.option("--no-browser", is_flag=True, help="Vet with static checks only.")
+def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_vet: bool,
+          no_browser: bool) -> None:
+    """Build a story written in Markdown: one file in, one HTML out.
+
+    STORY_MD holds front matter (title, theme, data), a `## Heading` per scene,
+    a `::: chart <recipe>` block for its chart, and {=...} wherever the text
+    states a number: dstory works the number out from the data, so it cannot
+    drift from it. The project it writes is a normal dstory project.
+
+    Given a folder, it builds the story.md in it: what `dstory draft
+    --markdown` writes.
+    """
+    from .api import build as build_story
+    from .markdown import MarkdownError
+
+    source = Path(story_md)
+    if source.is_dir():
+        if (source / "story.md").is_file():
+            source = source / "story.md"
+        else:
+            if (source / "data.json").is_file():      # a project, typed where its story.md goes
+                console.print(f"[red]{CROSS}[/red] {escape(str(source))} is a dstory project, "
+                              "not a story written in Markdown. To build it: "
+                              f"dstory bundle {escape(str(source))}", soft_wrap=True)
+            else:
+                console.print(f"[red]{CROSS}[/red] There is no story.md in "
+                              f"{escape(str(source))}. dstory build takes a story written in "
+                              "Markdown: dstory build <file>.md", soft_wrap=True)
+            sys.exit(1)
+    if source.suffix.lower() not in (".md", ".markdown"):
+        console.print(f"[red]{CROSS}[/red] dstory build takes a story written in Markdown "
+                      f"(.md); {escape(source.name)} is not one. For a data file: "
+                      f"dstory draft {escape(source.name)}", soft_wrap=True)
+        sys.exit(1)
+    try:
+        result = build_story(source, Path(out) if out else None, vendor=vendor, vet=not no_vet,
+                             browser=False if no_browser else None, receipts=not no_receipts)
+    except MarkdownError as e:
+        console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True, highlight=False)
+        sys.exit(1)
+    except (FileNotFoundError, ValueError) as e:
+        console.print(f"[red]{CROSS} Build failed:[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(1)
+    for note in result.notes:
+        console.print(escape(note), soft_wrap=True, highlight=False)
+    count = len(result.numbers)
+    if count:
+        console.print(f"[green]{CHECK}[/green] {count} number{'s' if count != 1 else ''} in "
+                      f"the text written from the data", highlight=False)
+    console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.html))} "
+                  f"({result.bundle.size_bytes/1024:.1f} KB)", soft_wrap=True)
+    for w in result.bundle.warnings:       # an option a recipe does not read, a library not fetched
+        console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}", soft_wrap=True)
+    if result.report is not None and not _print_report(result.report, result.html.name):
+        sys.exit(1)
+    console.print(f"  Edit {escape(str(source))}, then: dstory build {escape(str(source))}",
+                  soft_wrap=True)
+    if not vendor:
+        _say_if_it_needs_the_network(result.bundle, f"dstory build {source} --vendor")
 
 
 @cli.command()

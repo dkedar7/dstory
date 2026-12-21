@@ -106,6 +106,20 @@ def recipe_columns(name: str) -> dict[str, str]:
     return out
 
 
+_OPTION_RE = re.compile(r"\b(?:cfg|config)\.([A-Za-z_]\w*)")
+
+
+def recipe_options(name: str) -> list[str]:
+    """Every key a recipe reads from `scene.config`, its column keys included,
+    in the order its script reads them: what a scene may set, and what a
+    mistyped option is checked against."""
+    out: list[str] = []
+    for key in _OPTION_RE.findall(_read_recipe_source(name)):
+        if key not in out:
+            out.append(key)
+    return out
+
+
 def recipe_optional_columns(name: str) -> set[str]:
     """The column keys of `recipe_columns` a recipe can draw without."""
     return set(_OPTIONAL_COLUMNS.get(name, ()))

@@ -30,16 +30,53 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
     root = Path(__file__).resolve().parents[1]
     changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
-    readme = (root / "README.md").read_text(encoding="utf-8")
-    for page in ("stories", "figures", "compare", "agent"):
+    # Read as a reader does: a note may be wrapped over two lines.
+    readme = " ".join((root / "README.md").read_text(encoding="utf-8").split())
+    for page in ("stories", "figures", "compare", "agent", "markdown"):
         url = f"dkedar7.github.io/dstory/{page}/"
         assert url in readme
         waiting = url in unreleased
-        # Read as a reader does: the note may be wrapped over two lines.
-        has_note = "from the next release" in " ".join(readme.split())
-        assert has_note is waiting, (
-            f"README: say that {url} is on the site from the next release" if waiting
+        # The note belongs to the link it follows: what comes after the link,
+        # up to the next one.
+        notes = ["from the next release" in readme[at + len(url):at + len(url) + 400].split("](")[0]
+                 for at in range(len(readme)) if readme.startswith(url, at)]
+        assert all(notes) if waiting else not any(notes), (
+            f"README: say that {url} is on the site from the next release, right after "
+            "each link to it" if waiting
             else f"README: {url} is released; remove the 'from the next release' notes")
+
+
+def test_docs_say_markdown_authoring_is_unreleased_until_it_ships():
+    """#78, milestone 1: the README and the docs home describe `dstory build
+    story.md` while it is on main and not on PyPI. Each section must carry a
+    "coming in 0.18" note until 0.18, and lose it in the release commit. With
+    0.18 the README also stops listing "the story is a Markdown document"
+    among the things only Closeread does."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 18)
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    # The section holds a story whose scenes start with "## ", so it ends at
+    # the next section by name.
+    assert "\n## The cookbook" in readme.split("## Write the story in Markdown", 1)[1]
+    section = readme.split("## Write the story in Markdown", 1)[1].split("\n## The cookbook", 1)[0]
+    home = (root / "docs" / "index.html").read_text(encoding="utf-8")
+    part = home.split('<h2 id="markdown">', 1)[1].split("<h2 ", 1)[0]
+    for name, text in (("README.md", section), ("docs/index.html", part)):
+        for word in ("dstory build story.md", "{=value(", "::: chart", "--markdown"):
+            assert word in text, f"{name}: {word} is not documented"
+        has_note = "coming in 0.18" in text.lower()
+        assert has_note is not released, (
+            f"{name}: remove the 'coming in 0.18' note now that 0.18 is out" if released
+            else f"{name}: documents Markdown authoring without saying it is not on PyPI yet")
+    only_closeread = "the story is a Markdown document" in " ".join(readme.split())
+    assert only_closeread is not released, (
+        "README, 'Side by side with Closeread': with 0.18 a dstory story can be a Markdown "
+        "document too; rebuild docs/compare and update the sentence" if released
+        else "README: the Closeread comparison describes the released version; leave it")
 
 
 def test_docs_say_receipts_are_unreleased_until_they_ship():

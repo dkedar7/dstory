@@ -5,6 +5,54 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **Write the story in Markdown** (#78, milestone 1). `dstory build story.md`,
+  or `dstory.build("story.md")`, builds a vetted story from one file: front
+  matter (`title`, `theme`, `data`, `source` and the other meta fields), a
+  `##` heading per scene, a `::: chart <recipe> ...` block for its chart, and
+  `{=...}` wherever the text states a number.
+  - `{=value(...)}`, `pct`, `pp`, `ratio`, `share`, `max` and `min` work the
+    number out from the data file, write it into the sentence and register
+    the claim with its `from`. The author types no statistic: the bundle and
+    the vetter work each one out again, a reader can click it to see the rows
+    behind it, and it changes when the data does. A format
+    (`{=pct(...):.0f}%`) writes the bare figure; the words typed around it are
+    still checked. `rank=source` says a number is the largest of all sources
+    (`place=2` the second), and the build stops when that stops being true.
+  - A chart block takes any of the ten cookbook recipes, with the recipe's
+    columns and options as `key=value`, `where` to keep rows, `order=`, and a
+    long table for `slope-chart` and `range-dots` (`x= y= start= end=`). The
+    alt text is written from the chart and the headline unless the block has
+    an `alt:` line. With `bar-steps`, each paragraph is a scroll step and
+    spotlights the bar it names.
+  - A mistake is reported with the file and the line, with the nearest match
+    and what there is to choose from, and nothing is written:
+    `story.md, line 12: 'share' is not a column of 'uk-electricity'. Did you
+    mean 'share_pct'?` A sentence the data contradicts is reported the same
+    way. So are an option the recipe does not read (`fromat=`), and a
+    `theme:`, `mode:` or `audience:` that is not one of the choices.
+  - `dstory draft sales.csv --markdown` writes `sales/story.md` and, in
+    `sales/data/`, the tables its charts draw, with every figure the draft
+    states already a `{=...}`, and builds it; `dstory build sales` builds it
+    again after an edit. `Draft.to_markdown(path)` writes the same from
+    Python. A story.md holds text and cookbook charts for now, so this draft
+    leaves out the animated opener.
+  - A CSV, TSV or JSON data file is read without pandas (`tables.read_rows`),
+    with the separator, a decimal comma and the encoding handled as
+    `dstory draft` handles them. `cookbook.recipe_options(name)` lists the
+    options a recipe reads.
+  - The project `dstory build` writes is an ordinary one (`data.json`, scene
+    scripts, theme). `build()` returns `notes` (what was assumed about the
+    data files) and `numbers` (each `{=...}`, its line and what it wrote). A
+    folder that exists and is not a dstory project is not written into unless
+    it is named with `--out`.
+  - Gallery: https://dkedar7.github.io/dstory/markdown/ shows a 29-line
+    story.md on UK electricity data next to the story it builds, what the
+    file says after one cell of the data changes, and what `dstory build`
+    answers to five mistakes (`scripts/build_markdown_example.py`; a test
+    holds every answer on the page to what dstory says today).
+
 ## [0.17.0] - 2026-12-21
 
 ### Added
