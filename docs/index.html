@@ -267,7 +267,7 @@ API and never will be: recipes are starting points, not abstractions.</p>
 dstory scene my-story scene-growth --from line-reveal <span class="c-com"># copy one in, wired and ready</span></code></pre>
 
 <h2 id="figure">Bring your own figure</h2>
-<p><em>Coming in 0.17.</em> You may already have the chart: a matplotlib figure in a notebook, a
+<p><em>New in 0.17.</em> You may already have the chart: a matplotlib figure in a notebook, a
 seaborn grid, an SVG from R, a PNG from a colleague. A scene can show it. Pass the figure as the
 scene&rsquo;s <code>"figure"</code>:</p>
 <pre><code>import matplotlib.pyplot as plt
@@ -428,7 +428,7 @@ note. The <a href="evidence/index.html">vetter benchmark</a> shows which planted
 catches.</p>
 
 <h3 id="receipts">Receipts: click a number, see where it comes from</h3>
-<p><em>Coming in 0.17.</em> The figure each claim with a <code>from</code> states (&ldquo;31 points&rdquo;,
+<p><em>New in 0.17.</em> The figure each claim with a <code>from</code> states (&ldquo;31 points&rdquo;,
 &ldquo;99.9%&rdquo;, &ldquo;halved&rdquo;) is a small dotted link in the story. Click it, or tab to
 it and press Enter, and a panel shows the sentence, the numbers and the rows they came from, the
 arithmetic, and the result recomputed in the reader&rsquo;s browser:</p>
@@ -453,7 +453,7 @@ with a dotted underline.</p>
 <h2 id="agents">Use dstory from an AI assistant</h2>
 <p><em>New in 0.14. The authoring tools (<code>get_story</code>, <code>add_scene</code>,
 <code>update_scene</code>, <code>remove_scene</code>, <code>set_claim</code>,
-<code>set_meta</code>) are coming in 0.17.</em></p>
+<code>set_meta</code>) are new in 0.17.</em></p>
 <p><code>dstory mcp</code> serves dstory to Claude Code, Claude Desktop, Cursor or
 any other MCP client. The assistant drafts a story from your file, adds and edits
 scenes, registers each number the text states as a claim worked out from the data,
@@ -501,7 +501,7 @@ so CI can read it too.</p>
 <code>build(..., vendor=True)</code>) downloads the CDN runtime libraries (d3, scrollama,
 Motion) and puts them in the file, so the charts work with <strong>no network</strong>: on a
 plane, behind a proxy, in ten years. Adds about 300&nbsp;KB.</p>
-<p><em>Coming in 0.17.</em> When a scene is <code>kind: "vizzu"</code>, Vizzu and its
+<p><em>New in 0.17.</em> When a scene is <code>kind: "vizzu"</code>, Vizzu and its
 WebAssembly are inlined too (about 615&nbsp;KB more), so the animated scene draws and morphs
 with Wi-Fi off, and <code>dstory draft --vendor</code> keeps its animated opener. A story
 with no Vizzu scene gets no Vizzu at all. The bundle lists what went in

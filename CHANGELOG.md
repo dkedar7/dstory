@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-21
+
 ### Added
 
 - **An assistant can author a story, not only draft one** (#21, milestone 2).
@@ -53,7 +55,7 @@ All notable changes to `dstory` are documented here. This project adheres to
   `dstory draft`. Both files are live on the page, next to what
   `scripts/build_compare.py` measured:
   - the author writes 63 lines (30 of them Python), or one command;
-  - the build takes 23 s, or 18 s with dstory's browser checks included
+  - the build takes 19 s, or 17 s with dstory's browser checks included
     (timed one after the other; the page shows each run);
   - as one file it is 1,490 KB (`embed-resources: true`) or 472 KB
     (`--vendor`). With no network both draw all three charts. The Closeread
@@ -71,8 +73,7 @@ All notable changes to `dstory` are documented here. This project adheres to
   its one-file build fetches nothing. The Closeread document is in the
   repository (`docs/compare/closeread/britain-quit-coal.qmd`) and shown on
   the page, so anyone can check that it is a fair one. Live at
-  [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/)
-  from the next release.
+  [dkedar7.github.io/dstory/compare](https://dkedar7.github.io/dstory/compare/).
 - `dstory draft` and `dstory bundle` say when the file they wrote needs the
   network. Without `--vendor` a story is one file whose charts load their
   libraries from a CDN, so opened with no network it shows the text and no
@@ -149,8 +150,7 @@ All notable changes to `dstory` are documented here. This project adheres to
     without `ax=`).
   - Live example: [dkedar7.github.io/dstory/figures](https://dkedar7.github.io/dstory/figures/),
     one script on Our World in Data's UK electricity series, with the figures
-    as matplotlib drew them and the story in three themes. On the site from
-    the next release.
+    as matplotlib drew them and the story in three themes.
   - The vetter benchmark has a fifth story (one with a figure) and 8 new
     cases: 4 blocked, 3 noted and 1 missed. Three of them need a browser to
     see: a scene script that never shows the figure (blocked), a wide figure
