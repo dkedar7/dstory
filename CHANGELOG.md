@@ -53,6 +53,20 @@ All notable changes to `dstory` are documented here. This project adheres to
     answers to five mistakes (`scripts/build_markdown_example.py`; a test
     holds every answer on the page to what dstory says today).
 
+### Fixed
+
+- **`small-multiples` wrote a panel's last value across its own line** (#102).
+  The value sat 7 px above the last point, reaching left, which is where a
+  line that falls into its last point runs. In the gallery's G7 inflation
+  story four of seven figures were struck out at 1280 px, and on a phone
+  "30.4" on Britain's gas panel could not be read; `dstory draft` wrote all
+  of them and the vetter passed them. The recipe now measures its own line
+  under the label: the value stays where it was when the line is clear of
+  it, and otherwise goes just under the end of the line, or above the
+  highest part of the line it covers when the zero rule or the series name
+  is in the way. A project gets the fix by copying the recipe again:
+  `dstory scene <project> <scene> --from small-multiples --force`.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

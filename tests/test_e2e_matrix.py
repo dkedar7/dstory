@@ -1016,6 +1016,85 @@ def test_small_multiples_keep_their_text_size(pw, tmp_path, mode, panels, width,
         assert got["inCard"] and got["onScreen"], got   # the whole chart is on the slide
 
 
+# ---- small multiples: the end value is never written across its own line (#102) ----
+#
+# The value sat 7 px above the last point, reaching left. A line that falls
+# into its last point runs through that spot: in the live G7 inflation story
+# four of seven figures were struck out at 1280 px, and on a phone "30.4" on
+# Britain's gas panel could not be read. The vetter passed all of it. The
+# combination: small-multiples x both modes x a11y extras x shared and
+# independent scales x a phone and a desktop, on the shapes that broke (a peak
+# and a fall, a wobble, an end near zero, a rise).
+
+G7 = {"Canada": [1.9, 0.7, 3.4, 6.8, 3.9, 2.4], "France": [1.3, 0.5, 2.1, 5.9, 5.7, 2.0],
+      "Germany": [1.4, 0.1, 3.1, 6.9, 5.9, 2.3], "Italy": [0.6, -0.1, 1.9, 8.2, 5.6, 1.0],
+      "Japan": [0.5, 0.0, -0.2, 2.5, 3.3, 2.7], "United Kingdom": [1.7, 1.0, 2.5, 7.9, 6.8, 3.3],
+      "United States": [1.8, 1.2, 4.7, 8.0, 4.1, 2.9], "Wobble": [5.0, 5.6, 4.8, 5.9, 3.9, 4.4]}
+
+END_LABELS_JS = r"""() => {
+  const svg = document.querySelector('[data-mount="scene-panels"] svg');
+  const vb = svg.viewBox.baseVal, out = [];
+  for (const g of svg.querySelectorAll(":scope > g")) {
+    const path = g.querySelector('path[fill="none"]'), label = g.querySelector("text.sm-end");
+    const dot = g.querySelector("circle"), rule = g.querySelector("line.sm-zero, line.sm-floor");
+    const name = [...g.querySelectorAll("text.annotation")].find(t => !t.getAttribute("text-anchor")
+      && !t.classList.contains("sm-zero-label"));
+    const b = label.getBBox(), n = name.getBBox();
+    // An 11 px figure fills the middle of its 14 px box.
+    const top = b.y + b.height * 0.18, bottom = b.y + b.height * 0.86;
+    let struck = 0;
+    for (let s = 0, len = path.getTotalLength(); s <= len; s += 1) {
+      const p = path.getPointAtLength(s);
+      if (p.x >= b.x - 1 && p.x <= b.x + b.width + 1 && p.y >= top - 1.2 && p.y <= bottom + 1.2) struck++;
+    }
+    const ruleY = +rule.getAttribute("y1"), m = g.transform.baseVal[0].matrix;
+    out.push({ name: name.textContent, says: label.textContent, struck,
+               onRule: ruleY > top && ruleY < bottom,
+               onName: !(b.y + b.height <= n.y || n.y + n.height <= b.y || b.x + b.width <= n.x || n.x + n.width <= b.x),
+               atTheEnd: Math.abs(b.x + b.width - +dot.getAttribute("cx")) <= 1.5,
+               inside: m.f + top >= 0 && m.f + bottom <= vb.height && m.e + b.x >= 0 });
+  }
+  return out;
+}"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("scale", ["shared", "independent"])
+@pytest.mark.parametrize("width, height", [(390, 844), (1280, 800)])
+def test_small_multiples_never_write_the_value_across_its_line(pw, tmp_path, mode, extras, scale,
+                                                              width, height):
+    rows = [{"year": 2019 + i, "country": c, "rate": v} for c, vs in G7.items() for i, v in enumerate(vs)]
+    config = {"x": "year", "series": "country", "y": "rate", "format": ".1f"}
+    if scale == "independent":
+        config["scale"] = "independent"
+    story = {"meta": {"title": "Panels", "mode": mode, "sources": [{"name": "Test data"}]},
+             "datasets": {"d": rows},
+             "scenes": [{"id": "scene-panels", "kind": "simple", "dataset": "d",
+                         "headline": "Every country but Japan peaked in 2022",
+                         "alt": "Small multiples of a rate by country.", "config": config}]}
+    html = build(story, tmp_path / "p", vendor=True, check_claims=False, a11y_extras=extras,
+                 scenes={"scene-panels": recipe_js("small-multiples", "scene-panels")}).html
+    page = pw.new_page(viewport={"width": width, "height": height})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith("file:") else r.abort())
+    page.goto(html.as_uri() + ("#slide-2" if mode == "slides" else ""), wait_until="load")
+    page.wait_for_selector('[data-mount="scene-panels"] svg text.sm-end', state="attached", timeout=15000)
+    if mode == "scroll":
+        page.evaluate("document.querySelector('[data-mount=\"scene-panels\"]').scrollIntoView()")
+    page.wait_for_timeout(900)
+    got = page.evaluate(END_LABELS_JS)
+    page.close()
+    assert not errors, errors
+    assert [g["name"] for g in got] == list(G7) and [g["says"] for g in got] == [
+        f"{vs[-1]:.1f}" for vs in G7.values()], got
+    for g in got:
+        assert g["struck"] == 0, g                      # the line does not run through the figure
+        assert not g["onRule"] and not g["onName"], g   # nor the rule, nor the series name
+        assert g["atTheEnd"] and g["inside"], g         # still at the end of its line, in the drawing
+
+
 # ---- receipts (#76): the figure a claim states is a link, in every scene kind ----
 
 def _operand(source, year):

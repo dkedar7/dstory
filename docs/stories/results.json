@@ -1,5 +1,5 @@
 {
-  "dstory": "0.16.1",
+  "dstory": "0.17.0",
   "browser": true,
   "stories": [
     {
@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 163.3,
-      "draft_seconds": 0.4,
-      "vet_seconds": 13.1,
+      "size_kb": 164.7,
+      "draft_seconds": 0.3,
+      "vet_seconds": 11.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -150,8 +150,8 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 146.3,
-      "draft_seconds": 0.5,
+      "size_kb": 147.7,
+      "draft_seconds": 0.4,
       "vet_seconds": 17.2,
       "vet": [
         {
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest shift of any country"
       ],
-      "size_kb": 162.1,
-      "draft_seconds": 0.5,
-      "vet_seconds": 11.4,
+      "size_kb": 163.5,
+      "draft_seconds": 0.4,
+      "vet_seconds": 11.7,
       "vet": [
         {
           "name": "Renders correctly",
