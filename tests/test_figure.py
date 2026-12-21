@@ -475,7 +475,9 @@ def test_vet_catches_a_figure_redrawn_after_the_bundle(tmp_path):
     bundle(p)
     assert said(static(p), "Data fidelity")[0] == []
     # Line ends rewritten by a checkout are not a change.
-    (p / "figures" / "trend.svg").write_bytes((p / "figures" / "trend.svg").read_bytes().replace(b"\n", b"\r\n"))
+    # (On a Windows checkout the sample already has them: start from "\n".)
+    unix = (p / "figures" / "trend.svg").read_bytes().replace(b"\r\n", b"\n")
+    (p / "figures" / "trend.svg").write_bytes(unix.replace(b"\n", b"\r\n"))
     assert said(static(p), "Data fidelity")[0] == []
 
 

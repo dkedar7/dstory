@@ -319,10 +319,13 @@ NEXT_DRIFT = ("Fix what `fidelity.failures` lists first (update_scene or set_cla
 
 
 def _read_story(p: Path) -> dict[str, Any]:
+    from .textio import NotUTF8, read_text
     try:
-        raw = json.loads((p / "data.json").read_text(encoding="utf-8"))
+        raw = json.loads(read_text(p / "data.json"))
     except json.JSONDecodeError as e:
         raise AgentError(f"{p / 'data.json'} is not valid JSON ({e}). Repair the file first.") from e
+    except NotUTF8 as e:
+        raise AgentError(str(e)) from e
     if not isinstance(raw, dict):
         raise AgentError(f"{p / 'data.json'} must hold a JSON object.")
     for key, kind, word in (("meta", dict, "an object"), ("scenes", list, "a list"),
@@ -407,9 +410,13 @@ def _schema_errors(raw: dict[str, Any], project: Path) -> list[dict[str, Any]]:
     for issue in story.validate_dataset_refs(own_renderer=_scene_scripts(project)):
         m = re.search(r"Scene '([^']+)'", issue)
         item = _err(f"scenes.{m.group(1)}" if m else "scenes", issue)
-        if "which is not in data.datasets" in issue:
+        if "which is not in data.datasets" in issue or " has no dataset. " in issue:
             item["field"] += ".dataset"
             item["datasets"] = sorted(raw.get("datasets") or {})
+        elif m and " has no series. " in issue:
+            item["field"] += ".series"
+        elif m and " has no frames. " in issue:
+            item["field"] += ".frames"
         out.append(item)
     return out
 

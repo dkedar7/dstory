@@ -211,6 +211,30 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **A Vizzu scene with nothing to draw built, passed the static vet and
+  showed an empty box** (#101). A `kind: "vizzu"` scene with no `frames`, no
+  `series` or no `dataset` is now refused by `build()`, `dstory bundle` and
+  the MCP tools, with what to write in data.json and the dataset's own
+  columns: `Scene 'scene-v' is kind 'vizzu' and has no frames. Add at least
+  one, for example "frames": [{"headline": "<what it shows>", "config":
+  {"channels": {"x": "month", "y": "value"}}}].` A scene drawn by a script of
+  its own needs only the dataset. `dstory vet --no-browser` fails a file
+  that was bundled before this check.
+- **`dstory bundle` refused a data.json saved with a byte-order mark, and a
+  file that was not UTF-8 got a codec error that named no file** (#96).
+  Windows PowerShell 5.1 writes a mark with `Set-Content -Encoding utf8` and
+  UTF-16 with `>`. data.json, scene scripts and stylesheets are now read as
+  UTF-8 with or without a mark, or as UTF-16 with its mark, by `bundle`,
+  `vet`, `scene`, `--theme` and the MCP tools, and bundle to the same bytes.
+  Anything else is refused by name: `my-story\data.json is not saved as
+  UTF-8 (byte 0xc9 at position 34). Save it as UTF-8 and run the command
+  again.`
+- **`dstory draft` refused a CSV saved by Excel as plain "CSV" or as
+  "Unicode Text"** (#96). A data file in Windows-1252 or in UTF-16 is now
+  read, and the command says so before the profile
+  (`Read sales.csv as Windows-1252: it is not UTF-8. If names with accents
+  look wrong, save the file as UTF-8.`); `draft_story` returns it in
+  `read_as`. A file that is none of these is refused with what to do.
 - **`dstory draft` wrote a story of wrong numbers from a file that is not
   comma-separated** (#97). A CSV with semicolons between fields and a comma
   in its numbers is what a spreadsheet exports in most of Europe. Its header

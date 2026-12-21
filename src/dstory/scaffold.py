@@ -370,7 +370,8 @@ def apply_theme(project: str | Path, brand: Brand | str, *, update_data: bool = 
     index.write_text(html, encoding="utf-8")
     data_path = project / "data.json"
     if update_data and data_path.exists():
-        data = json.loads(data_path.read_text(encoding="utf-8"))
+        from .textio import read_text
+        data = json.loads(read_text(data_path))
         data.setdefault("meta", {})["theme"] = slug
         data_path.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
     return slug

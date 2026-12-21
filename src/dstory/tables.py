@@ -132,29 +132,36 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
     as 1.2. `notes` says what was assumed, one sentence each, and is empty
     for a comma-separated file with decimal points.
 
+    The file may be UTF-8 (with or without a byte-order mark), UTF-16 with
+    its mark, or Windows-1252, which Excel's plain "CSV" writes (#96); the
+    last two are said in `notes`.
+
     Raises ValueError when the rows have more fields than the header line:
     pandas would take the extra field as an index and shift every column.
     """
     import pandas as pd
 
+    from .textio import table_encoding
+
     path = Path(path)
+    encoding, encoding_note = table_encoding(path)
     tsv = path.suffix.lower() == ".tsv"
     if tsv:
         sep = "\t"
     else:
         with path.open("rb") as f:
             head = f.read(1 << 16)
-        text = head.decode("utf-8-sig", errors="replace")
+        text = head.decode(encoding, errors="replace")
         if len(head) == 1 << 16:                 # the last line may be cut short
             text = text.rsplit("\n", 1)[0]
         sep = sniff_separator(text)
-    df = pd.read_csv(path, sep=sep)
+    df = pd.read_csv(path, sep=sep, encoding=encoding)
     if not isinstance(df.index, pd.RangeIndex):
         raise ValueError(
             f"the rows have more fields than the header line, which has {len(df.columns)}. "
             "A value that contains the separator must be in double quotes.")
 
-    notes = []
+    notes = [encoding_note] if encoding_note else []
     if sep != "," and not tsv:
         notes.append(f"Read {path.name} as separated by {_SEP_NAME[sep]}.")
 
@@ -172,7 +179,7 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
 
     # The file writes numbers with a decimal comma. Read it again as text: the
     # columns pandas already made numbers of have lost what they looked like.
-    raw = pd.read_csv(path, sep=sep, dtype=str)
+    raw = pd.read_csv(path, sep=sep, dtype=str, encoding=encoding)
     for col in comma:
         df[col] = pd.to_numeric(
             raw[col].map(lambda v: v if pd.isna(v) else from_decimal_comma(v.strip())),

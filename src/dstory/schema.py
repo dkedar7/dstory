@@ -294,6 +294,7 @@ class Story(BaseModel):
                         issues.append(f"Scene {s.id!r} {field} {missing} are not columns of "
                                       f"dataset {s.dataset!r} (it has {sorted(present)}).")
             issues.extend(_figure_issues(s))
+            issues.extend(vizzu_shape_issues(s, self.datasets, s.id in own_renderer))
             issues.extend(_vizzu_channel_issues(s))
             if s.id not in own_renderer:
                 issues.extend(_vizzu_series_issues(s, self.datasets)[0])
@@ -355,6 +356,53 @@ def _vizzu_channel_issues(scene: "Scene") -> list[str]:
                         f"{name!r}, which is not in the scene's series "
                         f"({', '.join(sorted(declared))})."
                     )
+    return issues
+
+
+def vizzu_shape_issues(scene: Any, datasets: dict[str, Any], own_script: bool = False
+                       ) -> list[str]:
+    """A Vizzu scene without what the runtime draws from (#101): no dataset,
+    no series or no frames. It used to build, pass the static vet and show an
+    empty box. Each message says what to write in data.json, with the
+    dataset's own columns where they are known. A scene drawn by a script of
+    its own needs only the dataset: without rows the runtime never calls it."""
+    get = (lambda k: scene.get(k)) if isinstance(scene, dict) else (lambda k: getattr(scene, k, None))
+    if get("kind") != "vizzu" or get("figure") is not None:
+        return []
+    who = f"Scene {get('id')!r} is kind 'vizzu' and has no"
+    dataset = get("dataset") if isinstance(get("dataset"), str) else None
+    issues: list[str] = []
+    if not dataset:
+        keys = sorted(k for k in datasets if isinstance(k, str)) if isinstance(datasets, dict) else []
+        issues.append(f"{who} dataset. A Vizzu chart is drawn from rows: set \"dataset\" to a "
+                      "key of data.datasets" + (f" ({', '.join(keys)})." if keys else "."))
+    if own_script:
+        return issues
+    rows = datasets.get(dataset) if dataset and isinstance(datasets, dict) else None
+    cols = dataset_columns(rows)
+    numeric = [c for c in cols
+               if all(isinstance(r.get(c), (int, float)) and not isinstance(r.get(c), bool)
+                      for r in rows if isinstance(r, dict) and r.get(c) is not None)]
+    declared = [sp.get("name") if isinstance(sp, dict) else getattr(sp, "name", None)
+                for sp in (get("series") or [])]
+    if not get("series"):
+        if cols:
+            entries = ", ".join(
+                '{"name": "%s", "type": "%s"}' % (c, "measure" if c in numeric else "dimension")
+                for c in cols[:6])
+            issues.append(f"{who} series. List the columns the chart draws, for example "
+                          f"\"series\": [{entries}].")
+        else:
+            issues.append(f"{who} series. List the columns the chart draws, as \"series\": "
+                          '[{"name": "<column>", "type": "dimension"}, '
+                          '{"name": "<column>", "type": "measure"}].')
+    if not get("frames"):
+        names = [n for n in declared if isinstance(n, str)] or cols
+        x = next((c for c in names if c not in numeric), "<a dimension>")
+        y = next((c for c in names if c in numeric), "<a measure>")
+        issues.append(f"{who} frames. Add at least one, for example \"frames\": "
+                      '[{"headline": "<what it shows>", "config": {"channels": '
+                      '{"x": "%s", "y": "%s"}}}].' % (x, y))
     return issues
 
 

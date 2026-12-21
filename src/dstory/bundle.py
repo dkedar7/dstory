@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Optional
 
 from .schema import Story
+from .textio import read_text
 
 
 @dataclass
@@ -107,7 +108,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         raise FileNotFoundError(f"data.json not found in {project}")
 
     if validate:
-        raw = json.loads(data_json.read_text(encoding="utf-8"))
+        raw = json.loads(read_text(data_json))
         story = Story.model_validate(raw)
         issues = story.validate_dataset_refs(own_renderer=_scene_scripts(project))
         if issues:
@@ -116,11 +117,11 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 + "\n  - ".join(issues)
             )
 
-    theme_notes = _sync_theme(project, json.loads(data_json.read_text(encoding="utf-8")))
+    theme_notes = _sync_theme(project, json.loads(read_text(data_json)))
     from .schema import unknown_key_hints
-    theme_notes = unknown_key_hints(json.loads(data_json.read_text(encoding="utf-8"))) + theme_notes
+    theme_notes = unknown_key_hints(json.loads(read_text(data_json))) + theme_notes
     from .schema import column_hints
-    theme_notes = column_hints(json.loads(data_json.read_text(encoding="utf-8")),
+    theme_notes = column_hints(json.loads(read_text(data_json)),
                                _scene_scripts(project)) + theme_notes
     if upgrade:
         from .scaffold import upgrade_runtime
@@ -128,7 +129,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
 
     if check_claims:
         from .vet import check_data_fidelity  # local import: vet is heavier
-        fidelity = check_data_fidelity("", json.loads(data_json.read_text(encoding="utf-8")))
+        fidelity = check_data_fidelity("", json.loads(read_text(data_json)))
         if not fidelity.passed:
             raise ClaimDriftError(
                 "Claims contradict their values (fix the text or the data, or pass "
@@ -136,7 +137,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 + "\n  - ".join(fidelity.issues)
             )
 
-    html = index.read_text(encoding="utf-8")
+    html = read_text(index)
     warnings: list[str] = list(theme_notes)
     if check_claims:
         from .vet import (DANGLING_CLAIM_NOTE, SCENELESS_CLAIMS_NOTE, UNACCOUNTED_NOTE,
@@ -145,7 +146,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                  SCENELESS_CLAIMS_NOTE, UNACCOUNTED_NOTE)
         warnings.extend(n for n in fidelity.notes if n.startswith(shown))
     from .vet import SCAFFOLD_TITLES
-    title = (json.loads(data_json.read_text(encoding="utf-8")).get("meta") or {}).get("title")
+    title = (json.loads(read_text(data_json)).get("meta") or {}).get("title")
     if isinstance(title, str) and title.strip().lower() in SCAFFOLD_TITLES:
         warnings.append(f"meta.title is still the scaffold default {title.strip()!r}; "
                         "set a real title in data.json (`dstory vet` fails until you do).")
@@ -200,7 +201,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     )
 
     # 3. Inject data.json on window.__STORY_DATA__ just before </head>
-    raw_data = json.loads(data_json.read_text(encoding="utf-8"))
+    raw_data = json.loads(read_text(data_json))
 
     # 3-pre. Inline a project-local hero image as a data URI so the bundle
     # stays self-contained (story.js reads meta.hero_image at runtime).
@@ -429,8 +430,8 @@ def _scene_scripts(project: Path) -> dict[str, Optional[str]]:
     folder = project / "scenes"
     for p in sorted(folder.glob("*.js")) if folder.is_dir() else []:
         try:
-            src = p.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            src = read_text(p)
+        except (OSError, ValueError):
             continue
         recipe = _RECIPE_HEADER_RE.search(src)
         for sid in _REGISTER_RE.findall(src):
@@ -555,12 +556,12 @@ def _safe_css(css: str) -> str:
 
 
 def _inline_style(p: Path) -> str:
-    return f'<style data-src="{p.name}">\n{_safe_css(p.read_text(encoding="utf-8"))}\n</style>'
+    return f'<style data-src="{p.name}">\n{_safe_css(read_text(p))}\n</style>'
 
 
 def _inline_script(p: Path, *, is_module: bool) -> str:
     type_attr = ' type="module"' if is_module else ""
-    return f'<script{type_attr}>\n{p.read_text(encoding="utf-8")}\n</script>'
+    return f'<script{type_attr}>\n{read_text(p)}\n</script>'
 
 
 _ASSET_SUFFIXES = {"stylesheet": (".css",), "script": (".js", ".mjs", ".cjs")}
