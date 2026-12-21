@@ -405,6 +405,30 @@ def _dip(values: list[float]) -> Optional[tuple[int, int, str]]:
     return other[0], other[-1], side
 
 
+# A row label that reads as a total: "Total", "Grand total", "All regions",
+# and what a spreadsheet writes in German, French, Spanish, Italian and Dutch.
+_TOTAL_RE = re.compile(r"^(?:all\b.*|overall|sum|(?:.*\W)?(?:sub)?totals?(?:\W.*)?|gesamt\w*|insgesamt|"
+                       r"summe|totale|totaal|suma)$", re.IGNORECASE)
+
+
+def _is_total(values: list[tuple[float, list[float]]], named: bool) -> bool:
+    """Whether a row is the sum of the others of its column, given (its value,
+    theirs) for each period. The arithmetic decides, within what rounding every
+    value can add up to. A name that says "total" is evidence; without one it
+    takes three periods in a row, since one sum can be a coincidence (3 = 1 + 2)."""
+    if not values or any(len(rest) < 2 for _, rest in values) or not any(v for v, _ in values):
+        return False
+    if not named and len(values) < 3:
+        return False
+    decimals = max(len(f"{abs(x):.6f}".rstrip("0").split(".")[1])
+                   for v, rest in values for x in (v, *rest))
+    for v, rest in values:
+        slack = 0.5 * 10.0 ** -decimals * (len(rest) + 1) + 1e-9 * abs(v)
+        if abs(v - sum(rest)) > (slack if named else min(slack, 0.005 * abs(v))):
+            return False
+    return True
+
+
 def _drift(v0: float, v1: float) -> str:
     return "rose" if v1 > v0 else "fell" if v1 < v0 else "held level"
 
@@ -431,6 +455,7 @@ class _Drafter:
         self.js: dict[str, str] = {}
         self.featured: set[str] = set()   # labels already headlined by a scene
         self.series_melt = False          # wide-by-series table melted to long
+        self.totals: set[Any] = set()     # columns of a melted table that sum the others
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
         self.daily = False                # time labels are calendar days
 
@@ -1267,6 +1292,43 @@ class _Drafter:
         }, [{L: lab, M: v} for lab, v in rows])
         self.reasons.append(f"scene-rank: bar-steps of {M} by {L}{trimmed} -- {why}")
 
+    # ----- totals (#98) -----
+
+    def _leave_out_totals(self, work, cats, M, T):
+        """`work` without the rows that add the others up: "Total" is not one
+        of the regions, cannot lead them, and counts them twice in a stack. In
+        a wide table a "Total" column stays, since the trend may follow it, and
+        `self.totals` keeps it out of the charts that compare the columns. There
+        the name has to say so: revenue is the sum of cost and profit, and
+        belongs in the comparison."""
+        for C in [p.name for p in cats]:
+            by = [T, C] if T is not None else [C]
+            sums = work.groupby(by)[M].sum()
+            per: dict[Any, dict[Any, float]] = {}
+            for key, v in sums.items():
+                when, lab = key if T is not None else (None, key)
+                per.setdefault(when, {})[lab] = float(v)
+            for lab in list(work[C].dropna().unique()):
+                named = bool(_TOTAL_RE.match(str(lab).strip()))
+                found = [(vals[lab], [v for k, v in vals.items() if k != lab])
+                         for vals in per.values() if lab in vals]
+                others = work[C].nunique() - 1
+                if (named or not self.series_melt) and _is_total(found, named):
+                    if self.series_melt:
+                        self.totals.add(lab)
+                        self.reasons.append(f"(left out) {lab!r}: it is the sum of the other "
+                                            f"{others} columns, so only the trend uses it")
+                    else:
+                        work = work[work[C] != lab]
+                        self.reasons.append(f"(left out) {C} {str(lab)!r}: it is the sum of the "
+                                            f"other {others}"
+                                            + (f" in every {T}" if T is not None else ""))
+                    break
+                if named and others >= 2:
+                    self.reasons.append(f"(note) {C} {str(lab)!r} is not the sum of the others, "
+                                        "so it is charted as one of them")
+        return work
+
     # ----- rules -----
 
     def _plan(self, df, prof) -> None:
@@ -1304,6 +1366,7 @@ class _Drafter:
         work = df.dropna(subset=[M]).copy()
         work[M] = pd.to_numeric(work[M], errors="coerce")
         work = work.dropna(subset=[M])
+        work = self._leave_out_totals(work, cats, M, T.name if T is not None else None)
         # A rate or percent (4.0 -> 6.0 unemployment) is compared in points:
         # "rose 50%" for 2 points is the percent-of-a-percent headline (#67).
         top = float(work[M].abs().max()) if len(work) else 0.0
@@ -1384,6 +1447,8 @@ class _Drafter:
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "
                                             "periods.")
+                if self.totals:              # the trend may be the total; its parts are compared
+                    wide = wide.drop(columns=list(self.totals))
                 # 2. one panel per category, unless the opener already split them
                 if any(sc["id"] == "scene-opener" for sc in self.scene_list):
                     self.reasons.append("(skipped) small-multiples: the opener already "

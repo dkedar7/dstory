@@ -66,6 +66,17 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`dstory draft` ranked a "Total" row as one of the categories** (#98). A
+  report exported with its totals row was drafted as "Total leads on sales",
+  with the total as the tallest bar beside its own parts; over time, the
+  stack counted every region twice. A row that is the sum of the others is
+  now left out, and the draft says so:
+  `(left out) region 'Total': it is the sum of the other 4`. The arithmetic
+  decides, within rounding. A row named Total that does not add up stays,
+  with a note, and a row with any other name ("World") is left out only when
+  it is the sum in at least three periods. In a wide table the trend still
+  follows the Total column, and the charts that compare the columns leave it
+  out.
 - **The vetter measured a label on a bar or a circle against the chart's
   background** (#95). White text on a dark bar was reported at 1.00:1 and
   failed the story, where a reader sees 11.4:1; dark text on a dark bar
