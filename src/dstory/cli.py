@@ -357,7 +357,11 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
                      max_scenes=max_scenes, source=source, opener=opener,
                      compare=compare)
     except (ValueError, TypeError) as e:
-        console.print(f"[red]{CROSS} Draft failed:[/red] {escape(str(e))}")
+        said = str(e)
+        if said.startswith("The table "):          # here the table is a file with a name
+            said = path.name + said.removeprefix("The table")
+        console.print(f"[red]{CROSS} Draft failed:[/red] {escape(said)}", soft_wrap=True,
+                      highlight=False)
         sys.exit(1)
     console.print(d.explain(), markup=False, highlight=False)
 

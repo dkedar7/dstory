@@ -197,7 +197,7 @@ def test_meta_fields_and_theme_validation():
 def test_rejects_non_dataframe_and_no_measures():
     with pytest.raises(TypeError):
         draft({"a": [1]}, title="t")
-    with pytest.raises(ValueError, match="no numeric measure"):
+    with pytest.raises(ValueError, match="The table has no numeric measure"):
         draft(pd.DataFrame({"a": ["x", "y"], "b": ["p", "q"]}), title="t")
 
 

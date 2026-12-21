@@ -172,6 +172,21 @@ def test_overdraw_not_flagged_when_stacked_grouped_or_lines(channels, geometry):
     assert check_vizzu_overdraw(_qs(channels, geometry)) == []
 
 
+def test_a_treemap_is_not_overdrawn():
+    """With both axes off and a size, Vizzu tiles the rectangles (#94: the
+    morph showcase's treemap failed the vetter). An axis that a frame does not
+    name is still on from the frame before, and is no treemap."""
+    treemap = {"x": None, "y": None, "size": "value", "color": "variable", "label": "variable"}
+    assert check_vizzu_overdraw(_qs(treemap)) == []
+    story = _qs({"x": ["month", "variable"], "y": "value", "color": "variable"})
+    frames = story["scenes"][0]["frames"]
+    frames.append({"headline": "t", "config": {"channels": treemap, "geometry": "rectangle"}})
+    assert check_vizzu_overdraw(story) == []
+    frames[1]["config"]["channels"] = {"size": "value", "color": "variable"}
+    assert len(check_vizzu_overdraw(story)) == 1
+    assert len(check_vizzu_overdraw(_qs({"x": None, "y": None, "color": "variable"}))) == 1
+
+
 def test_colour_by_category_is_not_overdraw():
     data = {"datasets": {"m": [{"region": "N", "group": "A", "v": 1}, {"region": "S", "group": "B", "v": 2}]},
             "scenes": [{"id": "g", "kind": "vizzu", "dataset": "m",

@@ -213,8 +213,12 @@ def draft(
     pd = _require_pandas()
     if not isinstance(df, pd.DataFrame):
         raise TypeError(f"draft() takes a pandas DataFrame, got {type(df).__name__}.")
-    if df.empty:
-        raise ValueError("draft() got an empty DataFrame.")
+    if not len(df.columns):
+        raise ValueError("The table is empty: it has no columns and no rows.")
+    if not len(df):
+        names = [str(c) for c in df.columns]
+        shown = ", ".join(names[:6]) + (f" and {len(names) - 6} more" if len(names) > 6 else "")
+        raise ValueError(f"The table has column names ({shown}) and no rows.")
     for sep, name in ((";", "semicolons"), ("\t", "tabs")):
         # pd.read_csv(path) on a file that is not comma-separated: one column
         # named "country;tonnes", or several that each hold a piece of the header.
@@ -401,6 +405,32 @@ def _dip(values: list[float]) -> Optional[tuple[int, int, str]]:
     return other[0], other[-1], side
 
 
+# A row label that reads as a total: "Total", "Grand total", "All regions",
+# and what a spreadsheet writes in German, French, Spanish, Italian and Dutch.
+_TOTAL_RE = re.compile(r"^(?:all\b.*|overall|sum|(?:.*\W)?(?:sub)?totals?(?:\W.*)?|gesamt\w*|insgesamt|"
+                       r"summe|totale|totaal|suma)$", re.IGNORECASE)
+
+
+def _totals_in(table, named: set[Any]) -> list[Any]:
+    """The columns of `table` (one row per period) that are the sum of the
+    others in every period they have a value. The arithmetic decides, within
+    what rounding every value can add up to. A name that says "total" (`named`)
+    is evidence; without one it takes three periods, since one sum can be a
+    coincidence (3 = 1 + 2)."""
+    here = table.notna()
+    count = here.sum(axis=1)
+    decimals = next((d for d in range(6)
+                     if float((table - table.round(d)).abs().max().max()) < 1e-7), 6)
+    gap = (2 * table).sub(table.sum(axis=1), axis=0).abs()      # value - (sum - value)
+    slack = (table.abs() * 1e-9).add(0.5 * 10.0 ** -decimals * count, axis=0)
+    tight = slack.clip(upper=table.abs() * 0.005)
+    enough = ~here.mul(count < 3, axis=0).any()                 # at least two others, always
+    real = here.any() & (table.fillna(0) != 0).any()
+    loose_ok = ((gap <= slack) | ~here).all() & enough & real
+    tight_ok = ((gap <= tight) | ~here).all() & enough & real & (here.sum() >= 3)
+    return [c for c in table.columns if (loose_ok[c] if c in named else tight_ok[c])]
+
+
 def _drift(v0: float, v1: float) -> str:
     return "rose" if v1 > v0 else "fell" if v1 < v0 else "held level"
 
@@ -427,6 +457,7 @@ class _Drafter:
         self.js: dict[str, str] = {}
         self.featured: set[str] = set()   # labels already headlined by a scene
         self.series_melt = False          # wide-by-series table melted to long
+        self.totals: set[Any] = set()     # columns of a melted table that sum the others
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
         self.daily = False                # time labels are calendar days
 
@@ -1263,6 +1294,40 @@ class _Drafter:
         }, [{L: lab, M: v} for lab, v in rows])
         self.reasons.append(f"scene-rank: bar-steps of {M} by {L}{trimmed} -- {why}")
 
+    # ----- totals (#98) -----
+
+    def _leave_out_totals(self, work, cats, M, T):
+        """`work` without the rows that add the others up: "Total" is not one
+        of the regions, cannot lead them, and counts them twice in a stack. In
+        a wide table a "Total" column stays, since the trend may follow it, and
+        `self.totals` keeps it out of the charts that compare the columns. There
+        the name has to say so: revenue is the sum of cost and profit, and
+        belongs in the comparison."""
+        for C in [p.name for p in cats]:
+            if T is not None:
+                table = work.groupby([T, C], observed=True)[M].sum().unstack(C)
+            else:
+                table = work.groupby(C, observed=True)[M].sum().to_frame().T
+            others = table.shape[1] - 1
+            if others < 2:
+                continue
+            named = {c for c in table.columns if _TOTAL_RE.match(str(c).strip())}
+            found = [c for c in _totals_in(table, named) if c in named or not self.series_melt]
+            for lab in found[:1]:
+                if self.series_melt:
+                    self.totals.add(lab)
+                    self.reasons.append(f"(left out) {str(lab)!r}: it is the sum of the other "
+                                        f"{others} columns, so only the trend uses it")
+                else:
+                    work = work[work[C] != lab]
+                    self.reasons.append(f"(left out) {C} {str(lab)!r}: it is the sum of the "
+                                        f"other {others}"
+                                        + (f" in every {T}" if T is not None else ""))
+            if not found:
+                self.reasons += [f"(note) {C} {str(c)!r} is not the sum of the others, so it is "
+                                 "charted as one of them" for c in sorted(named, key=str)]
+        return work
+
     # ----- rules -----
 
     def _plan(self, df, prof) -> None:
@@ -1272,7 +1337,19 @@ class _Drafter:
         measures = [p.name for p in prof if p.role == "measure"]
         cats = [p for p in prof if p.role == "categorical"]
         if not measures:
-            raise ValueError("draft() found no numeric measure column to chart. "
+            if len(df) == 1:
+                raise ValueError("The table has one row. A story needs at least two values "
+                                 "to compare.")
+            # Numbers, and the same one in every row: not a formatting problem.
+            same = [p.name for p in prof if p.role == "constant"
+                    and pd.api.types.is_numeric_dtype(df[p.name]) and df[p.name].notna().any()]
+            if same:
+                said = " and ".join(
+                    f"{name} is {df[name].dropna().iloc[0]:.10g} in every row"
+                    + ("" if df[name].notna().all() else " that has a value") for name in same[:3])
+                raise ValueError(f"There is nothing to compare: {said}. A chart needs a column "
+                                 "of numbers that differ from row to row.")
+            raise ValueError("The table has no numeric measure column to chart. "
                              f"Columns: {', '.join(p.describe() for p in prof)}")
         M = "value" if "value" in measures else measures[0]
         if len(measures) > 1:
@@ -1288,6 +1365,7 @@ class _Drafter:
         work = df.dropna(subset=[M]).copy()
         work[M] = pd.to_numeric(work[M], errors="coerce")
         work = work.dropna(subset=[M])
+        work = self._leave_out_totals(work, cats, M, T.name if T is not None else None)
         # A rate or percent (4.0 -> 6.0 unemployment) is compared in points:
         # "rose 50%" for 2 points is the percent-of-a-percent headline (#67).
         top = float(work[M].abs().max()) if len(work) else 0.0
@@ -1368,6 +1446,8 @@ class _Drafter:
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "
                                             "periods.")
+                if self.totals:              # the trend may be the total; its parts are compared
+                    wide = wide.drop(columns=list(self.totals))
                 # 2. one panel per category, unless the opener already split them
                 if any(sc["id"] == "scene-opener" for sc in self.scene_list):
                     self.reasons.append("(skipped) small-multiples: the opener already "

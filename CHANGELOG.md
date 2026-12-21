@@ -53,8 +53,47 @@ All notable changes to `dstory` are documented here. This project adheres to
     answers to five mistakes (`scripts/build_markdown_example.py`; a test
     holds every answer on the page to what dstory says today).
 
+### Changed
+
+- `dstory draft` says what is wrong with a table it cannot draft, in the
+  terms of the file (#100): `sales.csv has column names (region, sales) and
+  no rows.`, `sales.csv has one row. A story needs at least two values to
+  compare.`, and `There is nothing to compare: sales is 5 in every row.` The
+  first said "draft() got an empty DataFrame", the other two that there is
+  "no numeric measure column", which sent the reader looking for a
+  formatting problem. `dstory.draft()` and the MCP `draft_story` say the
+  same of "the table".
+
 ### Fixed
 
+- **`dstory draft` ranked a "Total" row as one of the categories** (#98). A
+  report exported with its totals row was drafted as "Total leads on sales",
+  with the total as the tallest bar beside its own parts; over time, the
+  stack counted every region twice. A row that is the sum of the others is
+  now left out, and the draft says so:
+  `(left out) region 'Total': it is the sum of the other 4`. The arithmetic
+  decides, within rounding. A row named Total that does not add up stays,
+  with a note, and a row with any other name ("World") is left out only when
+  it is the sum in at least three periods. In a wide table the trend still
+  follows the Total column, and the charts that compare the columns leave it
+  out.
+- **The vetter measured a label on a bar or a circle against the chart's
+  background** (#95). White text on a dark bar was reported at 1.00:1 and
+  failed the story, where a reader sees 11.4:1; dark text on a dark bar
+  passed. Each chart label is now measured against what is painted under it:
+  the shapes drawn before it, with their opacity, blended over the
+  background. The worst quarter of the label decides, so a name that
+  overflows its bubble is caught, and a data point behind one letter is not.
+  The message says which it was
+  (`has contrast 1.53:1 against the bar it is drawn on`). No verdict on the
+  30 stories in the docs changes other than the live demo's, where the
+  labels it now names are the ones a reader cannot read. The benchmark gains
+  a dark label on a dark bar, which passed before: 61 of 64 caught (95%).
+- The vetter failed a Vizzu treemap (#94): a frame with both axes off and a
+  `size` was reported as rectangles that "overdraw each other", where Vizzu
+  tiles them. The morph showcase failed for this. A test now runs the vetter
+  over every story in the docs, in a browser too; the live demo, bundled with
+  0.5.1, is the one page that does not pass yet.
 - **`small-multiples` wrote a panel's last value across its own line** (#102).
   The value sat 7 px above the last point, reaching left, which is where a
   line that falls into its last point runs. In the gallery's G7 inflation

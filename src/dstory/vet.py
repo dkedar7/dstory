@@ -2032,6 +2032,10 @@ def check_vizzu_overdraw(data: dict[str, Any]) -> list[str]:
     colour values the taller mark covers the shorter ones. Flag a frame only
     when the scene's own data proves the overlap (some x key carries more
     than one colour value), so colour-by-category charts stay clean.
+
+    With no axis at all and a `size`, Vizzu tiles the rectangles: a treemap,
+    where nothing covers anything (#94). A channel a frame does not name keeps
+    what the frame before gave it, so the axes are followed through the scene.
     """
     from .schema import vizzu_channel_series
     issues: list[str] = []
@@ -2042,11 +2046,16 @@ def check_vizzu_overdraw(data: dict[str, Any]) -> list[str]:
         rows = datasets.get(scene.get("dataset")) or []
         if not isinstance(rows, list) or not rows:
             continue
+        axes: dict[str, Any] = {}
         for i, frame in enumerate(scene.get("frames") or []):
             config = (frame or {}).get("config") or {}
+            ch = config.get("channels") or {}
+            axes.update({k: ch[k] for k in ("x", "y", "size") if k in ch})
             if config.get("geometry") not in _OVERDRAW_GEOMETRIES:
                 continue
-            ch = config.get("channels") or {}
+            if vizzu_channel_series(axes.get("size")) and not (
+                    vizzu_channel_series(axes.get("x")) or vizzu_channel_series(axes.get("y"))):
+                continue
             if config.get("coordSystem") not in (None, "cartesian"):
                 continue
             x_set = set(vizzu_channel_series(ch.get("x")))
@@ -2799,11 +2808,13 @@ SHORTENED_AUDIT_JS = r"""
 
 # The HTML contrast sample never looked inside a chart, so a theme that drew
 # lines and labels #FFFF00 on a white card passed (#56). This reads every
-# SVG text and every stroked line in a chart against the nearest opaque
-# background behind the chart. Marks drawn in --ink-faint or --rule are
-# de-emphasised context on purpose and are skipped, as are marks faded
-# below half opacity. Returns [[scene id, "text"|"line", label, ratio,
-# large], ...], the worst of each kind per scene.
+# stroked line in a chart against the nearest opaque background behind the
+# chart, and every SVG text against what is painted under it: the bar or
+# circle it is drawn on, or that background (#95). Marks drawn in --ink-faint
+# or --rule are de-emphasised context on purpose and are skipped, as are marks
+# faded below half opacity. Returns [[scene id, "text"|"line", label, ratio,
+# large, the shape under the text or ""], ...], the worst of each kind per
+# scene.
 _SVG_COLOUR_JS = r"""
   const cv = document.createElement('canvas'); cv.width = cv.height = 1;
   const cx = cv.getContext('2d', { willReadFrequently: true });
@@ -2854,6 +2865,66 @@ _SVG_COLOUR_JS = r"""
 """
 
 SVG_CONTRAST_AUDIT_JS = "(() => {" + _SVG_COLOUR_JS + r"""
+  // The colour of a fill: a gradient counts as the average of its stops, and
+  // a pattern as nothing painted.
+  const paint = (svg, fill) => {
+    const m = /^url\(["']?#([^"')]+)["']?\)/.exec(fill || '');
+    if (!m) return rgba(fill);
+    let g = svg.querySelector('#' + CSS.escape(m[1]));
+    for (let i = 0; g && i < 4 && !g.querySelector('stop'); i++) {
+      const href = g.getAttribute('href') || g.getAttribute('xlink:href') || '';
+      g = href[0] === '#' ? svg.querySelector('#' + CSS.escape(href.slice(1))) : null;
+    }
+    const stops = g ? [...g.querySelectorAll('stop')].map(s => {
+      const cs = getComputedStyle(s), c = rgba(cs.stopColor);
+      return c && [c[0], c[1], c[2], c[3] * +cs.stopOpacity];
+    }).filter(Boolean) : [];
+    if (!stops.length) return null;
+    return [0, 1, 2, 3].map(i => stops.reduce((n, c) => n + c[i], 0) / stops.length);
+  };
+  // The filled shapes of a drawing, in the order they are painted.
+  const shapesOf = svg => {
+    const found = [];
+    for (const el of svg.querySelectorAll('rect, circle, ellipse, path, polygon')) {
+      if (el.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const c = paint(svg, cs.fill), a = c ? c[3] * +cs.fillOpacity * opacity(el, svg) : 0;
+      const box = el.getBoundingClientRect(), ctm = el.getScreenCTM();
+      if (a < 0.02 || !ctm || !(box.width > 0 && box.height > 0)) continue;
+      found.push({ el, c, a, box, inv: ctm.inverse() });
+    }
+    return found;
+  };
+  // What a label is read against, sampled over its box: at each point the
+  // shapes painted before it, blended over the background. The worst quarter
+  // of the label decides, so one that overflows a short bar is caught and a
+  // data point behind one letter is not. A label with a halo (its own opaque
+  // stroke, painted first) is read against the halo.
+  const against = (m, c, svg, shapes, bg) => {
+    const cs = getComputedStyle(m), halo = rgba(cs.stroke);
+    if (halo && halo[3] > 0.9 && +cs.strokeOpacity > 0.9 && parseFloat(cs.strokeWidth) >= 2
+        && cs.paintOrder.startsWith('stroke')) return [ratio(c, halo), ''];
+    const box = m.getBoundingClientRect(), ctm = m.getScreenCTM(), b = m.getBBox();
+    const near = shapes.filter(s => (s.el.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING)
+      && s.box.left < box.right && s.box.right > box.left && s.box.top < box.bottom && s.box.bottom > box.top);
+    if (!near.length || !ctm || !(b.width > 0 && b.height > 0)) return [ratio(c, bg), ''];
+    const seen = [];
+    for (const fy of [0.3, 0.5, 0.7]) for (let i = 0; i < 12; i++) {
+      const p = svg.createSVGPoint();
+      p.x = b.x + b.width * (i + 0.5) / 12; p.y = b.y + b.height * fy;
+      const at = p.matrixTransform(ctm);
+      let under = bg, on = '';
+      for (const s of near) {
+        if (!s.el.isPointInFill(at.matrixTransform(s.inv))) continue;
+        under = [0, 1, 2].map(k => s.c[k] * s.a + under[k] * (1 - s.a));
+        if (s.a >= 0.1) on = s.el.tagName.toLowerCase();
+      }
+      seen.push([ratio(c, under), on]);
+    }
+    seen.sort((x, y) => x[0] - y[0]);
+    return seen[Math.floor(seen.length / 4)];
+  };
   const out = [];
   for (const g of document.querySelectorAll('[data-mount]')) {
     const sid = g.getAttribute('data-mount');
@@ -2865,6 +2936,7 @@ SVG_CONTRAST_AUDIT_JS = "(() => {" + _SVG_COLOUR_JS + r"""
       if (!(shown.width > 0 && shown.height > 0)) continue;
       const bg = ownBg(svg) || bgOf(svg.parentElement);
       const marks = svg.querySelectorAll('text, path, polyline');
+      const shapes = shapesOf(svg);
       for (const m of marks) {
         if (m.closest('defs, clipPath, mask, marker, pattern, symbol, .domain')) continue;
         const cs = getComputedStyle(m);
@@ -2876,11 +2948,12 @@ SVG_CONTRAST_AUDIT_JS = "(() => {" + _SVG_COLOUR_JS + r"""
         if (!c || c[3] < 0.5) continue;
         if (opacity(m, svg) * +(isText ? cs.fillOpacity : cs.strokeOpacity) < 0.5) continue;
         if (skip.includes(c.slice(0, 3).join(','))) continue;
-        const r = ratio(c, bg), size = parseFloat(cs.fontSize) || 0;
+        const [r, on] = isText ? against(m, c, svg, shapes, bg) : [ratio(c, bg), ''];
+        const size = parseFloat(cs.fontSize) || 0;
         const large = isText && (size >= 24 || (size >= 18.66 && +cs.fontWeight >= 700));
         const kind = isText ? 'text' : 'line';
         const label = isText ? (m.textContent || '').trim().slice(0, 24) : cs.stroke;
-        if (!worst[kind] || r < worst[kind][3]) worst[kind] = [sid, kind, label, r, large];
+        if (!worst[kind] || r < worst[kind][3]) worst[kind] = [sid, kind, label, r, large, on];
       }
     }
     for (const k of ['line', 'text']) if (worst[k]) out.push(worst[k]);
@@ -2895,8 +2968,8 @@ SVG_CONTRAST_AUDIT_JS = "(() => {" + _SVG_COLOUR_JS + r"""
 # colour is fine at full opacity and that opacity brings under the line: its
 # own, its fill-opacity and every ancestor's inside the SVG, blended with the
 # background as a screen does. Text whose colour fails on its own is the
-# check above's business, and so is text set on a bar (its colour does not
-# pass against the chart background to begin with).
+# check above's business, and so is light text set on a dark bar (its colour
+# does not pass against the chart background to begin with).
 #
 # A label on its way in must not be read half-way, and one that has not
 # started must not be missed, so the audit first waits for entrances to end,
@@ -3585,14 +3658,19 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 except Exception as e:
                     svg_samples = []
                     extra_notes.append(f"chart contrast check skipped — {e}")
-                for sid, kind, label, ratio, large in svg_samples:
+                for sid, kind, label, ratio, large, on in svg_samples:
                     what = (f'the chart label "{label}"' if kind == "text"
                             else f"a data line ({label})")
-                    msg = (f"scene {sid!r}: {what} has contrast {ratio:.2f}:1 against the chart "
-                           "background")
+                    under = {"": "the chart background", "rect": "the bar it is drawn on",
+                             "circle": "the circle it is drawn on"}.get(
+                                 on, "the shape it is drawn on")
+                    msg = f"scene {sid!r}: {what} has contrast {ratio:.2f}:1 against {under}"
                     if ratio < 3.0:
                         extras.append(msg + " (needs at least 3:1, WCAG 1.4.11) — readers can "
-                                      "barely see it. Pick a darker colour or another theme.")
+                                      "barely see it. " +
+                                      ("Give the label a colour that stands out from it, or "
+                                       "move the label off it." if on
+                                       else "Pick a darker colour or another theme."))
                     elif kind == "text" and not large and ratio < 4.5:
                         extra_notes.append(msg + " (small text should reach 4.5:1).")
                 try:
