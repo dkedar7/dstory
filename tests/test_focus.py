@@ -219,9 +219,18 @@ def test_mcp_add_scene_makes_a_focus_scene(project):
 
 # ---------------------------------------------------------------- matplotlib
 
-def test_build_with_a_matplotlib_figure(tmp_path):
+@pytest.fixture
+def plt():
+    """pyplot on the Agg backend: no window, on any system."""
+    matplotlib = pytest.importorskip("matplotlib")
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as pyplot
+    yield pyplot
+    pyplot.close("all")
+
+
+def test_build_with_a_matplotlib_figure(tmp_path, plt):
     """gid= on an artist is the name a step uses, in both drawings."""
-    plt = pytest.importorskip("matplotlib.pyplot")
     from matplotlib.patches import Rectangle
     fig, ax = plt.subplots(figsize=(7, 4))
     ax.plot([2000, 2012, 2024], [30, 39, 1], gid="coal")
@@ -282,12 +291,10 @@ def test_in_a_browser_the_vetter_sees_what_the_camera_misses(tmp_path, change, s
     assert any(said in i and "focus scene 'z' step 1" in i for i in issues_), issues_
 
 
-def test_the_readme_example_runs_as_written(tmp_path, monkeypatch):
+def test_the_readme_example_runs_as_written(tmp_path, monkeypatch, plt):
     """The first code block of the README's focus section, run in an empty
     folder: it writes a story that vets, in ten lines."""
-    pytest.importorskip("matplotlib")
     import re
-    monkeypatch.setenv("MPLBACKEND", "Agg")
     readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
     section = readme.split("## Focus scenes: a camera over a picture", 1)[1]
     code = re.search(r"```python\n(.*?)```", section, re.S).group(1)
