@@ -1,0 +1,725 @@
+{
+  "meta": {
+    "title": "Britain's power, up close",
+    "subtitle": "",
+    "deck": "",
+    "author": "",
+    "published": "2026-12-22",
+    "theme": "warm-print",
+    "audience": "general-public",
+    "mode": "scroll",
+    "sources": [
+      {
+        "name": "Our World in Data, from Ember and the Energy Institute",
+        "url": "https://ourworldindata.org/grapher/share-elec-by-source"
+      }
+    ],
+    "lang": "en",
+    "dir": "ltr",
+    "description": ""
+  },
+  "claims": [
+    {
+      "id": "c-coal",
+      "text": "Coal's share fell 38.5 percentage points between 2012 and 2024",
+      "value": -38.5,
+      "unit": "pp",
+      "scene": "mix",
+      "from": {
+        "op": "pp",
+        "after": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Coal",
+            "year": 2024
+          }
+        },
+        "before": {
+          "sum": "share_pct",
+          "where": {
+            "source": "Coal",
+            "year": 2012
+          }
+        }
+      }
+    }
+  ],
+  "scenes": [
+    {
+      "id": "mix",
+      "kind": "focus",
+      "headline": "Twenty-five years of Britain's electricity",
+      "commentary": "Five sources made almost all of it. As you scroll, the chart comes closer to the years that changed it.",
+      "source_line": "Source: Our World in Data, from Ember and the Energy Institute.",
+      "dataset": "shares",
+      "alt": "Line chart of the shares of UK electricity from gas, coal, nuclear, wind and solar, 2000 to 2024. Coal rises to 39% in 2012, then falls to almost nothing. Wind passes coal in 2016 and reaches 29% in 2024, close to gas.",
+      "figure": {
+        "src": "figures/mix.svg",
+        "narrow": "figures/mix.narrow.svg"
+      },
+      "width": "default",
+      "chrome": true,
+      "steps": [
+        {
+          "headline": "In 2012 coal made 39.2% of Britain's electricity",
+          "commentary": "More than gas, for the last time.",
+          "zoom_to": "#coal-peak",
+          "highlight": "#coal"
+        },
+        {
+          "headline": "In 2016 wind passed coal",
+          "commentary": "Wind made 11.0%, coal 9.0%.",
+          "zoom_to": "#crossing",
+          "highlight": [
+            "#coal",
+            "#wind"
+          ]
+        },
+        {
+          "headline": "By 2024 coal was down to 0.7%",
+          "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that September.",
+          "zoom_to": "#coal-end",
+          "highlight": "#coal"
+        },
+        {
+          "headline": "Coal's share fell 38.5 percentage points between 2012 and 2024",
+          "commentary": "Wind took its place: at 29.3% it is close behind gas, at 30.4%.",
+          "scale": 1,
+          "highlight": [
+            "#wind",
+            "#gas"
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": {
+    "shares": [
+      {
+        "year": 2000,
+        "source": "Coal",
+        "share_pct": 31.8
+      },
+      {
+        "year": 2000,
+        "source": "Gas",
+        "share_pct": 39.3
+      },
+      {
+        "year": 2000,
+        "source": "Nuclear",
+        "share_pct": 22.6
+      },
+      {
+        "year": 2000,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2000,
+        "source": "Wind",
+        "share_pct": 0.2
+      },
+      {
+        "year": 2001,
+        "source": "Coal",
+        "share_pct": 34.2
+      },
+      {
+        "year": 2001,
+        "source": "Gas",
+        "share_pct": 36.9
+      },
+      {
+        "year": 2001,
+        "source": "Nuclear",
+        "share_pct": 23.4
+      },
+      {
+        "year": 2001,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2001,
+        "source": "Wind",
+        "share_pct": 0.2
+      },
+      {
+        "year": 2002,
+        "source": "Coal",
+        "share_pct": 32.1
+      },
+      {
+        "year": 2002,
+        "source": "Gas",
+        "share_pct": 39.3
+      },
+      {
+        "year": 2002,
+        "source": "Nuclear",
+        "share_pct": 22.7
+      },
+      {
+        "year": 2002,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2002,
+        "source": "Wind",
+        "share_pct": 0.3
+      },
+      {
+        "year": 2003,
+        "source": "Coal",
+        "share_pct": 34.8
+      },
+      {
+        "year": 2003,
+        "source": "Gas",
+        "share_pct": 37.4
+      },
+      {
+        "year": 2003,
+        "source": "Nuclear",
+        "share_pct": 22.3
+      },
+      {
+        "year": 2003,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2003,
+        "source": "Wind",
+        "share_pct": 0.3
+      },
+      {
+        "year": 2004,
+        "source": "Coal",
+        "share_pct": 33.5
+      },
+      {
+        "year": 2004,
+        "source": "Gas",
+        "share_pct": 39.9
+      },
+      {
+        "year": 2004,
+        "source": "Nuclear",
+        "share_pct": 20.3
+      },
+      {
+        "year": 2004,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2004,
+        "source": "Wind",
+        "share_pct": 0.5
+      },
+      {
+        "year": 2005,
+        "source": "Coal",
+        "share_pct": 33.8
+      },
+      {
+        "year": 2005,
+        "source": "Gas",
+        "share_pct": 38.3
+      },
+      {
+        "year": 2005,
+        "source": "Nuclear",
+        "share_pct": 20.5
+      },
+      {
+        "year": 2005,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2005,
+        "source": "Wind",
+        "share_pct": 0.7
+      },
+      {
+        "year": 2006,
+        "source": "Coal",
+        "share_pct": 37.5
+      },
+      {
+        "year": 2006,
+        "source": "Gas",
+        "share_pct": 35.4
+      },
+      {
+        "year": 2006,
+        "source": "Nuclear",
+        "share_pct": 19.0
+      },
+      {
+        "year": 2006,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2006,
+        "source": "Wind",
+        "share_pct": 1.1
+      },
+      {
+        "year": 2007,
+        "source": "Coal",
+        "share_pct": 34.3
+      },
+      {
+        "year": 2007,
+        "source": "Gas",
+        "share_pct": 41.8
+      },
+      {
+        "year": 2007,
+        "source": "Nuclear",
+        "share_pct": 15.9
+      },
+      {
+        "year": 2007,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2007,
+        "source": "Wind",
+        "share_pct": 1.3
+      },
+      {
+        "year": 2008,
+        "source": "Coal",
+        "share_pct": 32.0
+      },
+      {
+        "year": 2008,
+        "source": "Gas",
+        "share_pct": 45.3
+      },
+      {
+        "year": 2008,
+        "source": "Nuclear",
+        "share_pct": 13.5
+      },
+      {
+        "year": 2008,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2008,
+        "source": "Wind",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2009,
+        "source": "Coal",
+        "share_pct": 27.3
+      },
+      {
+        "year": 2009,
+        "source": "Gas",
+        "share_pct": 44.2
+      },
+      {
+        "year": 2009,
+        "source": "Nuclear",
+        "share_pct": 18.3
+      },
+      {
+        "year": 2009,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2009,
+        "source": "Wind",
+        "share_pct": 2.5
+      },
+      {
+        "year": 2010,
+        "source": "Coal",
+        "share_pct": 28.2
+      },
+      {
+        "year": 2010,
+        "source": "Gas",
+        "share_pct": 46.0
+      },
+      {
+        "year": 2010,
+        "source": "Nuclear",
+        "share_pct": 16.3
+      },
+      {
+        "year": 2010,
+        "source": "Solar",
+        "share_pct": 0.0
+      },
+      {
+        "year": 2010,
+        "source": "Wind",
+        "share_pct": 2.7
+      },
+      {
+        "year": 2011,
+        "source": "Coal",
+        "share_pct": 29.5
+      },
+      {
+        "year": 2011,
+        "source": "Gas",
+        "share_pct": 39.8
+      },
+      {
+        "year": 2011,
+        "source": "Nuclear",
+        "share_pct": 18.7
+      },
+      {
+        "year": 2011,
+        "source": "Solar",
+        "share_pct": 0.1
+      },
+      {
+        "year": 2011,
+        "source": "Wind",
+        "share_pct": 4.3
+      },
+      {
+        "year": 2012,
+        "source": "Coal",
+        "share_pct": 39.2
+      },
+      {
+        "year": 2012,
+        "source": "Gas",
+        "share_pct": 27.5
+      },
+      {
+        "year": 2012,
+        "source": "Nuclear",
+        "share_pct": 19.4
+      },
+      {
+        "year": 2012,
+        "source": "Solar",
+        "share_pct": 0.4
+      },
+      {
+        "year": 2012,
+        "source": "Wind",
+        "share_pct": 5.5
+      },
+      {
+        "year": 2013,
+        "source": "Coal",
+        "share_pct": 36.4
+      },
+      {
+        "year": 2013,
+        "source": "Gas",
+        "share_pct": 26.8
+      },
+      {
+        "year": 2013,
+        "source": "Nuclear",
+        "share_pct": 19.7
+      },
+      {
+        "year": 2013,
+        "source": "Solar",
+        "share_pct": 0.6
+      },
+      {
+        "year": 2013,
+        "source": "Wind",
+        "share_pct": 7.9
+      },
+      {
+        "year": 2014,
+        "source": "Coal",
+        "share_pct": 29.6
+      },
+      {
+        "year": 2014,
+        "source": "Gas",
+        "share_pct": 29.8
+      },
+      {
+        "year": 2014,
+        "source": "Nuclear",
+        "share_pct": 18.9
+      },
+      {
+        "year": 2014,
+        "source": "Solar",
+        "share_pct": 1.2
+      },
+      {
+        "year": 2014,
+        "source": "Wind",
+        "share_pct": 9.5
+      },
+      {
+        "year": 2015,
+        "source": "Coal",
+        "share_pct": 22.4
+      },
+      {
+        "year": 2015,
+        "source": "Gas",
+        "share_pct": 29.5
+      },
+      {
+        "year": 2015,
+        "source": "Nuclear",
+        "share_pct": 20.8
+      },
+      {
+        "year": 2015,
+        "source": "Solar",
+        "share_pct": 2.2
+      },
+      {
+        "year": 2015,
+        "source": "Wind",
+        "share_pct": 11.9
+      },
+      {
+        "year": 2016,
+        "source": "Coal",
+        "share_pct": 9.0
+      },
+      {
+        "year": 2016,
+        "source": "Gas",
+        "share_pct": 42.2
+      },
+      {
+        "year": 2016,
+        "source": "Nuclear",
+        "share_pct": 21.1
+      },
+      {
+        "year": 2016,
+        "source": "Solar",
+        "share_pct": 3.1
+      },
+      {
+        "year": 2016,
+        "source": "Wind",
+        "share_pct": 11.0
+      },
+      {
+        "year": 2017,
+        "source": "Coal",
+        "share_pct": 6.7
+      },
+      {
+        "year": 2017,
+        "source": "Gas",
+        "share_pct": 40.4
+      },
+      {
+        "year": 2017,
+        "source": "Nuclear",
+        "share_pct": 20.8
+      },
+      {
+        "year": 2017,
+        "source": "Solar",
+        "share_pct": 3.4
+      },
+      {
+        "year": 2017,
+        "source": "Wind",
+        "share_pct": 14.7
+      },
+      {
+        "year": 2018,
+        "source": "Coal",
+        "share_pct": 5.0
+      },
+      {
+        "year": 2018,
+        "source": "Gas",
+        "share_pct": 39.4
+      },
+      {
+        "year": 2018,
+        "source": "Nuclear",
+        "share_pct": 19.5
+      },
+      {
+        "year": 2018,
+        "source": "Solar",
+        "share_pct": 3.8
+      },
+      {
+        "year": 2018,
+        "source": "Wind",
+        "share_pct": 17.1
+      },
+      {
+        "year": 2019,
+        "source": "Coal",
+        "share_pct": 2.1
+      },
+      {
+        "year": 2019,
+        "source": "Gas",
+        "share_pct": 40.7
+      },
+      {
+        "year": 2019,
+        "source": "Nuclear",
+        "share_pct": 17.2
+      },
+      {
+        "year": 2019,
+        "source": "Solar",
+        "share_pct": 3.8
+      },
+      {
+        "year": 2019,
+        "source": "Wind",
+        "share_pct": 19.5
+      },
+      {
+        "year": 2020,
+        "source": "Coal",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2020,
+        "source": "Gas",
+        "share_pct": 36.1
+      },
+      {
+        "year": 2020,
+        "source": "Nuclear",
+        "share_pct": 16.2
+      },
+      {
+        "year": 2020,
+        "source": "Solar",
+        "share_pct": 4.0
+      },
+      {
+        "year": 2020,
+        "source": "Wind",
+        "share_pct": 24.4
+      },
+      {
+        "year": 2021,
+        "source": "Coal",
+        "share_pct": 2.2
+      },
+      {
+        "year": 2021,
+        "source": "Gas",
+        "share_pct": 39.9
+      },
+      {
+        "year": 2021,
+        "source": "Nuclear",
+        "share_pct": 15.0
+      },
+      {
+        "year": 2021,
+        "source": "Solar",
+        "share_pct": 3.9
+      },
+      {
+        "year": 2021,
+        "source": "Wind",
+        "share_pct": 21.1
+      },
+      {
+        "year": 2022,
+        "source": "Coal",
+        "share_pct": 1.8
+      },
+      {
+        "year": 2022,
+        "source": "Gas",
+        "share_pct": 38.5
+      },
+      {
+        "year": 2022,
+        "source": "Nuclear",
+        "share_pct": 14.6
+      },
+      {
+        "year": 2022,
+        "source": "Solar",
+        "share_pct": 4.1
+      },
+      {
+        "year": 2022,
+        "source": "Wind",
+        "share_pct": 24.7
+      },
+      {
+        "year": 2023,
+        "source": "Coal",
+        "share_pct": 1.3
+      },
+      {
+        "year": 2023,
+        "source": "Gas",
+        "share_pct": 34.8
+      },
+      {
+        "year": 2023,
+        "source": "Nuclear",
+        "share_pct": 13.9
+      },
+      {
+        "year": 2023,
+        "source": "Solar",
+        "share_pct": 4.7
+      },
+      {
+        "year": 2023,
+        "source": "Wind",
+        "share_pct": 28.1
+      },
+      {
+        "year": 2024,
+        "source": "Coal",
+        "share_pct": 0.7
+      },
+      {
+        "year": 2024,
+        "source": "Gas",
+        "share_pct": 30.4
+      },
+      {
+        "year": 2024,
+        "source": "Nuclear",
+        "share_pct": 14.3
+      },
+      {
+        "year": 2024,
+        "source": "Solar",
+        "share_pct": 5.2
+      },
+      {
+        "year": 2024,
+        "source": "Wind",
+        "share_pct": 29.3
+      }
+    ]
+  }
+}

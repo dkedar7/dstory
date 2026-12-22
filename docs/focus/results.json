@@ -1,0 +1,197 @@
+{
+ "dstory": "0.17.0",
+ "vet": {
+  "passed": true,
+  "complete": true,
+  "dimensions": [
+   "Renders correctly",
+   "Data fidelity",
+   "Editorial integrity",
+   "Visual quality",
+   "Accessibility & ethics (static)"
+  ]
+ },
+ "steps": [
+  {
+   "headline": "In 2012 coal made 39.2% of Britain's electricity",
+   "commentary": "More than gas, for the last time.",
+   "zoom_to": "#coal-peak",
+   "highlight": "#coal"
+  },
+  {
+   "headline": "In 2016 wind passed coal",
+   "commentary": "Wind made 11.0%, coal 9.0%.",
+   "zoom_to": "#crossing",
+   "highlight": [
+    "#coal",
+    "#wind"
+   ]
+  },
+  {
+   "headline": "By 2024 coal was down to 0.7%",
+   "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that September.",
+   "zoom_to": "#coal-end",
+   "highlight": "#coal"
+  },
+  {
+   "headline": "Coal's share fell 38.5 percentage points between 2012 and 2024",
+   "commentary": "Wind took its place: at 29.3% it is close behind gas, at 30.4%.",
+   "scale": 1,
+   "highlight": [
+    "#wind",
+    "#gas"
+   ]
+  }
+ ],
+ "screens": [
+  {
+   "width": 1280,
+   "height": 800,
+   "steps": [
+    {
+     "scale": 2.7,
+     "frame": [
+      523,
+      298
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 3.9,
+     "frame": [
+      523,
+      298
+     ],
+     "zoom_in_view": 1
+    },
+    {
+     "scale": 4.4,
+     "frame": [
+      523,
+      298
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 1,
+     "frame": [
+      523,
+      298
+     ],
+     "zoom_in_view": null
+    }
+   ]
+  },
+  {
+   "width": 768,
+   "height": 1024,
+   "steps": [
+    {
+     "scale": 2.7,
+     "frame": [
+      273,
+      155
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 3.9,
+     "frame": [
+      273,
+      155
+     ],
+     "zoom_in_view": 1
+    },
+    {
+     "scale": 4.4,
+     "frame": [
+      273,
+      155
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 1,
+     "frame": [
+      273,
+      155
+     ],
+     "zoom_in_view": null
+    }
+   ]
+  },
+  {
+   "width": 390,
+   "height": 844,
+   "steps": [
+    {
+     "scale": 2.7,
+     "frame": [
+      293,
+      202
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 3.9,
+     "frame": [
+      293,
+      202
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 6.1,
+     "frame": [
+      293,
+      202
+     ],
+     "zoom_in_view": 1.0
+    },
+    {
+     "scale": 1,
+     "frame": [
+      293,
+      202
+     ],
+     "zoom_in_view": null
+    }
+   ]
+  }
+ ],
+ "mistakes": [
+  {
+   "what": "A part the chart does not have",
+   "step": 0,
+   "set": {
+    "highlight": "#cole"
+   },
+   "says": [
+    "Scene 'mix' step 1 highlight names '#cole', and the figure has no part with that id, so nothing is highlighted. Did you mean '#coal'? Re-run `dstory bundle` if the figure has it now."
+   ]
+  },
+  {
+   "what": "A scale that leaves the part out of view",
+   "step": 0,
+   "set": {
+    "scale": 12
+   },
+   "says": [
+    "viewport 1440x900: focus scene 'mix' step 1 zoom_to '#coal-peak': only 14% of it is in the frame, so the reader sees part of what the step is about. Lower the step's scale, or leave scale out and the camera fits the target."
+   ]
+  },
+  {
+   "what": "A highlight the camera is not on",
+   "step": 2,
+   "set": {
+    "highlight": "#gas"
+   },
+   "says": [
+    "viewport 1440x900: focus scene 'mix' step 3 highlight '#gas' is out of view: the camera is elsewhere at this step, so the reader sees nothing lit. Zoom to it, or highlight a part in view."
+   ]
+  }
+ ],
+ "lines": {
+  "script": 68
+ }
+}

@@ -32,7 +32,7 @@ def test_the_readme_says_when_a_gallery_page_is_not_on_the_site_yet():
     unreleased = changelog.split("## [Unreleased]", 1)[1].split("\n## [", 1)[0]
     # Read as a reader does: a note may be wrapped over two lines.
     readme = " ".join((root / "README.md").read_text(encoding="utf-8").split())
-    for page in ("stories", "figures", "compare", "agent", "markdown"):
+    for page in ("stories", "figures", "compare", "agent", "markdown", "focus"):
         url = f"dkedar7.github.io/dstory/{page}/"
         assert url in readme
         waiting = url in unreleased
@@ -167,3 +167,33 @@ def test_docs_say_the_authoring_tools_are_unreleased_until_they_ship():
         assert has_note is not released, (
             f"{name}: remove the 'coming in 0.17' note now that 0.17 is out" if released
             else f"{name}: documents the authoring tools without saying they are not on PyPI yet")
+
+
+def test_docs_say_focus_scenes_are_unreleased_until_they_ship():
+    """#79, milestone 1: the README and the docs home describe focus scenes
+    while they are on main and not on PyPI. Each section carries a "coming in
+    0.18" note until 0.18, and loses it in the release commit. With 0.18 the
+    README stops listing focus effects among the things only Closeread has,
+    and the comparison page is measured again."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 18)
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Focus scenes: a camera over a picture", 1)[1].split("\n## ", 1)[0]
+    home = (root / "docs" / "index.html").read_text(encoding="utf-8")
+    part = home.split('<h2 id="focus">', 1)[1].split("<h2 ", 1)[0]
+    for name, text in (("README.md", section), ("docs/index.html", part)):
+        for word in ('"kind"', "zoom_to", "pan_to", "highlight", "scale", "--kind focus"):
+            assert word.strip('"') in text, f"{name}: {word} is not documented"
+        has_note = "coming in 0.18" in text.lower()
+        assert has_note is not released, (
+            f"{name}: remove the 'coming in 0.18' note now that 0.18 is out" if released
+            else f"{name}: documents focus scenes without saying they are not on PyPI yet")
+    only_closeread = "there are focus effects" in " ".join(readme.split())
+    assert only_closeread is not released, (
+        "README, 'Side by side with Closeread': with 0.18 dstory has focus scenes too; rebuild "
+        "docs/compare and update the sentence" if released
+        else "README: the Closeread comparison describes the released version; leave it")

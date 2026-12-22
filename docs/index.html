@@ -115,6 +115,7 @@
     <div class="group">Authoring</div>
     <a class="item" href="#cookbook">The cookbook</a>
     <a class="item" href="#figure">Bring your own figure</a>
+    <a class="item" href="#focus">Focus scenes</a>
     <a class="item" href="#scenes">Scene kinds</a>
     <a class="item" href="#themes">Brand &amp; themes</a>
     <a class="item" href="#modes">Scroll vs. slides</a>
@@ -139,6 +140,7 @@
     <a class="item" href="compare/index.html">▶ Side by side with Closeread</a>
     <a class="item" href="agent/index.html">▶ A session with the MCP server</a>
     <a class="item" href="markdown/index.html">▶ A story written in Markdown</a>
+    <a class="item" href="focus/index.html">▶ A camera over your own chart</a>
     <a class="item" href="gallery/index.html">▶ Cookbook gallery</a>
     <a class="item" href="drafted/index.html">▶ Drafted from a CSV</a>
     <a class="item" href="themes/index.html">▶ Theme showcase</a>
@@ -361,6 +363,28 @@ restyle happens at bundle time. Altair and Plotly figures, and a different figur
 a scrolly scene, are not supported yet. matplotlib is not a dependency of dstory:
 <code>build()</code> uses the one you drew the figure with.</p>
 
+<h2 id="focus">Focus scenes: a camera over a picture</h2>
+<p class="unreleased">Coming in 0.18: this is on <code>main</code> and not on PyPI yet.</p>
+<p>A scene of kind <code>"focus"</code> holds one picture still beside its text and moves a camera
+over it as the reader scrolls. The picture is a figure of your own: a matplotlib chart, any SVG,
+or a photo. Each step can <code>zoom_to</code> a part, <code>pan_to</code> a point
+<code>[x, y]</code>, set a <code>scale</code> (1 is the whole picture, up to 12) and
+<code>highlight</code> parts, which dims the rest. A part is a CSS selector inside the SVG
+(<code>"#coal"</code>, the id matplotlib writes for <code>gid="coal"</code>) or a box
+<code>[x0, y0, x1, y1]</code> in fractions of the picture.</p>
+<pre><code>{"id": "mix", "kind": "focus", "figure": "figures/mix.svg", "headline": "...", "alt": "...",
+ "steps": [{"headline": "In 2016 wind passed coal", "zoom_to": "#crossing",
+            "highlight": ["#coal", "#wind"]},
+           {"headline": "Wind took coal's place", "scale": 1}]}</code></pre>
+<p>The camera stays where a step leaves it; <code>"scale": 1</code> shows the whole picture again.
+In slides mode each step is a slide, and with reduced motion the camera cuts instead of gliding.
+<code>dstory scene my-story map --kind focus --figure map.svg</code> starts one and lists the ids
+the picture has. The vetter checks every step on three screen widths: each part a step names is
+in the picture, the part it zooms to is in the frame, and each highlighted part can be seen.</p>
+<p class="more">→ <a href="focus/index.html">A camera over your own chart</a>: one matplotlib
+chart of Britain's electricity, four steps, what the camera shows on three screens, and what the
+vetter answers to three mistakes</p>
+
 <h2 id="scenes">Scene kinds</h2>
 <p>A story is a sequence of scenes in <code>data.json</code>; each declares its <code>kind</code>:</p>
 <table>
@@ -371,6 +395,7 @@ a scrolly scene, are not supported yet. matplotlib is not a dependency of dstory
   <tr><td><code>bleed</code></td><td>Full-viewport cinematic moment.</td></tr>
   <tr><td><code>pinned</code></td><td>Central object pinned for one scroll-section, transformed by scroll progress (<code>onProgress</code>).</td></tr>
   <tr><td><code>custom</code></td><td>Chrome-free; the renderer owns the entire <code>&lt;section&gt;</code>. Kinetic typography, embedded interactives, anything.</td></tr>
+  <tr><td><code>focus</code></td><td>Coming in 0.18. One picture of your own, sticky beside stepping text; each step moves a camera over it: zoom, pan, highlight. See <a href="#focus">Focus scenes</a>.</td></tr>
 </table>
 <p>Per scene: <code>width</code> (<code>narrow / default / wide / full</code>), <code>chrome: false</code>
 to drop the auto-generated headline/commentary elements, and <code>alt</code> for the
@@ -562,7 +587,9 @@ with the animated scene: save it, turn off Wi-Fi and open it.</p>
 <h2 id="cli-ref">CLI reference</h2>
 <table>
   <tr><td><code>dstory init</code></td><td>Scaffold a project — <code>--theme</code> (preset or TOML path), <code>--audience</code>, <code>--mode</code>, <code>--title</code>.</td></tr>
-  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
+  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). Coming in 0.18,
+<code>--kind focus --figure &lt;file&gt;</code> makes a <a href="#focus">focus scene</a> with two
+steps to start from and lists the parts of the picture a step can name. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
   <tr><td><code>dstory build</code></td><td>Coming in 0.18. A story written as Markdown → project and <code>dist/story.html</code>, vetted. <code>--out</code> for the project folder, <code>--vendor</code> for offline, <code>--no-vet</code>, <code>--no-browser</code>, <code>--no-receipts</code>. <code>dstory draft data.csv --markdown</code> writes a <code>story.md</code> to start from.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dstory: a camera over your own chart</title>
+<meta name="description" content="A focus scene moves a camera over one picture as the reader scrolls: zoom to a part, pan, and highlight. Here it is over a matplotlib chart of Britain's electricity, with what the vetter checks at every step.">
+<style>
+  :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, sans-serif; }
+  main { max-width: 76rem; margin: 0 auto; }
+  h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 0.75rem; max-width: 26ch; }
+  h2 { font-size: 1.4rem; line-height: 1.2; margin: 3rem 0 0.5rem; padding-top: 2rem;
+       border-top: 1px solid var(--line); }
+  p, li { color: #333; max-width: 72ch; }
+  a { color: inherit; }
+  code { font: 0.85em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  pre { background: #14110f; color: #f4efe6; padding: 0.9rem 1rem; border-radius: 6px;
+        overflow: auto; font-size: 0.8rem; line-height: 1.5; margin: 0.35rem 0 0;
+        white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { font-size: 1em; }
+  pre mark { background: #5b4a12; color: #fff3c4; border-radius: 2px; }
+  pre.says { background: #fbeeee; color: #6d1818; border: 1px solid #e0a8a8; }
+  pre.diff { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  pre.diff .del { color: #8a1f1f; }
+  pre.diff .add { color: #1d5c33; }
+  .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em;
+           color: var(--mute); margin: 0 0 0.5rem; }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.5rem;
+         margin-top: 1rem; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0, 1fr); } }
+  .frame { border: 1px solid #bbb3a6; border-radius: 8px; overflow: hidden; background: #fff;
+           height: 46rem; max-width: 100%; margin-top: 0.35rem; }
+  .frame iframe { width: 100%; height: 100%; border: 0; display: block; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; margin: 0.75rem 0 0; }
+  th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  th { font-weight: 600; color: var(--mute); font-size: 0.78rem; text-transform: uppercase;
+       letter-spacing: 0.04em; vertical-align: bottom; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td code { overflow-wrap: anywhere; }
+  .tag { font-size: 0.78rem; padding: 0.1rem 0.6rem; border-radius: 999px; border: 1px solid;
+         white-space: nowrap; }
+  .tag.no { color: #8a1f1f; border-color: #e0a8a8; background: #fbeeee; }
+  ol.cases { list-style: none; padding: 0; margin: 1rem 0 0; }
+  ol.cases > li { max-width: none; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+  .head { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; margin: 0 0 0.4rem; }
+  .head strong { font-size: 1.02rem; }
+  footer { margin: 4rem 0 0; color: var(--mute); font-size: 0.85rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>A camera over your own chart</h1>
+<p>A scene of kind <code>"focus"</code> holds one picture still beside its text and moves a
+camera over it as the reader scrolls: each step can zoom to a part of the picture, pan to a
+point, set how close the camera is, and highlight parts, which dims the rest. The picture is a
+figure of your own: a matplotlib chart, any SVG, or a photo. In slides mode each step is a
+slide. With reduced motion turned on, the camera cuts from one place to the next instead of
+gliding.</p>
+<p>The story beside the code is 4 steps over one matplotlib chart of Britain's
+electricity, 2000 to 2024 (Our World in Data, from Ember and the Energy Institute:
+<a href="uk-electricity.csv">uk-electricity.csv</a>). The script that makes it is
+<a href="britain_up_close.py">britain_up_close.py</a>, 68 lines without the blank ones. A script
+builds this page
+(<a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_focus_example.py">scripts/build_focus_example.py</a>)
+and a test holds every answer on it to what dstory does today.</p>
+
+<div class="two">
+<div><p class="label">The chart: <code>gid=</code> names the parts a step goes to</p>
+<pre><code>fig, ax = plt.subplots(figsize=(7, 4))
+for source in ["Gas", "Coal", "Nuclear", "Wind", "Solar"]:
+    ax.plot(mix.index, mix[source], label=source, <mark>gid=source.lower()</mark>)
+# Three boxes nobody sees: the parts of the chart the camera goes to.
+ax.add_patch(Rectangle((2009.5, 24), 5, 17, alpha=0, <mark>gid="coal-peak"</mark>))
+ax.add_patch(Rectangle((2014.5, 4), 3, 12, alpha=0, <mark>gid="crossing"</mark>))
+ax.add_patch(Rectangle((2019.5, -0.5), 5.2, 6, alpha=0, <mark>gid="coal-end"</mark>))
+ax.set_xlim(2000, 2025)
+ax.set_ylim(0, 50)
+ax.set_ylabel("Share of UK electricity (%)")
+ax.spines[["top", "right"]].set_visible(False)
+ax.legend(frameon=False, ncol=5, loc="upper center")</code></pre>
+<p class="label" style="margin-top: 1.25rem">The scene's steps, as data.json holds them</p>
+<pre><code>[
+ {
+  "headline": "In 2012 coal made 39.2% of Britain's electricity",
+  "commentary": "More than gas, for the last time.",
+  "zoom_to": "#coal-peak",
+  "highlight": "#coal"
+ },
+ {
+  "headline": "In 2016 wind passed coal",
+  "commentary": "Wind made 11.0%, coal 9.0%.",
+  "zoom_to": "#crossing",
+  "highlight": [
+   "#coal",
+   "#wind"
+  ]
+ },
+ {
+  "headline": "By 2024 coal was down to 0.7%",
+  "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that September.",
+  "zoom_to": "#coal-end",
+  "highlight": "#coal"
+ },
+ {
+  "headline": "Coal's share fell 38.5 percentage points between 2012 and 2024",
+  "commentary": "Wind took its place: at 29.3% it is close behind gas, at 30.4%.",
+  "scale": 1,
+  "highlight": [
+   "#wind",
+   "#gas"
+  ]
+ }
+]</code></pre></div>
+<div><p class="label">What it builds, live (<a href="britain-up-close.html">open it</a>, 172 KB, one file)</p>
+<div class="frame"><iframe src="britain-up-close.html" title="Britain's power, up close: the focus story, live"></iframe></div></div>
+</div>
+
+<h2>What the camera shows at each step</h2>
+<p>A target is a CSS selector inside the SVG (<code>"#coal"</code>, the id matplotlib wrote
+for <code>gid="coal"</code>) or a box <code>[x0, y0, x1, y1]</code> in fractions of the picture.
+Without a scale the camera fits the part it zooms to; the camera then stays where the step
+left it, and <code>"scale": 1</code> shows the whole picture again. The figures below were
+measured in Chromium, on the drawing each screen shows: on a phone that is the narrower
+drawing <code>build()</code> makes from the same matplotlib figure. The vetter passed the story
+on all 5 dimensions in a browser, with nothing skipped.</p>
+<table>
+  <tr><th>Step</th><th>Text</th><th>Goes to</th><th>1280 px</th><th>768 px</th><th>390 px</th></tr>
+  <tr><td class="num">1</td><td><strong>In 2012 coal made 39.2% of Britain&#x27;s electricity</strong><br>More than gas, for the last time.</td><td>zoom_to <code>"#coal-peak"</code><br>highlight <code>"#coal"</code></td><td class="num">2.7&times;, 100% in view</td><td class="num">2.7&times;, 100% in view</td><td class="num">2.7&times;, 100% in view</td></tr>
+  <tr><td class="num">2</td><td><strong>In 2016 wind passed coal</strong><br>Wind made 11.0%, coal 9.0%.</td><td>zoom_to <code>"#crossing"</code><br>highlight <code>["#coal", "#wind"]</code></td><td class="num">3.9&times;, 100% in view</td><td class="num">3.9&times;, 100% in view</td><td class="num">3.9&times;, 100% in view</td></tr>
+  <tr><td class="num">3</td><td><strong>By 2024 coal was down to 0.7%</strong><br>Britain&#x27;s last coal power station, Ratcliffe-on-Soar, closed that September.</td><td>zoom_to <code>"#coal-end"</code><br>highlight <code>"#coal"</code></td><td class="num">4.4&times;, 100% in view</td><td class="num">4.4&times;, 100% in view</td><td class="num">6.1&times;, 100% in view</td></tr>
+  <tr><td class="num">4</td><td><strong>Coal&#x27;s share fell 38.5 percentage points between 2012 and 2024</strong><br>Wind took its place: at 29.3% it is close behind gas, at 30.4%.</td><td>scale <code>1</code><br>highlight <code>["#wind", "#gas"]</code></td><td class="num">1&times;</td><td class="num">1&times;</td><td class="num">1&times;</td></tr>
+</table>
+<p>Each cell is how close the camera is (1 is the whole chart) and, for a step that zooms,
+how much of the part is in the frame.</p>
+
+<h2>What the vetter checks</h2>
+<p>For every step of a focus scene, on three screen widths: every part a step names is in the
+picture, the part it zooms to is in the frame, and each highlighted part can be seen. Below,
+one step of the story above is changed, and the vetter answers.</p>
+<ol class="cases">
+<li>
+<p class="head"><strong>A part the chart does not have</strong><span class="tag no">blocked</span></p>
+<p>Step 1. The id is misspelled. This is found without a browser, from the figure inlined in the file, with the nearest id the chart does have.</p>
+<pre class="diff"><code><span class="del">- "highlight": "#coal"</span>
+<span class="add">+ "highlight": "#cole"</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory vet says</p>
+<pre class="says"><code>Scene 'mix' step 1 highlight names '#cole', and the figure has no part with that id, so nothing is highlighted. Did you mean '#coal'? Re-run `dstory bundle` if the figure has it now.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A scale that leaves the part out of view</strong><span class="tag no">blocked</span></p>
+<p>Step 1. Twelve times closer than the whole chart, the camera shows a sliver of the years the step is about. Without a scale, the camera fits the part.</p>
+<pre class="diff"><code><span class="add">+ "scale": 12</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory vet says</p>
+<pre class="says"><code>viewport 1440x900: focus scene 'mix' step 1 zoom_to '#coal-peak': only 14% of it is in the frame, so the reader sees part of what the step is about. Lower the step's scale, or leave scale out and the camera fits the target.</code></pre>
+</li>
+<li>
+<p class="head"><strong>A highlight the camera is not on</strong><span class="tag no">blocked</span></p>
+<p>Step 3. The camera is on coal near zero in 2024; the gas line is far above the frame, so the reader sees nothing lit.</p>
+<pre class="diff"><code><span class="del">- "highlight": "#coal"</span>
+<span class="add">+ "highlight": "#gas"</span></code></pre>
+<p class="label" style="margin-top: 0.9rem">dstory vet says</p>
+<pre class="says"><code>viewport 1440x900: focus scene 'mix' step 3 highlight '#gas' is out of view: the camera is elsewhere at this step, so the reader sees nothing lit. Zoom to it, or highlight a part in view.</code></pre>
+</li>
+</ol>
+
+<h2>Try it</h2>
+<pre><code>pip install "dstory[prep]" matplotlib &amp;&amp; playwright install chromium
+python britain_up_close.py              # writes britain-up-close/dist/story.html and vets it
+dstory scene my-story map --kind focus --figure map.svg   # or start one from the command line</code></pre>
+<p>The project it writes is an ordinary dstory project: the scene and its steps are in
+<code>data.json</code>, which you can edit by hand. A scene script of your own can draw on the
+picture (<code>window.STORY.figure(mount, scene)</code>) and still have the camera; its
+<code>onStep</code> is called after the camera moves. The
+<a href="https://github.com/dkedar7/dstory#focus-scenes-a-camera-over-a-picture">README</a>
+lists every key. Quarto's Closeread extension offers the same four moves
+(<code>zoom-to</code>, <code>pan-to</code>, <code>scale-by</code>, <code>highlight</code>);
+the <a href="../compare/index.html">side-by-side comparison</a> builds one story with both.</p>
+
+<footer>Built with dstory 0.17.0. <a href="../index.html">dstory docs</a> ·
+<a href="../figures/index.html">figures as scenes</a> ·
+<a href="../evidence/index.html">the vetter benchmark</a> ·
+<a href="../stories/index.html">live stories</a></footer>
+</main>
+</body>
+</html>

@@ -570,11 +570,16 @@ class _Drafter:
                 continue
             text = s.dropna().astype(str).str.strip()
             text = text[text != ""]
-            if len(text) < 2 or text.str.match(_YEAR_STR).all() \
-                    or text.str.match(_DATE_STR).all() or text.str.match(_QUARTER_STR).all():
+            if len(text) < 2:
                 continue
-            neg = text.str.match(r"^\(.*\)$")            # accounting negatives: (5)
-            bare = text.str.replace(r"^\((.*)\)$", r"\1", regex=True).str.replace(
+            # Each distinct value is read once (#104): a column of 110,000 store
+            # names holds a few hundred.
+            seen = pd.Series(text.unique())
+            if seen.str.match(_YEAR_STR).all() or seen.str.match(_DATE_STR).all() \
+                    or seen.str.match(_QUARTER_STR).all():
+                continue
+            neg = seen.str.match(r"^\(.*\)$")            # accounting negatives: (5)
+            bare = seen.str.replace(r"^\((.*)\)$", r"\1", regex=True).str.replace(
                 _NUM_JUNK_BAR_COMMA, "", regex=True)
             # "14,3" is 14.3, not 143: a comma that is not followed by exactly
             # three digits cannot be a thousands separator (#97). A column in
@@ -582,8 +587,9 @@ class _Drafter:
             comma = uses_decimal_comma(bare)
             cleaned = bare.map(from_decimal_comma) if comma else bare.str.replace(
                 ",", "", regex=False)
-            nums = pd.to_numeric(cleaned, errors="coerce")
-            nums[neg] = -nums[neg]
+            read = pd.to_numeric(cleaned, errors="coerce")
+            read[neg] = -read[neg]
+            nums = text.map(pd.Series(read.to_numpy(), index=seen.to_numpy()))
             ok = nums.notna()
             # One stray typo is tolerated even in a short column.
             if ok.sum() < 2 or (ok.mean() < NUMERIC_COERCE_MIN and (~ok).sum() > 1):
@@ -724,15 +730,18 @@ class _Drafter:
         A period missing one category undercounts, so the total keeps only the
         periods where every category reports. With fewer than 3 such periods it
         follows the largest category instead. Either way explain() names the gap."""
-        gaps = [(str(c), label(p)) for p in periods for c in wide.columns
-                if wide[c].isna().get(p, True)]
+        # One pass over the whole table (#104): a cell at a time took 12 s on
+        # 110,000 rows. A period the table lacks is a gap in every column.
+        cells = wide.reindex(periods).isna().to_numpy()
+        gaps = int(cells.sum())
         why = f"time series detected; {M} summed across {C} per {T}"
         if not gaps:
             return self._line_scene(T, M, list(wide.sum(axis=1).loc[periods].items()), iso,
                                     label, f"Total {_humanize(M)}", why)
-        c, t = gaps[0]
-        more = f" (and {len(gaps) - 1} more gaps)" if len(gaps) > 1 else ""
-        complete = [p for p in periods if not wide.loc[p].isna().any()]
+        at, col = (int(i[0]) for i in cells.nonzero())       # the first, period by period
+        c, t = str(wide.columns[col]), label(periods[at])
+        more = f" (and {gaps - 1} more gaps)" if gaps > 1 else ""
+        complete = [p for p, gap in zip(periods, cells.any(axis=1)) if not gap]
         if len(complete) >= 3:
             span = f"{label(complete[0])} to {label(complete[-1])}"
             dropped = [label(p) for p in periods if p not in complete]
@@ -928,8 +937,8 @@ class _Drafter:
         # A category that crossed zero between the two periods has no honest
         # endpoint percent (#59): it is described, never ranked.
         dips = {} if share_scale else {
-            str(lab): d for lab in both.index
-            if (d := _dip([float(v) for v in wide.loc[lab, periods]])) is not None}
+            str(lab): d for lab, series in zip(both.index, wide.loc[both.index, periods].to_numpy())
+            if (d := _dip([float(v) for v in series])) is not None}
         measured = [(lab, None if lab in dips else _delta(e, s, share_scale))
                     for lab, s, e in rows]
         movers = [(lab, p) for lab, p in measured if p is not None]

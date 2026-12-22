@@ -41,12 +41,14 @@ def scene_fields(scene: dict[str, Any]) -> list[tuple[str, str]]:
         return []
     out: list[tuple[str, str]] = []
     chrome = scene.get("chrome") is not False
-    own = {"simple": chrome, "scrolly": chrome, "pinned": chrome, "bleed": True}.get(kind, False)
+    own = {"simple": chrome, "scrolly": chrome, "focus": chrome, "pinned": chrome,
+           "bleed": True}.get(kind, False)
     keys = ("headline", "commentary") if own else (("headline",) if kind == "vizzu" else ())
     for k in keys:
         if isinstance(scene.get(k), str) and scene[k].strip():
             out.append((k, scene[k]))
-    for group in (("steps",) if kind == "scrolly" else ("frames",) if kind == "vizzu" else ()):
+    for group in (("steps",) if kind in ("scrolly", "focus") else ("frames",) if kind == "vizzu"
+                  else ()):
         for i, step in enumerate(scene.get(group) or []):
             if isinstance(step, dict):
                 for k in ("headline", "commentary"):

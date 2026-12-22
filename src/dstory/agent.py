@@ -835,6 +835,54 @@ def remove_scene(project: str, id: str, *, root: str | Path = ".") -> dict[str, 
 _UNIT_OF_OP = {"pct": "pct", "ratio": "ratio", "pp": "pp"}
 
 
+def _percent_text(x: float) -> str:
+    """A percentage as a sentence writes it: 33, 33.3, 0.5."""
+    s = f"{round(x, 1):.1f}"
+    return s[:-2] if s.endswith(".0") else s
+
+
+def _fill_percent(template: str, value: float, op: Optional[str], unit: Optional[str]
+                  ) -> tuple[str, Optional[str]]:
+    """The template with each `{value}` that a "%" follows written as the
+    percentage it stands for (#105), or the reason it cannot be.
+
+    A share is worked out from 0 to 1, so "{value}%" would read "0.33%": it is
+    written "33%". A format that ends in "%" multiplies by 100, which is right
+    for a share and wrong for a value that is already in percent or points. A
+    ratio is not a percentage at all."""
+    import string
+
+    parts = list(string.Formatter().parse(template))
+    out: list[str] = []
+    for i, (literal, field, spec, conv) in enumerate(parts):
+        out.append(literal.replace("{", "{{").replace("}", "}}"))
+        if field is None:
+            continue
+        then_percent = i + 1 < len(parts) and parts[i + 1][0].startswith("%")
+        spec = spec or ""
+        if field == "value" and not conv:
+            if unit == "ratio" and (then_percent or spec.endswith("%")):
+                return template, (
+                    f"{{value}} is a ratio ({value:g} is after divided by before), not a "
+                    "percentage. Write {phrase} for the change in words (\"rose 8-fold\"), or "
+                    "compute with op \"pct\" for a percentage change.")
+            if unit in ("pct", "pp") and spec.endswith("%"):
+                what = "percent" if unit == "pct" else "percentage points"
+                return template, (
+                    f"{{value:{spec}}} multiplies by 100, and this claim's value is already in "
+                    f"{what} ({value:g}). Write {{value:.0f}}% for \"{value:.0f}%\".")
+            if op == "share" and then_percent and not spec.endswith("%"):
+                pct = value * 100
+                try:
+                    text = format(pct, spec) if spec else _percent_text(pct)
+                except ValueError:
+                    text = _percent_text(pct)
+                out.append(text.replace("{", "{{").replace("}", "}}"))
+                continue
+        out.append("{" + field + ("!" + conv if conv else "") + (":" + spec if spec else "") + "}")
+    return "".join(out), None
+
+
 def _compute_claim(spec: Any, scene: dict[str, Any], raw: dict[str, Any]
                    ) -> tuple[Optional[float], list[dict[str, Any]]]:
     """A claim's value worked out from the data by its `compute` spec."""
@@ -934,7 +982,9 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
     With `compute` the number is worked out from the scene's dataset and the
     spec is kept as the claim's `from`, so the bundle and the vetter work it
     out again whenever the data changes. `text` may hold {phrase} (the change
-    in words: "tripled", "fell 24 points") and {value}."""
+    in words: "tripled", "fell 24 points") and {value}, with a format
+    ({value:.1f}). A share is worked out from 0 to 1: write it {value:.0%},
+    or {value}% (both read "33%")."""
     from .prep import derive_claim_text
 
     p = _project(project, root)
@@ -1032,6 +1082,11 @@ def set_claim(project: str, id: str, *, root: str | Path = ".", text: Optional[s
                                           "number with {value} (for example {value:.0%}).",
                                   got=template)])
         try:
+            computed = claim.get("from") if isinstance(claim.get("from"), dict) else {}
+            template, why = _fill_percent(template, claim["value"], computed.get("op"),
+                                          claim.get("unit"))
+            if why:
+                return _refused([_err("text", why, got=template, value=claim["value"])])
             claim["text"] = template.format(phrase=phrase, value=claim["value"])
         except (KeyError, IndexError, ValueError, AttributeError, TypeError) as e:
             return _refused([_err("text", "The text has a placeholder dstory cannot fill "
