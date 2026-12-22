@@ -347,6 +347,58 @@ body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100
 body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
 body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
 
+/* Focus scenes (#79): a camera over one picture. The frame takes the
+   picture's shape inside the sticky card and clips it; the stage holds the
+   picture and moves (translate + scale, from its top left corner). A
+   highlight dims every other shape of an SVG (its text stays, so the axes
+   still read), or a box dims the rest of a photo. Under reduced motion the
+   camera cuts instead of gliding. */
+.scene--focus .scene__graphic { overflow: hidden; }
+.focus__frame {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 2px;
+}
+.focus__stage {
+  --focus-s: 1;
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 900ms var(--easing-out);
+}
+.focus__stage > .figure {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.focus__stage > img.figure { object-fit: fill; }
+.focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+  transition: opacity 400ms var(--easing-out);
+}
+.focus__stage.is-focusing svg :is(path, rect, circle, ellipse, line, polyline, polygon,
+  image, use):not(.is-focus-hl, .is-focus-hl *) {
+  opacity: 0.16 !important;
+}
+.focus__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(2px / var(--focus-s)) solid var(--accent);
+  box-shadow: 0 0 0 400vmax color-mix(in srgb, var(--bg) 62%, transparent);
+  pointer-events: none;
+  transition: left 900ms var(--easing-out), top 900ms var(--easing-out),
+              width 900ms var(--easing-out), height 900ms var(--easing-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus__stage, .focus__box,
+  .focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+    transition: none;
+  }
+}
+
 /* Full-bleed cinematic */
 .scene--bleed {
   min-height: 100vh;

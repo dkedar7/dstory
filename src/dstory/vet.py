@@ -375,10 +375,10 @@ def flesch_reading_ease(text: str) -> Optional[float]:
 
 def _scene_text_shown(s: dict[str, Any]) -> bool:
     """Whether the template renders a scene's own headline and commentary.
-    `chrome: false` hides them for simple, scrolly and pinned scenes; every
-    other kind shows them (custom renderers are free to draw them)."""
+    `chrome: false` hides them for simple, scrolly, focus and pinned scenes;
+    every other kind shows them (custom renderers are free to draw them)."""
     return not (s.get("chrome") is False
-                and (s.get("kind") or "simple") in ("simple", "scrolly", "pinned"))
+                and (s.get("kind") or "simple") in ("simple", "scrolly", "focus", "pinned"))
 
 
 def _visible_text(data: dict[str, Any]) -> str:
@@ -2406,6 +2406,79 @@ def check_figures(html: str, data: dict[str, Any],
     return issues, notes
 
 
+_FIGURE_TEMPLATE_RE = re.compile(
+    r'<template data-dstory-figure="(?P<id>[^"]*)" data-sha="[^"]*"[^>]*>(?P<body>.*?)</template>',
+    re.S)
+_ID_SELECTORS = re.compile(r"^\s*#[A-Za-z_][\w-]*\s*(?:,\s*#[A-Za-z_][\w-]*\s*)*$")
+
+
+def _focus_selectors(v: Any) -> list[str]:
+    if isinstance(v, str):
+        return [v]
+    if isinstance(v, list) and not (len(v) == 4 and all(isinstance(x, (int, float)) for x in v)):
+        return [x for x in v if isinstance(x, str)]
+    return []
+
+
+def check_focus(html: str, data: dict[str, Any]) -> list[str]:
+    """Issues with focus scenes (#79) that need no browser: a step that the
+    schema refuses, and a part named by id ("#coal") that the figure in
+    story.html does not have, in its drawing for wide screens or for phones.
+    Such a step leaves the camera where it was, under text about something
+    else. Other selectors are checked in the browser."""
+    import difflib
+    from html import unescape
+
+    from .schema import Scene, focus_issues
+    issues: list[str] = []
+    bodies = {unescape(m.group("id")): m.group("body") for m in _FIGURE_TEMPLATE_RE.finditer(html)}
+    for s in data.get("scenes") or []:
+        if not isinstance(s, dict) or s.get("kind") != "focus":
+            continue
+        sid = str(s.get("id", "?"))
+        try:
+            issues.extend(focus_issues(Scene.model_validate(s), own_renderer=True))
+        except Exception:
+            pass                                   # the schema check names it
+        body = bodies.get(sid)
+        if body is None:
+            continue                               # check_figures: no picture at all
+        roots = [r for r in re.findall(r'<svg\b[^>]*?\bid="([^"]+)"', body)
+                 if r in (f"fig-{sid}", f"fig-{sid}-wide", f"fig-{sid}-narrow")]
+        if not roots:
+            continue
+        ids = set(re.findall(r'\bid="([^"]+)"', body))
+        own = sorted({i[len(r) + 1:] for r in roots for i in ids if i.startswith(r + "-")})
+        for n, st in enumerate(s.get("steps") or [], 1):
+            if not isinstance(st, dict):
+                continue
+            for key in ("zoom_to", "highlight"):
+                for sel in _focus_selectors(st.get(key)):
+                    if not _ID_SELECTORS.match(sel):
+                        continue
+                    for name in re.findall(r"#([A-Za-z_][\w-]*)", sel):
+                        missing = [r for r in roots if f"{r}-{name}" not in ids]
+                        if not missing:
+                            continue
+                        where = f"Scene {sid!r} step {n} {key} names '#{name}'"
+                        if len(missing) == len(roots):
+                            near = difflib.get_close_matches(name, own, n=1, cutoff=0.6)
+                            issues.append(
+                                f"{where}, and the figure has no part with that id, so "
+                                + ("the camera does not move there." if key == "zoom_to"
+                                   else "nothing is highlighted.")
+                                + (f" Did you mean '#{near[0]}'?" if near else
+                                   " Give the part that id when you draw it (in matplotlib, "
+                                   "gid=\"" + name + "\").")
+                                + (" Re-run `dstory bundle` if the figure has it now."))
+                        else:
+                            drawing = "phones" if missing[0].endswith("-narrow") else "wide screens"
+                            issues.append(f"{where}: the drawing for {drawing} has no part with "
+                                          "that id, so on those screens the step shows "
+                                          "something else. Give it the same id in both drawings.")
+    return issues
+
+
 def check_static_a11y(html: str, data: dict[str, Any]) -> Dimension:
     r = Dimension("Accessibility & ethics (static)")
     texts = list(_strings(data))
@@ -3374,6 +3447,72 @@ def _pointer_audit(page) -> list[tuple[str, str]]:
 # when every row was dropped because a column did not parse (#43).
 _EMPTY_DATASET_WARNING = re.compile(r"^\[[\w-]+\] (?:empty dataset|\d+ rows in dataset)")
 
+FOCUS_AUDIT_JS = r"""
+(() => {
+  // Focus scenes (#79): put the camera on each step in turn, the way the
+  // reader's scroll does, and measure what the frame shows.
+  const S = window.STORY;
+  if (!S || typeof S.focus !== 'function') return [];
+  const out = [];
+  const isBox = (t) => Array.isArray(t) && t.length === 4 && t.every(v => typeof v === 'number');
+  const share = (r, f) => {
+    if (!r) return 0;
+    const w = Math.max(0, Math.min(r.right, f.right) - Math.max(r.left, f.left));
+    const h = Math.max(0, Math.min(r.bottom, f.bottom) - Math.max(r.top, f.top));
+    return (w * h) / Math.max(r.width * r.height, 1e-6);
+  };
+  // A highlighted line can cross the frame with most of its box outside it:
+  // sample points along each shape and count those in view.
+  const pointsIn = (els, f) => {
+    let seen = 0, inside = 0;
+    for (const root of els) {
+      const shapes = root instanceof SVGGeometryElement ? [root]
+        : Array.from(root.querySelectorAll('path, line, polyline, polygon, rect, circle, ellipse'));
+      for (const g of shapes) {
+        let len = 0;
+        try { len = g.getTotalLength(); } catch (_) { len = 0; }
+        const m = g.getScreenCTM && g.getScreenCTM();
+        if (!m || !(len > 0)) continue;
+        for (let k = 0; k <= 48; k++) {
+          const p = g.getPointAtLength(len * k / 48);
+          const x = m.a * p.x + m.c * p.y + m.e, y = m.b * p.x + m.d * p.y + m.f;
+          seen++;
+          if (x >= f.left - 0.5 && x <= f.right + 0.5 && y >= f.top - 0.5 && y <= f.bottom + 0.5) inside++;
+        }
+      }
+    }
+    return seen ? inside / seen : null;
+  };
+  for (const scene of (window.__STORY_DATA__?.scenes || [])) {
+    if (!scene || scene.kind !== 'focus') continue;
+    const ctrl = S.focus(scene.id);
+    if (!ctrl || typeof ctrl.inspect !== 'function') continue;
+    const was = ctrl.step();
+    (scene.steps || []).forEach((step, i) => {
+      const r = ctrl.inspect(i);
+      if (!r.picture) return;
+      const f = r.frame;
+      if (f.height > innerHeight + 2) out.push([scene.id, i, 'frame', '', 'tall', 0]);
+      for (const t of r.targets) {
+        const name = isBox(t.target) ? JSON.stringify(t.target) : String(t.target);
+        if (!t.found) { out.push([scene.id, i, t.role, name, 'missing', 0]); continue; }
+        if (t.role === 'zoom_to') {
+          const s = share(t.rect, f);
+          if (s < 0.9) out.push([scene.id, i, t.role, name, 'cut', s]);
+        } else {
+          const pts = isBox(t.target) ? null : pointsIn(ctrl.matches(t.target), f);
+          const s = pts == null ? share(t.rect, f) : pts;
+          if (s < 0.02) out.push([scene.id, i, t.role, name, 'out', s]);
+        }
+      }
+    });
+    ctrl.show(was, { instant: true });
+  }
+  return out;
+})()
+"""
+
+
 SLIDES_AUDIT_JS = r"""
 (() => {
   if (!document.body.classList.contains('story-mode--slides')) return null;
@@ -3386,6 +3525,27 @@ SLIDES_AUDIT_JS = r"""
   };
 })()
 """
+
+
+def focus_message(w: int, h: int, sid: str, i: int, role: str, target: str, what: str,
+                  share: float) -> str:
+    """What the reader misses at one step of a focus scene (#79)."""
+    where = f"viewport {w}x{h}: focus scene {sid!r} step {i + 1}"
+    if what == "tall":
+        return (f"{where}: the picture is taller than the screen, so the part the camera "
+                "frames can be off screen. Give the figure a wider shape.")
+    if what == "missing":
+        return (f"{where} {role} {target!r} matches nothing in the figure shown at this width, "
+                "so " + ("the camera does not move there." if role == "zoom_to"
+                         else "nothing is highlighted.")
+                + (" On a phone the figure's narrow drawing is shown: it needs the same parts."
+                   if w <= 560 else ""))
+    if what == "cut":
+        return (f"{where} zoom_to {target!r}: only {share:.0%} of it is in the frame, so the "
+                "reader sees part of what the step is about. Lower the step's scale, or leave "
+                "scale out and the camera fits the target.")
+    return (f"{where} highlight {target!r} is out of view: the camera is elsewhere at this "
+            "step, so the reader sees nothing lit. Zoom to it, or highlight a part in view.")
 
 
 def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimension, list[str], list[str]]:
@@ -3428,6 +3588,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
         seen_si: set[str] = set()
         seen_ticks: set[str] = set()
         seen_tiny: set[str] = set()
+        seen_focus: set[tuple] = set()
         for w, h in viewports:
             ctx  = browser.new_context(viewport={"width": w, "height": h})
             page = ctx.new_page()
@@ -3506,6 +3667,18 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 renders.fail(f"viewport {w}x{h}: chart overflows its card in scene(s) "
                              f"{', '.join(overflowing)} — it covers the source line or "
                              "runs off the slide.")
+            try:
+                focused = page.evaluate(FOCUS_AUDIT_JS)
+            except Exception as e:
+                focused = []
+                renders.note(f"viewport {w}x{h}: focus check skipped — {str(e).splitlines()[0]}")
+            for sid, i, role, target, what, share in focused:
+                key = (sid, i, role, target, what)
+                # A part named by id is checked without a browser (check_focus).
+                if key in seen_focus or (what == "missing" and _ID_SELECTORS.match(target)):
+                    continue
+                seen_focus.add(key)
+                renders.fail(focus_message(w, h, sid, i, role, target, what, share))
             try:
                 overlaps = page.evaluate(TEXT_OVERLAP_AUDIT_JS)
             except Exception:
@@ -3880,7 +4053,7 @@ def vet(
     editorial = check_editorial(html_text, data_obj)
     a11y      = check_static_a11y(html_text, data_obj)
     figure_issues, figure_notes = check_figures(html_text, data_obj, data_path.parent)
-    for issue in figure_issues:
+    for issue in figure_issues + check_focus(html_text, data_obj):
         fidelity.fail(issue)
     for note in figure_notes:
         a11y.note(note)

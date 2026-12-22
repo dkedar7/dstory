@@ -1,5 +1,5 @@
 {
-  "dstory": "0.16.1",
+  "dstory": "0.17.0",
   "browser": true,
   "title": "Wind took coal's place",
   "claims": 2,
@@ -45,7 +45,7 @@
     {
       "theme": "warm-print",
       "file": "coal-to-wind.warm-print.html",
-      "size_kb": 163.4,
+      "size_kb": 175.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -82,7 +82,7 @@
     {
       "theme": "editorial-noir",
       "file": "coal-to-wind.editorial-noir.html",
-      "size_kb": 163.4,
+      "size_kb": 175.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -119,7 +119,7 @@
     {
       "theme": "data-fi",
       "file": "coal-to-wind.data-fi.html",
-      "size_kb": 163.3,
+      "size_kb": 175.3,
       "vet": [
         {
           "name": "Renders correctly",

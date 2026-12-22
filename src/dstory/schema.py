@@ -11,7 +11,7 @@ from typing import Any, Collection, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
-SceneKind = Literal["simple", "scrolly", "bleed", "pinned", "vizzu", "custom"]
+SceneKind = Literal["simple", "scrolly", "bleed", "pinned", "vizzu", "custom", "focus"]
 Mode      = Literal["scroll", "slides"]
 Audience  = Literal["executive", "general-public", "technical-peer", "student", "policymaker"]
 Width     = Literal["narrow", "default", "wide", "full"]
@@ -152,6 +152,17 @@ class Step(BaseModel):
     headline: str
     commentary: Optional[str] = ""
     state: Optional[str] = None  # custom step-state hint for the renderer
+
+    # Focus scenes (#79): where the camera goes on this step. A target is a
+    # CSS selector inside the figure's SVG ("#coal") or a box [x0, y0, x1, y1]
+    # in fractions of the picture from its top left corner. The camera stays
+    # where a step leaves it; "scale": 1 shows the whole picture again. Only a
+    # focus scene reads these, so they are checked there (focus_issues) and
+    # stay free for a scene script of your own elsewhere.
+    zoom_to: Optional[Any] = None       # a target: the camera frames it
+    pan_to: Optional[Any] = None        # [x, y]: the point the camera centres on
+    scale: Optional[Any] = None         # 1 (the whole picture) to 12
+    highlight: Optional[Any] = None     # a target or a list of selectors: the rest is dimmed
 
 
 class VizzuChannelConfig(BaseModel):
@@ -294,6 +305,7 @@ class Story(BaseModel):
                         issues.append(f"Scene {s.id!r} {field} {missing} are not columns of "
                                       f"dataset {s.dataset!r} (it has {sorted(present)}).")
             issues.extend(_figure_issues(s))
+            issues.extend(focus_issues(s, s.id in own_renderer))
             issues.extend(vizzu_shape_issues(s, self.datasets, s.id in own_renderer))
             issues.extend(_vizzu_channel_issues(s))
             if s.id not in own_renderer:
@@ -318,6 +330,91 @@ def _figure_issues(scene: "Scene") -> list[str]:
             if issue:
                 issues.append(issue)
     return issues
+
+
+FOCUS_MAX_SCALE = 12
+_BOX_HELP = ("a box is [x0, y0, x1, y1]: fractions of the picture from its top left corner, "
+             "0 to 1, with x0 < x1 and y0 < y1")
+
+
+def _number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def _focus_target_issue(v: Any, where: str, many: bool) -> Optional[str]:
+    """Why `v` is not a target for a focus step, or None."""
+    if isinstance(v, str):
+        return None if v.strip() else f"{where} is empty. Name a part of the figure (\"#coal\")."
+    if isinstance(v, list) and len(v) == 4 and all(_number(x) for x in v):
+        x0, y0, x1, y1 = v
+        if all(0 <= x <= 1 for x in v) and x0 < x1 and y0 < y1:
+            return None
+        return f"{where} is {v}, which is not a box on the picture: {_BOX_HELP}."
+    if many and isinstance(v, list) and v and all(isinstance(x, str) and x.strip() for x in v):
+        return None
+    what = "a CSS selector, a list of them," if many else "a CSS selector"
+    return (f"{where} is {v!r}. It is {what} inside the figure's SVG (\"#coal\") or a box: "
+            f"{_BOX_HELP}.")
+
+
+def focus_issues(scene: "Scene", own_renderer: bool = False) -> list[str]:
+    """What stops a focus scene (#79) from showing what its steps say: no
+    picture, no steps, a target that is not one, a pan at scale 1 (the whole
+    picture is in view, so nothing moves), or a part named on a photo."""
+    if scene.kind != "focus":
+        return []
+    from .figure import figure_spec
+    who = f"Scene {scene.id!r}"
+    out: list[str] = []
+    if scene.figure is None and not own_renderer:
+        out.append(f"{who} is kind 'focus' and has no figure. A focus scene moves a camera over "
+                   "one picture: give it \"figure\": \"figures/map.svg\" (an SVG, PNG or JPEG in "
+                   "the project).")
+    if not scene.steps:
+        out.append(f"{who} is kind 'focus' and has no steps. Each step is a panel of text that "
+                   "moves the camera: \"zoom_to\": \"#north\", \"pan_to\": [0.6, 0.8] with "
+                   "\"scale\": 2, or \"highlight\": [\"#north\"].")
+        return out
+    spec = figure_spec(scene.figure) or {}
+    photo = isinstance(spec.get("src"), str) and not spec["src"].lower().endswith(".svg")
+    scale = 1.0
+    for i, st in enumerate(scene.steps, 1):
+        where = f"{who} step {i}"
+        z, p, s, h = st.zoom_to, st.pan_to, st.scale, st.highlight
+        bad = len(out)
+        if s is not None and not (_number(s) and 1 <= s <= FOCUS_MAX_SCALE):
+            out.append(f"{where} scale is {s!r}. It is how close the camera is: 1 shows the "
+                       f"whole picture, 2 is twice as close, up to {FOCUS_MAX_SCALE}.")
+        if z is not None:
+            issue = _focus_target_issue(z, f"{where} zoom_to", many=False)
+            if issue:
+                out.append(issue)
+        if h is not None:
+            issue = _focus_target_issue(h, f"{where} highlight", many=True)
+            if issue:
+                out.append(issue)
+        if p is not None and not (isinstance(p, list) and len(p) == 2 and all(_number(x) for x in p)
+                                  and all(0 <= x <= 1 for x in p)):
+            out.append(f"{where} pan_to is {p!r}. It is the point the camera centres on, [x, y] "
+                       "in fractions of the picture from its top left corner (0 to 1).")
+        if photo:
+            for key, v in (("zoom_to", z), ("highlight", h)):
+                named = [v] if isinstance(v, str) else [x for x in v if isinstance(x, str)] \
+                    if isinstance(v, list) else []
+                if named:
+                    out.append(f"{where} {key} names {named[0]!r}, but the figure is a photo "
+                               f"({spec['src']}), which has no parts to name. Use a box: "
+                               f"{_BOX_HELP}.")
+        if len(out) > bad:
+            continue
+        if z is not None:
+            scale = float(s) if s is not None else 2.0      # a zoom comes close
+        elif s is not None:
+            scale = float(s)
+        if p is not None and scale <= 1:
+            out.append(f"{where} pans at scale 1, where the whole picture is in view, so the "
+                       "camera cannot move. Give the step a scale (2 is twice as close).")
+    return out
 
 
 def vizzu_channel_series(value: Any) -> list[str]:
@@ -524,6 +621,14 @@ def unknown_key_hints(raw: dict[str, Any]) -> list[str]:
         if not isinstance(sc, dict):
             continue
         sid = sc.get("id", "?")
+        if sc.get("kind") != "focus":
+            camera = next((k for st in sc.get("steps") or [] if isinstance(st, dict)
+                           for k in ("zoom_to", "pan_to", "highlight") if k in st), None)
+            if camera:
+                out.append(f"Scene {sid!r}: its steps have {camera!r}, which moves the camera "
+                           "of a focus scene, and this scene is kind "
+                           f"{sc.get('kind') or 'simple'!r}. Set \"kind\": \"focus\" for it to "
+                           "move (unless a scene script of your own reads it).")
         for key in sc:
             if key in Scene.model_fields:
                 continue

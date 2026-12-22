@@ -162,7 +162,7 @@
 
   // One row of reader tools per scene ("Listen", "Data"), placed under the
   // chart. Shared with the explorer's Listen button (explorer.js).
-  const STICKY = new Set(["scrolly", "vizzu", "pinned"]);
+  const STICKY = new Set(["scrolly", "vizzu", "pinned", "focus"]);
   function toolsFor(scene, section) {
     const sel = `[data-scene-tools="${CSS.escape(scene.id)}"]`;
     const found = document.querySelector(sel);

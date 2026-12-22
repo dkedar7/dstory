@@ -1914,3 +1914,170 @@ def test_a_vizzu_scene_with_nothing_to_draw_is_never_written(tmp_path, mode, ext
     # With the part put back, the same story builds.
     story["scenes"] = [dict(BLANK_VIZZU)]
     assert build(story, tmp_path / "q", a11y_extras=extras, check_claims=False).html.exists()
+
+
+# ---------- focus scenes (#79): a camera over a picture, every mode x a11y extras ----------
+#
+# A focus scene holds one picture still beside its steps and moves a camera
+# over it. In every mode and extras setting, at desktop and phone widths:
+# each step puts the camera where it says (the part it zooms to inside the
+# frame, the picture still covering the frame), lights what it highlights and
+# dims the rest, and the scene after it lays out as usual. In slides each
+# step is a slide. Under reduced motion the camera cuts. The scene names a
+# dataset, so its Listen and Data controls must take a real click (#54 again:
+# the sticky picture covered them until "focus" joined the sticky kinds).
+
+FOCUS_FILE = str(Path(__file__).parent / "fixtures" / "focus-sample.svg")
+FOCUS_SCENES = [
+    {"id": "z-focus", "kind": "focus", "dataset": "bars", "headline": "A camera over a picture",
+     "commentary": "It moves as you read.", "figure": FOCUS_FILE,
+     "alt": "Two lines: one falls, one rises.", "source_line": "Test data",
+     "steps": [
+         {"headline": "The fall starts high", "zoom_to": "#peak", "highlight": "#fall"},
+         {"headline": "The lower right corner", "zoom_to": [0.5, 0.5, 1.0, 1.0],
+          "highlight": [0.6, 0.55, 0.7, 0.65]},
+         {"headline": "Over to the left", "pan_to": [0.25, 0.75]},
+         {"headline": "The whole picture", "scale": 1, "highlight": [".dot", "#rise"]},
+     ]},
+    {"id": "z-after", "kind": "simple", "dataset": "line", "headline": "The scene after it",
+     "alt": "Line rising from 5 to 15.", "source_line": "Test data"},
+]
+FOCUS_JS = {"z-after": recipe_js("line-reveal", "z-after")}
+# What each step shows: the camera's scale, how many SVG parts are lit, and
+# whether a box is drawn. Step 1 fits #peak (80 x 40 of 400 x 300): 0.8 / 0.2.
+FOCUS_EXPECT = [(4.0, 1, False), (1.6, 0, True), (1.6, 0, False), (1.0, 3, False)]
+FOCUS_SEEN_JS = """sid => {
+  const sec = document.getElementById(sid);
+  const frame = sec.querySelector('.focus__frame').getBoundingClientRect();
+  const stage = sec.querySelector('.focus__stage');
+  const st = stage.getBoundingClientRect();
+  const peak = document.getElementById('fig-' + sid + '-peak').getBoundingClientRect();
+  const inFrame = (r) => {
+    const w = Math.max(0, Math.min(r.right, frame.right) - Math.max(r.left, frame.left));
+    const h = Math.max(0, Math.min(r.bottom, frame.bottom) - Math.max(r.top, frame.top));
+    return w * h / Math.max(r.width * r.height, 1e-6);
+  };
+  const box = stage.querySelector('.focus__box:not([hidden])');
+  const op = (id) => +getComputedStyle(document.getElementById('fig-' + sid + '-' + id)).opacity;
+  return { step: +sec.dataset.focusStep,
+           scale: +stage.style.getPropertyValue('--focus-s'),
+           lit: stage.querySelectorAll('.is-focus-hl').length, box: !!box,
+           peakInFrame: inFrame(peak),
+           covers: st.left <= frame.left + 1 && st.top <= frame.top + 1
+                   && st.right >= frame.right - 1 && st.bottom >= frame.bottom - 1,
+           big: frame.width > 160 && frame.height > 100,
+           across: frame.left >= -1 && frame.right <= innerWidth + 1,
+           down: frame.top >= -1 && frame.bottom <= innerHeight + 1,
+           fall: op('fall'), rise: op('rise'),
+           text: Math.min(...[...stage.querySelectorAll('text')].map(t => +getComputedStyle(t).opacity)),
+           duration: getComputedStyle(stage).transitionDuration };
+}"""
+
+
+@pytest.fixture(scope="module")
+def focus_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": FOCUS_SCENES,
+                     "datasets": {"bars": BARS, "line": LINE}}
+            d = tmp_path_factory.mktemp(f"z-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=FOCUS_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+def _open_focus(pw, html, w, h, reduced=False):
+    ctx = pw.new_context(viewport={"width": w, "height": h},
+                         reduced_motion="reduce" if reduced else "no-preference")
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", lambda r: r.continue_() if r.request.url.startswith(("file:", "data:"))
+               else r.abort())
+    page.goto(html.as_uri(), wait_until="load")
+    page.wait_for_selector("#z-after svg path", state="attached", timeout=15000)
+    page.wait_for_timeout(300)
+    return ctx, page, errors
+
+
+def _check_step(got, i, where):
+    scale, lit, box = FOCUS_EXPECT[i]
+    assert got["step"] == i, (where, got)
+    assert abs(got["scale"] - scale) < 0.05 and got["lit"] == lit and got["box"] == box, (where, got)
+    assert got["covers"] and got["big"] and got["across"], (where, got)
+    if i == 0:
+        assert got["peakInFrame"] > 0.95, (where, got)               # the part it zooms to
+        assert got["fall"] == 1 and got["rise"] < 0.3, (where, got)  # lit, and dimmed
+    assert got["text"] == 1, (where, got)                            # text is never dimmed
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1280, 800), (390, 844)])
+def test_scroll_the_focus_camera_follows_each_step(pw, focus_stories, extras, w, h):
+    ctx, page, errors = _open_focus(pw, focus_stories["scroll", extras], w, h)
+    sec = page.locator("#z-focus")
+    sec.scroll_into_view_if_needed()
+    assert "A camera over a picture" in sec.inner_text()
+    steps = page.locator("#z-focus .step")
+    assert steps.count() == 4
+    for i in range(4):
+        steps.nth(i).evaluate("s => s.scrollIntoView({block: 'center'})")
+        page.wait_for_timeout(1100)                    # the camera glides for 0.9 s
+        got = page.evaluate(FOCUS_SEEN_JS, "z-focus")
+        assert got["duration"] == "0.9s", got
+        _check_step(got, i, (w, extras))
+    # Back up past the first step: the whole picture again.
+    page.evaluate("window.scrollTo(0, 0)")
+    page.wait_for_timeout(1100)
+    got = page.evaluate(FOCUS_SEEN_JS, "z-focus")
+    assert got["step"] == -1 and got["scale"] == 1 and got["lit"] == 0, got
+    page.locator("#z-after").scroll_into_view_if_needed()
+    assert page.locator("#z-after svg path").count() > 0
+    assert page.evaluate("document.documentElement.scrollWidth") <= w
+    assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1280, 720), (390, 844)])
+def test_slides_each_focus_step_is_a_slide_inside_the_screen(pw, focus_stories, extras, w, h):
+    """Under reduced motion, so the camera is where it ends at once: this
+    also checks that reduced motion cuts instead of gliding."""
+    ctx, page, errors = _open_focus(pw, focus_stories["slides", extras], w, h, reduced=True)
+    page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+    total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+    seen = []
+    for _ in range(total):
+        sid = page.locator(".is-current").first.get_attribute("id")
+        if sid == "z-focus":
+            page.wait_for_timeout(60)
+            got = page.evaluate(FOCUS_SEEN_JS, "z-focus")
+            assert got["duration"] == "0s", got
+            if got["step"] >= 0:
+                _check_step(got, got["step"], (w, extras, "slides"))
+                assert got["down"], got
+                seen.append(got["step"])
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(120)
+    assert seen == [0, 1, 2, 3], seen
+    assert page.text_content("[data-slide-indicator]") == f"{total} / {total}"
+    assert not errors, errors
+    ctx.close()
+
+
+@pytest.mark.parametrize("w,h", [(1440, 900), (768, 1024), (390, 844)])
+def test_listen_and_data_take_a_real_click_on_a_focus_scene(pw, focus_stories, w, h):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(focus_stories["scroll", True].as_uri(), wait_until="load")
+    summary = '[data-scene-tools="z-focus"] .scene-data > summary'
+    page.wait_for_selector(summary, state="attached", timeout=15000)
+    page.mouse.click(*_settle_at(page, summary))
+    assert page.locator('[data-scene-tools="z-focus"] details.scene-data').evaluate("d => d.open"), w
+    listen = '[data-listen="z-focus"]'
+    page.mouse.click(*_settle_at(page, listen))
+    assert page.locator(listen).get_attribute("aria-pressed") == "true", w
+    assert not errors, errors
+    page.close()

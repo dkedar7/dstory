@@ -7,6 +7,33 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **Focus scenes: a camera over a picture** (#79, milestone 1). A scene of
+  kind `"focus"` holds one picture of your own (a matplotlib figure, an SVG or
+  a photo) still beside its steps, and each step moves a camera over it:
+  `zoom_to` a part, `pan_to` a point `[x, y]`, a `scale` from 1 (the whole
+  picture) to 12, and `highlight`, which dims the rest of an SVG for that step
+  (its text stays, so the axes still read) or the rest of a photo around a
+  box. A part is a CSS selector inside the SVG, such as `"#coal"` for a
+  matplotlib artist drawn with `gid="coal"`, or a box `[x0, y0, x1, y1]` in
+  fractions of the picture. Without a scale the camera fits the part it zooms
+  to; the camera stays where a step leaves it. In slides mode each step is a
+  slide; under reduced motion the camera cuts instead of gliding. It works
+  through `build()` (`"figure": fig`), `data.json`, `dstory scene SLUG ID
+  --kind focus --figure map.svg` (which writes two starting steps and lists
+  the ids the picture has) and the MCP `add_scene` tool. A scene script of
+  your own can draw on the picture and keep the camera.
+  - `dstory bundle` refuses a focus scene with no picture or no steps, a
+    target that is neither a selector nor a box, a pan at scale 1, and a part
+    named on a photo. Camera keys on a step of another kind get a warning.
+  - The vetter checks every step on three screen widths: each part a step
+    names is in the picture (an id without a browser, from the figure in the
+    file, with a did-you-mean, in both drawings when the figure has one for
+    phones), the part a step zooms to is in the frame, and each highlighted
+    part can be seen. The vetter benchmark has a case for each.
+  - [A camera over your own chart](https://dkedar7.github.io/dstory/focus/):
+    one matplotlib chart of Britain's electricity and four steps, with what
+    the camera shows on three screens and what the vetter answers to three
+    mistakes. Built by `scripts/build_focus_example.py`.
 - **Write the story in Markdown** (#78, milestone 1). `dstory build story.md`,
   or `dstory.build("story.md")`, builds a vetted story from one file: front
   matter (`title`, `theme`, `data`, `source` and the other meta fields), a

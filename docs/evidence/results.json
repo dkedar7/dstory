@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 164.7,
+      "size_kb": 176.3,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 135.2,
+      "size_kb": 146.8,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 134.6,
+      "size_kb": 146.2,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 137.8,
+      "size_kb": 149.4,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,16 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 182.9,
+      "size_kb": 194.5,
+      "scenes": 4,
+      "claims": 3
+    },
+    "focus": {
+      "csv": "uk-electricity.csv",
+      "title": "Britain's power, up close",
+      "source": "Our World in Data, from Ember and the Energy Institute",
+      "about": "The UK electricity story with a focus scene over a matplotlib chart",
+      "size_kb": 203.2,
       "scenes": 4,
       "claims": 3
     }
@@ -950,6 +959,62 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-figure': a data line (rgb(255, 127, 14)) has contrast 2.53:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
+      ]
+    },
+    {
+      "id": "focus-misspelled-part",
+      "group": "focus",
+      "base": "focus",
+      "error": "A step names a part the chart does not have",
+      "before": "step 2 highlights [\"#coal\", \"#wind\"]",
+      "after": "step 2 highlights [\"#coal\", \"#wnid\"]",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Data fidelity: Scene 'scene-focus' step 2 highlight names '#wnid', and the figure has no part with that id, so nothing is highlighted. Did you mean '#wind'? Re-run `dstory bundle` if the figure has it now."
+      ]
+    },
+    {
+      "id": "focus-part-missing-on-phones",
+      "group": "focus",
+      "base": "focus",
+      "error": "The drawing for phones lacks a part a step zooms to",
+      "before": "both drawings have the box gid=\"crossing\" that step 2 zooms to",
+      "after": "the drawing for phones has it as gid=\"cross\"",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Data fidelity: Scene 'scene-focus' step 2 zoom_to names '#crossing': the drawing for phones has no part with that id, so on those screens the step shows something else. Give it the same id in both drawings."
+      ]
+    },
+    {
+      "id": "focus-too-close",
+      "group": "focus",
+      "base": "focus",
+      "error": "A scale that cuts off the part a step zooms to",
+      "before": "step 1 zooms to \"#coal-peak\", and the camera fits it",
+      "after": "step 1 also sets \"scale\": 12",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: focus scene 'scene-focus' step 1 zoom_to '#coal-peak': only 14% of it is in the frame, so the reader sees part of what the step is about. Lower the step's scale, or leave scale out and the camera fits the target."
+      ]
+    },
+    {
+      "id": "focus-lit-out-of-view",
+      "group": "focus",
+      "base": "focus",
+      "error": "A highlight on a part the camera is not on",
+      "before": "step 3 zooms to coal near zero in 2024 and highlights \"#coal\"",
+      "after": "step 3 highlights \"#gas\", far above the frame",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 1440x900: focus scene 'scene-focus' step 3 highlight '#gas' is out of view: the camera is elsewhere at this step, so the reader sees nothing lit. Zoom to it, or highlight a part in view."
       ]
     }
   ]

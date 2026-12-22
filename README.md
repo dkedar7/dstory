@@ -10,6 +10,7 @@
 **[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured ·
 **[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built ·
 **[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** (on the site from the next release) — one Markdown file, the story it builds, and what happens when its data changes ·
+**[▶ A camera over your own chart](https://dkedar7.github.io/dstory/focus/)** (on the site from the next release) — a focus scene zooms, pans and highlights over one matplotlib chart as the reader scrolls ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -480,6 +481,64 @@ after the story was bundled. Three limits to know:
 matplotlib is not a dependency of dstory: `build()` uses the one you drew the
 figure with.
 
+## Focus scenes: a camera over a picture
+
+*Coming in 0.18: on `main` now, not on PyPI yet.*
+
+A scene of kind `"focus"` holds one picture still beside its text and moves a
+camera over it as the reader scrolls. The picture is a figure of your own: a
+matplotlib chart, any SVG, or a photo. Each step can zoom to a part of it,
+pan, set how close the camera is, and highlight parts, which dims the rest.
+
+```python
+fig, ax = plt.subplots()
+ax.plot(years, coal, gid="coal")             # gid= names a part a step can go to
+ax.plot(years, wind, gid="wind")
+ax.add_patch(Rectangle((2014.5, 4), 3, 12, alpha=0, gid="crossing"))   # a box nobody sees
+
+dstory.build({"meta": {"title": "Britain's power, up close"}, "scenes": [{
+    "id": "mix", "kind": "focus", "figure": fig,
+    "headline": "Twenty-five years of Britain's electricity",
+    "alt": "Line chart of the shares of UK electricity from coal and wind, 2000 to 2024.",
+    "steps": [
+        {"headline": "In 2016 wind passed coal", "zoom_to": "#crossing",
+         "highlight": ["#coal", "#wind"]},
+        {"headline": "Wind took coal's place", "scale": 1},
+    ]}]}, "britain")
+```
+
+| Step key | What it does |
+|---|---|
+| `zoom_to` | The camera frames a part: a CSS selector inside the SVG (`"#coal"`, the id matplotlib writes for `gid="coal"`), or a box `[x0, y0, x1, y1]` in fractions of the picture from its top left corner. |
+| `pan_to` | `[x, y]`: the point the camera centres on, in fractions of the picture. |
+| `scale` | How close the camera is: 1 is the whole picture, 2 is twice as close, up to 12. With `zoom_to` and no scale, the camera fits the part. |
+| `highlight` | A selector, a list of them, or a box. The rest of the picture is dimmed for this step; text in an SVG is not, so the axes still read. |
+
+The camera stays where a step leaves it, and a step with `"scale": 1` shows
+the whole picture again. A highlight lasts for its own step. In slides mode
+each step is a slide. With reduced motion turned on, the camera cuts instead
+of gliding. In `data.json` the figure is a file (`"figure": "figures/map.svg"`);
+`dstory scene my-story map --kind focus --figure map.svg` copies the picture
+in, writes two steps to start from and lists the ids the picture has. A scene
+script of your own can draw on the picture and keep the camera: its `onStep`
+runs after the camera moves.
+
+The vetter checks every step on three screen widths: each part a step names is
+in the picture (an id is checked without a browser, with a did-you-mean), the
+part a step zooms to is in the frame, and each highlighted part can be seen.
+`dstory bundle` refuses a focus scene with no picture or no steps, a target
+that is neither a selector nor a box, a pan at scale 1 (where nothing can
+move), and a part named on a photo.
+
+**[A camera over your own chart](https://dkedar7.github.io/dstory/focus/)**
+(on the site from the next release) is one matplotlib chart of Britain's
+electricity and four steps, with what the camera shows at each step on three
+screens and what the vetter answers to three mistakes. In a checkout it is
+`docs/focus/index.html`.
+
+For now the camera moves over a figure. Moving it over a cookbook chart by a
+data key ("the bar for Japan"), and maps, are the next milestones of #79.
+
 ## Quick start (CLI)
 
 ```bash
@@ -862,6 +921,7 @@ A `data.json` story is composed of scenes; each declares its `kind`:
 Every kind except `custom` shows the scene `headline` and `commentary` you write; `"chrome": false` hides them (and the source line) on `simple`, `scrolly` and `pinned` scenes. The vetter grades only text a reader can see, so hidden text is never scored or blocked on.
 - `vizzu` — animated data pivots declared as `frames[]`; supports rectangle/circle/line/area geometries × cartesian/polar coordinates × all channel combos. See [`references/vizzu-chart-gallery.md`](src/dstory/references/vizzu-chart-gallery.md) for the 40+ chart types this enables.
 - `custom` — chrome-free; the renderer owns the entire `<section>` mount. Use for kinetic typography, embedded interactives, full-bleed magazine layouts, anything the four-h2-then-mount pattern doesn't fit.
+- `focus` (coming in 0.18) — one picture of your own, sticky beside stepping text; each step moves a camera over it (zoom, pan, highlight). See [Focus scenes](#focus-scenes-a-camera-over-a-picture).
 
 From 0.17 any kind except `vizzu` can show a picture you already have in place of a chart script: `"figure": fig` in `build()`, or `"figure": "figures/trend.svg"` in data.json. See [Bring your own figure](#bring-your-own-figure).
 
@@ -1138,6 +1198,7 @@ dstory/
 ├── docs/stories/       # live stories on public data, one `dstory draft` command each
 ├── docs/figures/       # a matplotlib figure as a scene: the script, the drawings, the story in three themes
 ├── docs/markdown/      # a story written as Markdown: the file, the story, and what dstory answers
+├── docs/focus/         # a focus scene over one matplotlib chart: the script, the story, what the vetter checks
 ├── tests/              # pytest; browser e2e (kind × mode matrix included) skips without Chromium
 └── pyproject.toml
 ```

@@ -329,7 +329,8 @@ def _hand_edited(tmp_path, change):
 
 @pytest.mark.parametrize("change,field,says", [
     (lambda d: d["scenes"][0].update(kind="sticky"), "scenes.{sid}.kind",
-     "Input should be 'simple', 'scrolly', 'bleed', 'pinned', 'vizzu' or 'custom' (found 'sticky')"),
+     "Input should be 'simple', 'scrolly', 'bleed', 'pinned', 'vizzu', 'custom' or 'focus' "
+     "(found 'sticky')"),
     (lambda d: d["meta"].__delitem__("title"), "meta.title", "Field required"),
     (lambda d: d["meta"].update(titel="x"), "meta.titel",
      "'titel' is not a field of meta. Did you mean 'title'?"),

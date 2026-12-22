@@ -61,8 +61,13 @@ Recipes, with the rows each draws:
 
 Without `recipe` the scene is text only (headline and commentary), or, when
 it has a dataset, gets a blank script for you to write. `kind` is simple,
-scrolly, pinned, bleed, custom or vizzu; a recipe sets it. `steps` is the
-list of {"headline", "commentary"} panels of a scrolly scene. `after` is the
+scrolly, pinned, bleed, custom, vizzu or focus; a recipe sets it. `steps` is
+the list of {"headline", "commentary"} panels of a scrolly or focus scene. A
+focus scene moves a camera over a picture (fields={"figure":
+"figures/map.svg"}): a step may "zoom_to" a target, "pan_to" [x, y] with a
+"scale" (1 is the whole picture, up to 12), and "highlight" targets. A target
+is a CSS selector inside the SVG ("#coal": an id it was drawn with) or a box
+[x0, y0, x1, y1] in fractions of the picture from its top left. `after` is the
 id of the scene to put it after (default: last). `fields` sets any other
 scene field (width, annotation, series and frames for vizzu, ...).
 

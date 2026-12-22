@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -475,7 +476,8 @@ def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_ve
 @click.argument("slug", type=click.Path(exists=True, file_okay=False))
 @click.argument("scene_id")
 @click.option("--kind", "-k", default="simple",
-              type=click.Choice(["simple", "scrolly", "pinned", "bleed", "custom", "vizzu"]))
+              type=click.Choice(["simple", "scrolly", "pinned", "bleed", "custom", "vizzu",
+                                 "focus"]))
 @click.option("--from", "-f", "recipe",
               help="Start from a cookbook recipe instead of a blank stub "
                    "(see `dstory recipes`). Overrides --kind.")
@@ -493,7 +495,8 @@ def scene(slug: str, scene_id: str, kind: str, recipe: str | None, figure: str |
     """Write a scene script at SLUG/scenes/SCENE_ID.js and wire it.
 
     With --figure there is no script: the scene shows your own SVG or PNG,
-    restyled to the theme at bundle time.
+    restyled to the theme at bundle time. --kind focus with --figure makes a
+    scene that moves a camera over the picture, step by step.
 
     By default writes a blank stub with the correct renderer contract for
     --kind (scrolly returns onStep, pinned returns onProgress, ...). With
@@ -509,6 +512,12 @@ def scene(slug: str, scene_id: str, kind: str, recipe: str | None, figure: str |
     if figure:
         _figure_scene(slug, scene_id, kind, recipe, figure, narrow)
         return
+    if kind == "focus" and not recipe:
+        console.print(f"[red]{CROSS}[/red] A focus scene moves a camera over a picture of your "
+                      "own. Give it one: dstory scene "
+                      f"{escape(slug)} {escape(scene_id)} --kind focus --figure map.svg",
+                      highlight=False)
+        sys.exit(1)
     if kind == "vizzu" and not recipe:
         # Vizzu scenes are declarative: a JS file would override (and blank)
         # the built-in renderer, so write nothing and show the data.json shape.
@@ -608,6 +617,12 @@ def _figure_scene(slug: str, scene_id: str, kind: str, recipe: str | None,
         added = entry is None
         if entry is None:
             entry = {"id": scene_id, "kind": kind, "headline": "", "figure": value, "alt": ""}
+            if kind == "focus":
+                # Two steps to start from: the camera on the middle, then back out.
+                entry["steps"] = [
+                    {"headline": "[Write what the reader looks at first]",
+                     "zoom_to": [0.25, 0.25, 0.75, 0.75]},
+                    {"headline": "[Write what the whole picture shows]", "scale": 1}]
             scenes.append(entry)
         else:
             if entry.get("kind") == "vizzu":
@@ -627,10 +642,39 @@ def _figure_scene(slug: str, scene_id: str, kind: str, recipe: str | None,
         console.print(f"[dim]Next:[/dim] write its \"headline\" and \"alt\" (one sentence saying "
                       f"what the figure shows) in {escape(data_path.as_posix())}, then: "
                       f"dstory bundle {escape(slug)}", highlight=False)
+    if entry.get("kind") == "focus":
+        parts = _figure_parts(project / rels["src"])
+        console.print(escape(
+            "  Each step moves the camera: \"zoom_to\" a part or a box [x0, y0, x1, y1] "
+            "(fractions of the picture), \"pan_to\" [x, y] with a \"scale\", and \"highlight\" "
+            "parts." + (" Parts this picture names: " + ", ".join(f"#{p}" for p in parts[:12])
+                        + (" ..." if len(parts) > 12 else "") + "." if parts else "")),
+            highlight=False, soft_wrap=True)
     if (project / "scenes" / f"{scene_id}.js").is_file():
         console.print(f"  [yellow]{WARN}[/yellow] scenes/{escape(scene_id)}.js is this scene's "
                       "own script, and it draws the scene. Call window.STORY.figure(mount, scene) "
                       "in it to show the figure, or delete the file.", highlight=False)
+
+
+_AUTO_IDS = re.compile(r"^(?:patch|line2d|text|xtick|ytick|matplotlib\.axis|axes|figure|legend|"
+                       r"PathCollection|PolyCollection|LineCollection|QuadMesh|image|"
+                       r"[a-z]{1,2}[0-9a-f]{8,}|DejaVu\w*|STIX\w*|glyph\w*)(?:_\d+)?(?:\.\d+)?$")
+
+
+def _figure_parts(path: Path) -> list[str]:
+    """The ids an SVG was drawn with that a focus step can name: matplotlib's
+    own (patch_3, line2d_7, clip paths) are left out."""
+    if path.suffix.lower() != ".svg" or not path.is_file():
+        return []
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    seen: list[str] = []
+    for name in re.findall(r'\bid="([^"]+)"', text):
+        if not _AUTO_IDS.match(name) and name not in seen:
+            seen.append(name)
+    return seen
 
 
 @cli.command()

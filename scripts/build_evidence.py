@@ -1,8 +1,8 @@
 """The vetter benchmark: plant errors in correct stories, see what dstory says.
 
 Four stories are drafted with `dstory.draft()` from small public datasets
-(docs/evidence/data/, from Our World in Data); a fifth is one of them with a
-matplotlib figure as an extra scene. Each one builds and vets clean.
+(docs/evidence/data/, from Our World in Data); two more are one of them with an
+extra scene, a matplotlib figure or a focus scene over one (#79). Each one builds and vets clean.
 Then every case below plants ONE error an author could plausibly make: a
 flipped direction, a transposed digit, a data row changed after the prose was
 written, a placeholder left in, a label that runs off the chart. The case is
@@ -71,9 +71,17 @@ BASES: dict[str, dict[str, str]] = {
         "source": f"{OWID}, from Ember and the Energy Institute", "theme": "warm-print",
         "about": "The UK electricity story with a matplotlib figure as an extra scene",
         "figure": True},
+    # And with a focus scene (#79): a camera over the chart on docs/focus/.
+    "focus": {
+        "csv": "uk-electricity.csv", "title": "Britain's power, up close",
+        "source": f"{OWID}, from Ember and the Energy Institute", "theme": "warm-print",
+        "about": "The UK electricity story with a focus scene over a matplotlib chart",
+        "focus": True},
 }
 FIGURES = ROOT / "docs" / "figures" / "coal-to-wind" / "figures"
 FIGURE_ID = "scene-figure"
+FOCUS_DRAWINGS = ROOT / "docs" / "focus" / "britain-up-close" / "figures"
+FOCUS_ID = "scene-focus"
 
 GROUPS = [
     ("prose", "A number in the prose is wrong",
@@ -89,6 +97,10 @@ GROUPS = [
     ("chart", "The page is broken or unreadable in the browser",
      "Errors only a real browser can see, at desktop, tablet and phone widths: a chart that "
      "does not draw or cannot be read, and text the page shows that data.json does not say."),
+    ("focus", "A focus scene's camera misses",
+     "A scene moves a camera over the author's picture, step by step. A step names a part "
+     "the picture does not have, comes so close that the part is cut off, or lights up a "
+     "part the camera is not on. Some of these need a browser to see."),
     ("figure", "A figure the author brought goes wrong",
      "A scene shows the author's own picture, here a matplotlib figure saved as SVG. The "
      "file can change after the build, carry something it should not, say something "
@@ -444,6 +456,59 @@ def figure_scene() -> dict[str, Any]:
             "source_line": f"Source: {OWID}, from Ember and the Energy Institute."}
 
 
+def focus_scene() -> dict[str, Any]:
+    """The extra scene of the "focus" story: four steps over the chart on
+    docs/focus/, as matplotlib drew it, with its drawing for phones."""
+    return {"id": FOCUS_ID, "kind": "focus", "headline": "Twenty-five years of Britain's electricity",
+            "figure": {"src": str(FOCUS_DRAWINGS / "mix.svg"),
+                       "narrow": str(FOCUS_DRAWINGS / "mix.narrow.svg")},
+            "alt": "Line chart of the shares of UK electricity from gas, coal, nuclear, wind and "
+                   "solar, 2000 to 2024. Coal peaks in 2012 and falls to almost nothing. Wind "
+                   "passes it in 2016.",
+            "source_line": f"Source: {OWID}, from Ember and the Energy Institute.",
+            "steps": [
+                {"headline": "Coal peaked in 2012", "zoom_to": "#coal-peak", "highlight": "#coal"},
+                {"headline": "Wind passed coal in 2016", "zoom_to": "#crossing",
+                 "highlight": ["#coal", "#wind"]},
+                {"headline": "By 2024 coal was nearly gone", "zoom_to": "#coal-end",
+                 "highlight": "#coal"},
+                {"headline": "Wind took coal's place", "scale": 1, "highlight": ["#wind", "#gas"]},
+            ]}
+
+
+def _focus_step(ctx, i: int) -> dict[str, Any]:
+    return ctx.scene(FOCUS_ID)["steps"][i]
+
+
+def c_focus_misspelled(ctx):
+    ctx.show('step 2 highlights ["#coal", "#wind"]', 'step 2 highlights ["#coal", "#wnid"]')
+    _focus_step(ctx, 1)["highlight"] = ["#coal", "#wnid"]
+
+
+def c_focus_phone(ctx):
+    ctx.show('both drawings have the box gid="crossing" that step 2 zooms to',
+             "the drawing for phones has it as gid=\"cross\"")
+    d = Path(ctx.extra["dir"])
+    d.mkdir(parents=True, exist_ok=True)
+    narrow = (FOCUS_DRAWINGS / "mix.narrow.svg").read_text(encoding="utf-8")
+    assert 'id="crossing"' in narrow
+    (d / "mix.narrow.svg").write_text(narrow.replace('id="crossing"', 'id="cross"'),
+                                      encoding="utf-8", newline="\n")
+    ctx.scene(FOCUS_ID)["figure"]["narrow"] = str(d / "mix.narrow.svg")
+
+
+def c_focus_close(ctx):
+    ctx.show('step 1 zooms to "#coal-peak", and the camera fits it',
+             'step 1 also sets "scale": 12')
+    _focus_step(ctx, 0)["scale"] = 12
+
+
+def c_focus_unseen(ctx):
+    ctx.show('step 3 zooms to coal near zero in 2024 and highlights "#coal"',
+             'step 3 highlights "#gas", far above the frame')
+    _focus_step(ctx, 2)["highlight"] = "#gas"
+
+
 def _edit_figure(ctx, edit: Callable[[str], str]) -> None:
     """Point the scene at edited copies of both drawings."""
     d = Path(ctx.extra["dir"])
@@ -608,6 +673,15 @@ CASES: list[Case] = [
          c_fig_tiny, browser=True),
     Case("figure-pale-line", "figure", "figure", "A figure kept as drawn, with a line too pale to see",
          c_fig_pale, browser=True),
+    # --- a focus scene's camera misses (#79)
+    Case("focus-misspelled-part", "focus", "focus", "A step names a part the chart does not have",
+         c_focus_misspelled),
+    Case("focus-part-missing-on-phones", "focus", "focus",
+         "The drawing for phones lacks a part a step zooms to", c_focus_phone),
+    Case("focus-too-close", "focus", "focus", "A scale that cuts off the part a step zooms to",
+         c_focus_close, browser=True),
+    Case("focus-lit-out-of-view", "focus", "focus", "A highlight on a part the camera is not on",
+         c_focus_unseen, browser=True),
 ]
 
 
@@ -629,6 +703,8 @@ def base(name: str) -> tuple[dict[str, Any], dict[str, str]]:
         story["meta"]["published"] = "2026-12-13"       # fixed, so the page is reproducible
         if b.get("figure"):
             story["scenes"].append(figure_scene())
+        if b.get("focus"):
+            story["scenes"].append(focus_scene())
         _BASE_CACHE[name] = (story, dict(d.scenes or {}))
     story, scenes = _BASE_CACHE[name]
     return copy.deepcopy(story), dict(scenes)
@@ -869,8 +945,9 @@ def write_page(res: dict[str, Any]) -> None:
 <body>
 <main>
   <h1>We planted {n} errors in correct data stories. Here is what dstory said.</h1>
-  <p>Four stories were drafted by <code>dstory draft</code> from public data, and a fifth is one
-     of them with a matplotlib figure as an extra scene. Each one builds and vets clean. Then one error at a time was planted in a copy, the kind an author makes on a
+  <p>Four stories were drafted by <code>dstory draft</code> from public data. Two more are one
+     of them with an extra scene: a matplotlib figure, and a focus scene whose camera moves over
+     a matplotlib chart. Each one builds and vets clean. Then one error at a time was planted in a copy, the kind an author makes on a
      deadline: a flipped direction, a swapped digit, a data row changed after the prose was
      written, a label that runs off the chart. Every copy was built and vetted like any story.</p>
   <div class="tally">
