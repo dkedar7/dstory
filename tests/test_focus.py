@@ -280,3 +280,34 @@ def test_in_a_browser_the_vetter_sees_what_the_camera_misses(tmp_path, change, s
     report, issues_ = _vet(tmp_path, steps)
     assert not report.passed
     assert any(said in i and "focus scene 'z' step 1" in i for i in issues_), issues_
+
+
+def test_the_readme_example_runs_as_written(tmp_path, monkeypatch):
+    """The first code block of the README's focus section, run in an empty
+    folder: it writes a story that vets, in ten lines."""
+    pytest.importorskip("matplotlib")
+    import re
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
+    section = readme.split("## Focus scenes: a camera over a picture", 1)[1]
+    code = re.search(r"```python\n(.*?)```", section, re.S).group(1)
+    assert len([ln for ln in code.splitlines() if ln.strip()]) <= 10
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(dstory, "build", lambda *a, **k: _build_no_vet(*a, **k))
+    exec(compile(code, "README.md", "exec"), {"__name__": "readme"})
+    project = tmp_path / "britain"
+    html = (project / "dist" / "story.html").read_text(encoding="utf-8")
+    for part in ("coal", "wind", "crossing"):
+        assert f'id="fig-mix-wide-{part}"' in html and f'id="fig-mix-narrow-{part}"' in html, part
+    report = vet_mod.vet(project / "dist" / "story.html", data=project / "data.json", browser=False)
+    assert report.passed, [i for d in report.dimensions for i in d.issues]
+
+
+_REAL_BUILD = dstory.build
+
+
+def _build_no_vet(*args, **kwargs):
+    """The README's build() call vets in a browser; here the static vet
+    above is enough, and the browser checks run in the e2e tests."""
+    kwargs.setdefault("vet", False)
+    return _REAL_BUILD(*args, **kwargs)

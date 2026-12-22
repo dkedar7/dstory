@@ -491,20 +491,16 @@ matplotlib chart, any SVG, or a photo. Each step can zoom to a part of it,
 pan, set how close the camera is, and highlight parts, which dims the rest.
 
 ```python
+import dstory, matplotlib.pyplot as plt
+from matplotlib.patches import Rectangle
+years, coal, wind = [2000, 2008, 2012, 2016, 2020, 2024], [31.8, 32, 39.2, 9, 1.8, 0.7], [0.2, 1.8, 5.5, 11, 24.4, 29.3]
 fig, ax = plt.subplots()
-ax.plot(years, coal, gid="coal")             # gid= names a part a step can go to
-ax.plot(years, wind, gid="wind")
+ax.plot(years, coal, gid="coal"); ax.plot(years, wind, gid="wind")     # gid= names a part
 ax.add_patch(Rectangle((2014.5, 4), 3, 12, alpha=0, gid="crossing"))   # a box nobody sees
-
-dstory.build({"meta": {"title": "Britain's power, up close"}, "scenes": [{
-    "id": "mix", "kind": "focus", "figure": fig,
-    "headline": "Twenty-five years of Britain's electricity",
-    "alt": "Line chart of the shares of UK electricity from coal and wind, 2000 to 2024.",
-    "steps": [
-        {"headline": "In 2016 wind passed coal", "zoom_to": "#crossing",
-         "highlight": ["#coal", "#wind"]},
-        {"headline": "Wind took coal's place", "scale": 1},
-    ]}]}, "britain")
+dstory.build({"meta": {"title": "Britain's power, up close"}, "scenes": [{"id": "mix", "kind": "focus",
+    "figure": fig, "alt": "Line chart of coal's and wind's shares of UK electricity, 2000 to 2024.",
+    "steps": [{"headline": "In 2016 wind passed coal", "zoom_to": "#crossing", "highlight": ["#coal", "#wind"]},
+              {"headline": "By 2024 coal was nearly gone", "scale": 1}]}]}, "britain")
 ```
 
 | Step key | What it does |
