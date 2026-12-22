@@ -1066,7 +1066,8 @@ What the authoring tools answer:
   (`{"op": "pp", "after": {"sum": "share", "where": {"year": 2024}}, "before": {...}}`),
   writes `{phrase}` or `{value}` into the sentence from the result, and keeps
   the recipe as the claim's `from`, so the bundle and the vetter work it out
-  again when the data changes.
+  again when the data changes. A share is worked out from 0 to 1: write it
+  `{value:.0%}` or `{value}%`, and both read "33%".
 - **Text that contradicts a claim is reported at once.** The change is written,
   `fidelity` names the claim, `bundle_story` refuses the story and `vet_story`
   fails it on that claim until they agree.

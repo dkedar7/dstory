@@ -192,7 +192,8 @@ def make_server(root: str | Path = "."):
 
         `text` is the sentence. {phrase} is replaced by the change in words
         ("tripled", "fell 24 percentage points") and {value} by the number
-        ({value:.0%} for a share). style="percent" writes {phrase} as a
+        ({value:.0%} or {value}% for a share, which is worked out from 0 to 1;
+        both read "33%"). style="percent" writes {phrase} as a
         percentage ("rose 200%") in place of words. Or pass `value` with `unit`
         ("ratio", "pct", "pp", or "none" for a level or a share) to state a
         number yourself.

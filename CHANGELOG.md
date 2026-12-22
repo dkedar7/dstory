@@ -66,6 +66,19 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`set_claim` wrote a share as "0.33%"** (#105). A share is worked out from
+  0 to 1, so the template "Wind now makes {value}% of the power" became
+  "0.33%", and the vetter then refused the sentence dstory had written. A
+  `{value}` that a "%" follows is now written as the percentage ("33%"), as
+  `{value:.0%}` already was. A template that cannot come out right is refused
+  before anything is written, with the one to use: a ratio written as a
+  percentage, or `{value:.0%}` on a value that is already in percent or
+  points. The README and both docstrings say how to write a share.
+- **`dstory draft` took 12 seconds on 110,000 rows** (#104). A year of daily
+  sales for 300 stores now drafts in about a second. The search for gaps, the
+  check for numbers stored as text and the slope scene each read the table
+  once instead of a cell, a row or a store at a time. What the draft says is
+  unchanged: 26 tables draft the same story as before.
 - **`dstory draft` ranked a "Total" row as one of the categories** (#98). A
   report exported with its totals row was drafted as "Total leads on sales",
   with the total as the tallest bar beside its own parts; over time, the
