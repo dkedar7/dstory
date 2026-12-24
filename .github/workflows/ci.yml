@@ -17,7 +17,9 @@ jobs:
   # cannot install Chromium, and CI went red on 2026-11-10.
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # The 3.12 job runs the browser suite in 27 to 29 minutes (Dec 24), and
+    # one Chromium install took 16 minutes, so 30 cut a passing run short.
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
