@@ -278,6 +278,26 @@ def _and(items: list[str]) -> str:
     return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
 
 
+def _poss(name: str) -> str:
+    """'Spain' -> "Spain's", 'Trust in managers' -> "Trust in managers'"."""
+    return f"{name}'" if name.endswith("s") else f"{name}'s"
+
+
+def _pct_pair(a: float, b: float) -> tuple[str, str]:
+    """Two different percentages, worded so a reader can tell them apart:
+    33.4 and 33.2 read "33.4" and "33.2", not "33" and "33"."""
+    sa, sb = _pct_str(a), _pct_str(b)
+    if sa == sb and round(a, 1) != round(b, 1):
+        return f"{abs(a):.1f}", f"{abs(b):.1f}"
+    return sa, sb
+
+
+def _same(a: float, b: float) -> bool:
+    """Two values a reader sees as equal: the same to six decimals, which is
+    what data.json keeps (#113)."""
+    return round(float(a), 6) == round(float(b), 6)
+
+
 def _sentence_case(s: str) -> str:
     return s[:1].upper() + s[1:] if s else s
 
@@ -460,6 +480,7 @@ class _Drafter:
         self.totals: set[Any] = set()     # columns of a melted table that sum the others
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
         self.daily = False                # time labels are calendar days
+        self.rate_scale: Optional[float] = None   # set by _plan; see #111
 
     # ----- profiling -----
 
@@ -973,17 +994,29 @@ class _Drafter:
 
         by_label0 = {lab: (s, e) for lab, s, e in rows}
         headline, commentary, highlight = "", "", []
+        # A count is compared in percent, but its chart draws the change in
+        # units: the slope, or the gap between two dots. A superlative says
+        # which it means, and the dot chart sorts by it (#106): "the biggest
+        # shift" over the shortest line on the chart misleads.
+        in_pct = "" if share_scale else " in percentage terms"
         if movers:
             top, tp = max(movers, key=lambda lp: abs(lp[1]))
-            if top in self.featured and complete:
+            # A tie at the top is not "the biggest" (#113).
+            alone = not any(lab != top and abs(abs(p) - abs(tp)) <= 1e-9 * max(1.0, abs(tp))
+                            for lab, p in movers)
+            if top in self.featured and complete and alone:
                 # The trend scene already stated this change; add the comparison only.
-                headline = _sentence_case(f"No {cname} moved more than {top} "
-                                          f"between {t0} and {t1}")
+                headline = _sentence_case(
+                    f"No {cname} moved more than {top} between {t0} and {t1}" if share_scale
+                    else f"No {cname} changed more than {top} in percentage terms between "
+                         f"{t0} and {t1}")
             else:
-                biggest = f", the biggest shift of any {cname}" if complete else ""
+                biggest = ("" if not (complete and alone) else
+                           f", the biggest shift of any {cname}" if share_scale else
+                           f", the biggest percentage change of any {cname}")
                 headline = self._claim(
                     "c-shift", f"{subj(top)} {_move(tp)} between {t0} and {t1}{biggest}", tp, sid,
-                    src=src(top, 1 if complete else None))
+                    src=src(top, 1 if complete and alone else None))
             highlight.append(top)
             rest = [(lab, p) for lab, p in movers if lab != top]
             opposite = [(lab, p) for lab, p in rest if (p > 0) != (tp > 0) and abs(p) >= 0.05]
@@ -1011,10 +1044,12 @@ class _Drafter:
                 highlight.append(lab)
             elif rest and complete:
                 lab, p = min(rest, key=lambda lp: abs(lp[1]))
-                commentary = self._claim("c-shift-least",
-                                         f"{subj(lab)} changed least: it {_move(p)}.", p, sid,
-                                         src=src(lab, -1))
-                highlight.append(lab)
+                if not any(o != lab and abs(abs(q) - abs(p)) <= 1e-9 * max(1.0, abs(p))
+                           for o, q in movers):
+                    commentary = self._claim("c-shift-least",
+                                             f"{subj(lab)} changed least{in_pct}: it {_move(p)}.",
+                                             p, sid, src=src(lab, -1))
+                    highlight.append(lab)
         elif crossers:
             lab, sign = crossers[0]
             headline = _sentence_case(
@@ -1056,7 +1091,9 @@ class _Drafter:
             rows_present = n_all
         else:
             rows_present = len(rows)
-        chart = "Slope chart" if recipe == "slope-chart" else "Dot chart, sorted by change,"
+        chart = ("Slope chart" if recipe == "slope-chart" else
+                 "Dot chart, sorted by change," if share_scale else
+                 "Dot chart, sorted by percent change,")
         alt = (f"{chart} of {_humanize(M)} by {cname}, {t0} versus {t1}: " + "; ".join(
             f"{lab} goes from {_fmt_value(by_label[lab][0])} to {_fmt_value(by_label[lab][1])}"
             + (f", {'below' if dips[lab][2] == 'negative' else 'above'} zero in between"
@@ -1066,7 +1103,9 @@ class _Drafter:
         self._add_scene(recipe, {
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt,
             "config": {"label": C, "start": "start", "end": "end", "start_label": t0,
-                       "end_label": t1, "highlight": highlight, "format": _d3_format(values)},
+                       "end_label": t1, "highlight": highlight, "format": _d3_format(values),
+                       **({"sort": "pct"} if recipe == "range-dots" and not share_scale
+                          else {})},
             **({"plain_numbers": plain} if plain else {}),
         }, [{C: lab, "start": s, "end": e} for lab, s, e in rows])
         self.reasons.append(
@@ -1230,23 +1269,54 @@ class _Drafter:
         vals.sort(key=lambda lv: -lv[1])
         total = sum(v for _, v in vals)
         shares = [(lab, v / total) for lab, v in vals]
-        (lead, s1), (second, s2) = shares[0], shares[1]
+        (lead, s1) = shares[0]
         when = f"In {period}, " if period else ""
         def src(lab, rank):
             return {"op": "share", "part": {"sum": M, "where": {C: lab}}, "whole": {"sum": M},
                     "rank": {"by": C, "is": rank}}
-        headline = self._share_claim(
-            "c-mix-lead", f"{when}{lead} holds the largest share: {_pct_str(s1 * 100)}%",
-            s1, sid, src(lead, 1))
-        commentary = self._share_claim("c-mix-next",
-                                       f"{second} is next, at {_pct_str(s2 * 100)}%.", s2, sid,
-                                       src(second, 2))
+        # Shares that tie are named together (#113): "No holds the largest
+        # share: 33%" beside "Yes is next, at 33%" is false when both are 33.4.
+        tied = [lab for lab, sh in shares if _same(sh, s1)]
+        plain: list[str] = []
+
+        def group(labs: list[str]) -> str:
+            if len(labs) <= 3:
+                return _and(labs)
+            plain.append(f"{len(labs)} {_humanize(C)} values")
+            return f"{len(labs)} {_humanize(C)} values"
+
+        commentary = ""
+        p1 = _pct_str(s1 * 100)
+        if len(tied) < len(shares):
+            p1, p2 = _pct_pair(s1 * 100, shares[len(tied)][1] * 100)
+        if len(tied) == len(shares):
+            headline = self._share_claim(
+                "c-mix-lead", f"{when}{group(tied)} hold equal shares: {p1}% "
+                "each", s1, sid, src(lead, 1))
+        elif len(tied) > 1:
+            headline = self._share_claim(
+                "c-mix-lead", f"{when}{group(tied)} "
+                + ("hold the largest shares" if len(tied) <= 3 else "tie for the largest share")
+                + f": {p1}% each", s1, sid, src(lead, 1))
+        else:
+            headline = self._share_claim(
+                "c-mix-lead", f"{when}{lead} holds the largest share: {p1}%",
+                s1, sid, src(lead, 1))
+        if len(tied) < len(shares):
+            second, s2 = shares[len(tied)]
+            tied2 = [lab for lab, sh in shares if _same(sh, s2)]
+            commentary = self._share_claim(
+                "c-mix-next",
+                f"{second} is next, at {p2}%." if len(tied2) == 1 else
+                f"{group(tied2)} are next, at {p2}% each.",
+                s2, sid, src(second, len(tied) + 1))
         alt = (f"Waffle chart of {_humanize(M)} by {_humanize(C)}"
                + (f" in {period}" if period else "") + ": "
                + ", ".join(f"{lab} {_pct_str(s * 100)}%" for lab, s in shares) + ".")
         self._add_scene("waffle", {
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt,
             "config": {"label": C, "value": M},
+            **({"plain_numbers": list(dict.fromkeys(plain))} if plain else {}),
         }, [{C: lab, M: v} for lab, v in vals])
         self.reasons.append(f"scene-mix: waffle of {C} by {M}" +
                             (f" in {period}" if period else "") + f" -- {why}")
@@ -1258,50 +1328,138 @@ class _Drafter:
         # "First" and "last" are over every row (#40). Past MAX_BAR_ROWS the
         # chart keeps the largest plus the true lowest, and says so.
         (top, vt), (bottom, vb) = rows[0], rows[-1]
+        # Rows that share the top or the bottom value are all named (#113):
+        # "North leads" over two bars of the same height is false.
+        tops = [lab for lab, v in rows if _same(v, vt)]
+        bottoms = [lab for lab, v in rows if _same(v, vb)]
+        level = len(rows) > 1 and _same(vt, vb)
+        Lh = _humanize(L)
+        things = f"{Lh} values"
         n_all, shown_note, trimmed = len(rows), "", ""
         plain: list[str] = []
-        if n_all > MAX_BAR_ROWS:
-            rows = rows[:MAX_BAR_ROWS - 1] + [rows[-1]]
-            things = f"{_humanize(L)} values"
-            shown_note = (f" The chart shows the {MAX_BAR_ROWS - 1} largest of {n_all} "
-                          f"{things}, plus {bottom}; the text compares all {n_all}.")
+
+        def group(labs: list[str]) -> str:
+            if len(labs) <= 3:
+                return _and(labs)
+            plain.append(f"{len(labs)} {things}")
+            return f"{len(labs)} {things}"
+
+        if n_all > MAX_BAR_ROWS and not level:
+            low = bottoms if len(bottoms) < MAX_BAR_ROWS // 2 else bottoms[-1:]
+            rows = rows[:MAX_BAR_ROWS - len(low)] + rows[-len(low):]
+            lows = _and(low) if len(low) <= 3 else f"the {len(low)} lowest"
+            shown_note = (f" The chart shows the {MAX_BAR_ROWS - len(low)} largest of {n_all} "
+                          f"{things}, plus {lows}; the text compares all {n_all}.")
             # Counts of the full data, which the trimmed dataset cannot account
             # for in the number check (#75): say they are ours.
-            plain = [f"{MAX_BAR_ROWS - 1} largest of {n_all} {things}", f"compares all {n_all}"]
-            trimmed = (f" (chart keeps the {MAX_BAR_ROWS - 1} largest of {n_all} plus the "
-                       f"lowest, {bottom})")
+            plain += [f"{MAX_BAR_ROWS - len(low)} largest of {n_all} {things}",
+                      f"compares all {n_all}"]
+            if len(low) > 3:
+                plain.append(f"the {len(low)} lowest")
+            trimmed = (f" (chart keeps the {MAX_BAR_ROWS - len(low)} largest of {n_all} plus "
+                       f"the lowest, {lows})")
         mname = _humanize(M)
-        p = _pct(vt, vb)
-        fold = fold_phrase(1.0 + p / 100.0) if p is not None else None
-        compare = (f"{top}'s {mname} is {fold} that of {bottom}." if fold else
-                   f"{top} is {_pct_str(p)}% higher than {bottom}." if p is not None else "")
-        lead_note = (self._claim("c-rank", compare,
-                                 p, sid, src={"op": "pct",
-                                              "after": {"sum": M, "where": {L: top}},
-                                              "before": {"sum": M, "where": {L: bottom}}})
-                     if p is not None and len(rows) > 1 else
-                     f"{top} has the highest {mname}.")
-        steps = [{"headline": _sentence_case(f"{top} ranks first"), "commentary": lead_note, "state": top}]
-        if len(rows) > 1:
-            # A plain-number claim, so an edit to data.json that moves the
-            # bottom fails bundle and vet instead of keeping a stale "lowest".
-            low = _sentence_case(f"{bottom} has the lowest {mname}, at {_fmt_value(vb)}.")
-            self.claims.append({"id": "c-rank-low", "text": low, "value": float(vb),
-                                "scene": sid,
-                                "from": {"op": "value", "of": {"sum": M, "where": {L: bottom}},
-                                         "rank": {"by": L, "is": -1}}})
-            steps.append({"headline": _sentence_case(f"{bottom} ranks last"),
-                          "commentary": low + shown_note, "state": bottom})
-        alt = (f"Bar chart of {mname} by {_humanize(L)}: {top} is highest at {_fmt_value(vt)}"
-               + (f", {bottom} lowest at {_fmt_value(vb)}" if len(rows) > 1 else "") + "."
-               + shown_note)
+        vt_s, vb_s = _fmt_value(vt), _fmt_value(vb)
+        steps: list[dict[str, Any]] = []
+        if level:
+            # Every row has the same value: nothing leads.
+            each = self._value_claim("c-rank", _sentence_case(
+                f"{'Both' if n_all == 2 else 'Each'} {'have' if n_all == 2 else 'has'} "
+                f"{mname} of {vt_s}."), vt, sid, M, L, top, rank=None)
+            steps.append({"headline": f"No {Lh} leads", "commentary": each + shown_note,
+                          "state": [lab for lab, _ in rows]})
+            headline = _sentence_case(f"Every {Lh} has the same {mname}")
+            alt = (f"Bar chart of {mname} by {Lh}: every bar is at {vt_s}." + shown_note)
+        else:
+            T, B = group(tops), group(bottoms)
+            several_top, several_bottom = len(tops) > 1, len(bottoms) > 1
+            lead_note = self._rank_comparison(L, M, sid, top, vt, bottom, vb, T, B,
+                                              several_top, several_bottom, len(rows))
+            first = (f"{T} tie for first" if several_top else f"{top} ranks first")
+            steps.append({"headline": _sentence_case(first), "commentary": lead_note,
+                          "state": tops if several_top else top})
+            if len(rows) > 1:
+                # A plain-number claim, so an edit to data.json that moves the
+                # bottom fails bundle and vet instead of keeping a stale "lowest".
+                if not several_bottom:
+                    text = f"{bottom} has the lowest {mname}, at {vb_s}."
+                elif len(bottoms) <= 3:
+                    text = f"{B} have the lowest {mname}, at {vb_s} each."
+                else:
+                    text = f"{B} tie for the lowest {mname}, at {vb_s}."
+                low = self._value_claim("c-rank-low", _sentence_case(text), vb, sid, M, L,
+                                        bottom, rank=-1)
+                steps.append({"headline": _sentence_case(
+                                  f"{B} tie for last" if several_bottom else f"{bottom} ranks last"),
+                              "commentary": low + shown_note,
+                              "state": bottoms if several_bottom else bottom})
+            headline = _sentence_case(
+                f"{T} lead on {mname}" if several_top and len(tops) <= 3 else
+                f"{T} tie for the lead on {mname}" if several_top else
+                f"{top} leads on {mname}")
+            alt = (f"Bar chart of {mname} by {Lh}: {T} {'are' if several_top else 'is'} highest "
+                   f"at {vt_s}"
+                   + (f", {B} lowest at {vb_s}" if len(rows) > 1 else "") + "." + shown_note)
         self._add_scene("bar-steps", {
-            "id": sid, "kind": "scrolly", "headline": _sentence_case(f"{top} leads on {mname}"),
+            "id": sid, "kind": "scrolly", "headline": headline,
             "alt": alt, "steps": steps,
             "config": {"label": L, "y": M, "format": _d3_format([v for _, v in rows])},
-            **({"plain_numbers": plain} if plain else {}),
+            **({"plain_numbers": list(dict.fromkeys(plain))} if plain else {}),
         }, [{L: lab, M: v} for lab, v in rows])
         self.reasons.append(f"scene-rank: bar-steps of {M} by {L}{trimmed} -- {why}")
+
+    def _value_claim(self, cid: str, text: str, value: float, sid: str, M: str, L: str,
+                     lab: str, *, rank: Optional[int]) -> str:
+        spec: dict[str, Any] = {"op": "value", "of": {"sum": M, "where": {L: lab}}}
+        if rank is not None:
+            spec["rank"] = {"by": L, "is": rank}
+        self.claims.append({"id": cid, "text": text, "value": float(value), "scene": sid,
+                            "from": spec})
+        return text
+
+    def _rank_comparison(self, L, M, sid, top, vt, bottom, vb, T, B, several_top,
+                         several_bottom, n_rows) -> str:
+        """The first step's sentence: how far the top is above the bottom. A
+        rate or percent is compared in percentage points (#111); a count in
+        percent, or as a multiple when the gap is large."""
+        mname = _humanize(M)
+        if n_rows < 2:
+            return f"{top} has the highest {mname}."
+        single = not several_top and not several_bottom
+        # With a tie, each side is named with its value: "North and South (500
+        # each)"; the numbers are the data's own.
+        Ts = f"{T} ({_fmt_value(vt)} each)" if several_top else T
+        Bs = f"{B} ({_fmt_value(vb)} each)" if several_bottom else B
+        be = "are" if several_top else "is"
+        scale = self.rate_scale
+        if scale:
+            pp = compute_point_change(vt, vb, scale=scale)
+            mag = _pct_str(pp)
+            if mag == "0":
+                return f"{top} has the highest {mname}." if single else \
+                    _sentence_case(f"{T} have the highest {mname}.")
+            pts = "point" if mag == "1" else "points"
+            text = (f"{_poss(top)} {mname} is {mag} {pts} higher than {_poss(bottom)}." if single else
+                    f"{Ts} {be} {mag} {pts} higher on {mname} than {Bs}.")
+            spec: dict[str, Any] = {"op": "pp", "after": {"sum": M, "where": {L: top}},
+                                    "before": {"sum": M, "where": {L: bottom}}}
+            if scale != 1:
+                spec["scale"] = scale
+            return self._claim("c-rank", text, PointChange(round(pp, 4)), sid, src=spec)
+        p = _pct(vt, vb)
+        if p is None:
+            return (f"{top} has the highest {mname}." if single else
+                    _sentence_case(f"{T} have the highest {mname}."))
+        fold = fold_phrase(1.0 + p / 100.0)
+        if single:
+            text = (f"{_poss(top)} {mname} is {fold} that of {bottom}." if fold else
+                    f"{top} is {_pct_str(p)}% higher than {bottom}.")
+        else:
+            text = (f"{Ts} {'have' if several_top else 'has'} {fold} the {mname} of {Bs}."
+                    if fold else f"{Ts} {be} {_pct_str(p)}% higher on {mname} than {Bs}.")
+        return self._claim("c-rank", text, p, sid,
+                           src={"op": "pct", "after": {"sum": M, "where": {L: top}},
+                                "before": {"sum": M, "where": {L: bottom}}})
 
     # ----- totals (#98) -----
 
@@ -1383,6 +1541,7 @@ class _Drafter:
                       if self.compare == "points" or (tokens & _PERCENT_TOKENS
                                                       and "per" not in tokens)
                       else None)
+        self.rate_scale = rate_scale
         if rate_scale and self.compare == "auto":
             self.reasons.append(
                 f"(note) {M} is a rate or percent, so changes are compared in percentage "

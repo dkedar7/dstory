@@ -191,7 +191,10 @@ a Listen button. Add <code>--theme</code> for a look, <code>--mode slides</code>
 runs that command on eight small public datasets (UK electricity, solar prices, G7 inflation,
 births per woman, renewable electricity, the marathon record, CO2 per person, life expectancy)
 and shows each story live next to its command, its data, its file size and its vet report.
-Nothing is edited by hand, and a test runs every command again so the page cannot go stale.</p>
+Nothing is edited by hand, and a test runs every command again so the page cannot go stale.
+Every other page on this site is built by a script too, and a test fails while any story on it
+runs an older runtime or an older recipe than the released package
+(<code>python scripts/rebuild_docs.py</code> rebuilds those).</p>
 <p class="more">→ <a href="stories/index.html">8 stories on public data, one command each</a> ·
 <a href="drafted/index.html">one CSV in two themes</a></p>
 

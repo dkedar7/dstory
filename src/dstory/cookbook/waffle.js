@@ -88,11 +88,28 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .transition().duration(REDUCE ? 0 : 350)
     .delay((_, i) => REDUCE ? 0 : i * 8).attr("opacity", 1);
 
+  // The legend prints each category's real share, rounded as dstory's prose
+  // rounds it (51.47 -> "51.5", 33.4 -> "33", 0.4 -> "0.4"). Only the cells
+  // are apportioned to make 100; printing the cell count put 34% and 33% on
+  // two equal shares and 0% on a small one (#110).
+  const pctText = p => {
+    if (p >= 99.5 && p < 100) return (Math.floor(p * 10) / 10).toFixed(1);
+    if (p >= 10 && Math.abs(Math.round(p) - p) <= 0.45) return String(Math.round(p));
+    const s = p.toFixed(1).replace(/\.0$/, "");
+    return s === "0" && p > 0 ? "<0.1" : s;
+  };
+
   // Legend, right of the grid.
   const lg = svg.append("g")
     .attr("transform", stacked ? `translate(${left},${top + gridSize + 28})`
       : `translate(${left + gridSize + 48},${top + 8})`);
-  const rowsWithPct = rows.map((d, i) => ({ ...d, pct: cells[i], color: palette[i] }));
+  // Two different shares never print the same: 33.4 and 33.2 read "33.4%"
+  // and "33.2%", not "33%" twice.
+  let pcts = exact.map(pctText);
+  if (pcts.some((t, i) => pcts.some((u, j) => j !== i && u === t &&
+      exact[i].toFixed(1) !== exact[j].toFixed(1))))
+    pcts = exact.map(e => (e >= 0.05 && !(e >= 99.95 && e < 100) ? e.toFixed(1) : pctText(e)));
+  const rowsWithPct = rows.map((d, i) => ({ ...d, pct: pcts[i], color: palette[i] }));
   const item = lg.selectAll("g.item").data(rowsWithPct).join("g")
     .attr("class", "item")
     .attr("transform", (_, i) => `translate(0,${i * (stacked ? 26 : 30)})`);

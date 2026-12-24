@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
-from .prep import _operand_value, RATIO_WINDOWS, recompute_claim
+from .prep import _operand_value, RATIO_WINDOWS, rank_ties, recompute_claim
 
 
 # ---------- result types ----------
@@ -767,6 +767,15 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
             r.fail(f"{where} (\"{c.get('text', '')}\") no longer holds in dataset {ds!r}: "
                    f"{problem}. Update the claim and its text.")
             continue
+        if (tied := _unnamed_ties(spec, rows, c.get("text", ""))):
+            rank = spec["rank"]
+            pos = int(rank.get("is", 1))
+            word = {1: "first", 2: "second", -1: "last"}.get(pos, f"at position {pos}")
+            names = ", ".join(repr(str(k)) for k in tied[:4]) + (" ..." if len(tied) > 4 else "")
+            r.note(f"{where} (\"{c.get('text', '')}\") says one {rank['by']} ranks {word}, "
+                   f"but {names} {'has' if len(tied) == 1 else 'have'} the same value in "
+                   f"dataset {ds!r}: a reader looking at the chart sees a tie. Name them too, "
+                   "or say they tie.")
         if op == "pct" and (col := _percent_unit_column(spec)):
             r.note(f"{where} (\"{c.get('text', '')}\") gives a relative percent change of "
                    f"{col!r}, which is named like a rate or percent: 4% -> 6% reads \"rose "
@@ -777,6 +786,21 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
                    f"points, but the series crossed zero in between ({hidden[0]} = "
                    f"{hidden[1]!r}). A reader will not see the crossing; describe it "
                    "(\"turned negative in ...\") and show the whole series.")
+
+
+_TIE_WORDS = re.compile(r"\b(?:ties?|tied|tying|equal(?:ly)?|level|each|both|joint(?:ly)?)\b",
+                        re.I)
+
+
+def _unnamed_ties(spec: dict[str, Any], rows: list[dict[str, Any]], text: str) -> list[Any]:
+    """The values that tie with the one a ranked claim names and that its
+    text neither names nor admits to (#113). "North and South lead" and
+    "four regions tie for the lead" are fine; "North leads" is not."""
+    tied = rank_ties(spec, rows)
+    if not tied or _TIE_WORDS.search(text):
+        return []
+    low = text.lower()
+    return [k for k in tied if str(k).lower() not in low]
 
 
 def _claim_op(c: dict[str, Any]) -> Optional[str]:
@@ -843,8 +867,9 @@ _NUM_WORDS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
               "eight": 8, "nine": 9, "ten": 10, "twenty": 20, "twice": 2}
 _N_WORDS = "|".join(k for k in _NUM_WORDS if k != "twice")
 # "double its level", "triple what it was" (#72): a multiple, like "two times".
-_NUM_WORDS.update({"double": 2, "triple": 3, "quadruple": 4, "quintuple": 5})
-_MULT_WORDS = "double|triple|quadruple|quintuple|twice"
+_NUM_WORDS.update({"double": 2, "triple": 3, "quadruple": 4, "quintuple": 5,
+                   "sextuple": 6, "septuple": 7, "octuple": 8, "decuple": 10})
+_MULT_WORDS = "double|triple|quadruple|quintuple|sextuple|septuple|octuple|decuple|twice"
 # What a change is measured against: "its 2015 level", "what it was" (#72).
 # "Of the total" / "of their total" is a share of a whole, not a base, so
 # "total" is not one; "the" counts only before a year ("the 2015 level").
@@ -886,21 +911,37 @@ _HEDGE = (r"(?:(?P<hedge>nearly|almost|close\s+to|just\s+under|less\s+than|under
 _HEDGE_UNDER = ("nearly", "almost", "close to", "just under", "less than", "under")
 _HEDGE_OVER = ("more than", "well over", "just over", "over", "at least")
 _RATIO_VERBS = {"doubled": 2.0, "tripled": 3.0, "quadrupled": 4.0, "quintupled": 5.0,
-                "halved": 0.5}
+                # past quintupled (#85): read as "6-fold" .. "10-fold"
+                "sextupled": 6.0, "septupled": 7.0, "octupled": 8.0, "nonupled": 9.0,
+                "decupled": 10.0, "halved": 0.5}
 # The gerunds say the same (#70): "sales doubling in a year".
 _RATIO_GERUNDS = {"doubling": "doubled", "tripling": "tripled", "quadrupling": "quadrupled",
-                  "quintupling": "quintupled", "halving": "halved"}
+                  "quintupling": "quintupled", "sextupling": "sextupled",
+                  "septupling": "septupled", "octupling": "octupled", "nonupling": "nonupled",
+                  "decupling": "decupled", "halving": "halved"}
 _ANY_VERB = "|".join(_SCENE_UP + _SCENE_DOWN)
+# The verb right before a multiple sets its direction (#88): "fell 6-fold" and
+# "dropped 6x" are a sixth of the base, as "fell by a factor of six" is.
+_DIR_VERB = rf"\b(?P<dir>(?:{_ANY_VERB})\w*|up\b|down\b)\s+(?:by\s+)?"
+_DIR = rf"(?:{_DIR_VERB})?"
+# Fractions of a base, "a sixth of its 2015 level" (#88).
+_FRACS = {"half": 2, "third": 3, "quarter": 4, "fifth": 5, "sixth": 6, "seventh": 7,
+          "eighth": 8, "ninth": 9, "tenth": 10}
+_FRAC_NUMERATORS = {"a": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+                    "seven": 7, "eight": 8, "nine": 9}
 # Every wording of "the value is N times what it was" (#49, #50, #51). Each
 # pattern names `n` (or `verb`), and may name `hedge`, `more` and `dir`.
 _RATIO_PATTERNS: list[tuple[re.Pattern, bool]] = [(re.compile(p, re.I), legacy) for p, legacy in [
     # legacy=True: also checked for a unit-less claim, as before 0.15.5.
     (rf"\b{_HEDGE}(?P<verb>{'|'.join(_RATIO_VERBS)})\b", True),
     (rf"\b{_HEDGE}(?P<verb>{'|'.join(_RATIO_GERUNDS)})\b", False),
-    (rf"\b{_HEDGE}{_N}[- ]?fold\b", True),                       # "12-fold", "tenfold"
-    (rf"(?<![\w.]){_HEDGE}(?P<n>{_NUMBER})\s*[x×](?!\w)", False),  # "5x"
+    (rf"{_DIR}\b{_HEDGE}{_N}[- ]?fold\b", True),                  # "12-fold", "fell tenfold"
+    (rf"{_DIR}(?<![\w.]){_HEDGE}(?P<n>{_NUMBER})\s*[x×](?!\w)", False),  # "5x", "dropped 6x"
+    # "grew x3", "up x9", "up ×9" (#85): the sign before the number, as slides
+    # write it. Only after a verb, so a name such as "x86" stays a name.
+    (rf"{_DIR_VERB}(?<![\w.]){_HEDGE}(?:x|×\s?)(?P<n>{_NUMBER})(?![\w.%]|,\d)", False),
     (rf"\b{_HEDGE}(?P<n>{_NUMBER})\s+times\b(?P<more>\s+more\b)?", False),
-    (rf"\b{_HEDGE}(?P<n>{_N_WORDS})\s+times\s+(?:(?P<more>more)|over|as|larger|bigger|"
+    (rf"\b{_HEDGE}(?P<n>{_N_WORDS})[\s-]+times\s+(?:(?P<more>more)|over|as|larger|bigger|"
      r"higher|greater)\b", False),
     (rf"\b(?:{_ANY_VERB})\w*\s+{_HEDGE}(?P<n>{_N_WORDS})\s+times\b", False),  # "rose two times"
     (rf"\b{_HEDGE}(?P<n>twice)\s+as\s+(?:many|much|large|big|high|great|long)\b", False),
@@ -913,7 +954,7 @@ _RATIO_PATTERNS: list[tuple[re.Pattern, bool]] = [(re.compile(p, re.I), legacy) 
     (rf"\b{_HEDGE}(?P<n>{_N_WORDS})\s+times\s+{_BASE}", False),
     (rf"\b{_HEDGE}(?P<n>{_MULT_WORDS})\s+{_BASE}", False),
     # "fell to a tenth of its 2015 level", "is half what it was" (#72)
-    (rf"\b{_HEDGE}(?:(?P<fk>a|one|two|three|four|nine)[- ])?(?P<frac>half|third|quarter|fifth|tenth)s?"
+    (rf"\b{_HEDGE}(?:(?P<fk>{'|'.join(_FRAC_NUMERATORS)})[- ])?(?P<frac>{'|'.join(_FRACS)})s?"
      rf"\s+(?:of\s+)?{_BASE}",
      False),
     # "is now 10% of its 2015 level" (#72); a bare "12% of users" stays a share.
@@ -936,6 +977,10 @@ def ratio_window(n: float) -> tuple[float, float]:
     "two times" and "by a factor of two" all mean what "doubled" means; from
     FOLD_MIN_RATIO up, N is what the ratio rounds to (prep writes "12-fold")."""
     from .prep import FOLD_MIN_RATIO
+    if 0 < n < 1 and float(n) != 0.5:
+        # "fell 6-fold" is a sixth: the window of 6-fold, turned over (#88).
+        lo, hi = ratio_window(round(1 / n, 9))
+        return (1 / hi, 1 / lo)
     word = {2.0: "doubled", 3.0: "tripled", 4.0: "quadrupled", 5.0: "quintupled",
             0.5: "halved"}.get(float(n))
     if word:
@@ -990,9 +1035,8 @@ def _ratio_mention_spans(text: str) -> list[tuple[int, int, str, Callable[[float
             g = m.groupdict()
             hedge = g.get("hedge")
             if g.get("frac"):
-                k = {"two": 2, "three": 3, "four": 4, "nine": 9}.get((g.get("fk") or "").lower(), 1)
-                n = k / {"half": 2, "third": 3, "quarter": 4, "fifth": 5,
-                         "tenth": 10}[g["frac"].lower()]
+                k = _FRAC_NUMERATORS.get((g.get("fk") or "").lower(), 1)
+                n = k / _FRACS[g["frac"].lower()]
                 if not 0 < n < 1:
                     continue
                 ns = [n]
@@ -2142,6 +2186,25 @@ def _scene_recipes(html: str) -> dict[str, str]:
     return out
 
 
+def _current_recipe_scenes(html: str) -> set[str]:
+    """Scene ids whose script is exactly the recipe this version ships, so
+    advice to copy the recipe again would change nothing (#107)."""
+    from .cookbook import recipe_js
+    out: set[str] = set()
+    for body in _SCRIPT_BODY.findall(html):
+        m = _RECIPE_HEADER.search(body)
+        if not m:
+            continue
+        for sid in _REGISTER.findall(body):
+            try:
+                want = recipe_js(m.group(1), sid)
+                if body.replace("\r\n", "\n").strip() == want.replace("\r\n", "\n").strip():
+                    out.add(sid)
+            except (KeyError, ValueError, OSError):
+                pass
+    return out
+
+
 def recopy_hint(sid: str, recipe: str | None = None) -> str:
     """The command that copies a scene's recipe again, as a vet hint. It names
     --force and the backup, because the scene file may hold the author's own
@@ -2823,8 +2886,11 @@ SHORTENED_AUDIT_JS = r"""
   // top of that is the difference between a recipe's width estimate and the
   // measured width. This used to ask only that the name not overlap the
   // labels as drawn, so a label a current recipe cut to keep its gap was
-  // reported, with advice to copy the recipe again (#93).
-  const GAP = 8, EDGE = 3;
+  // reported, with advice to copy the recipe again (#93). The edge is 7
+  // units: the recipes keep 4 to 6 from it, and measure with the advance
+  // width where this reads the glyph box, so at 3 a name cut by a unit at the
+  // edge of the room the recipe gives it was reported as fitting (#107).
+  const GAP = 8, EDGE = 7;
   const cut = el => {
     const title = el.querySelector(':scope > title');
     const shown = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('');
@@ -3557,10 +3623,11 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
     try:
         html_text = html_abs.read_text(encoding="utf-8", errors="replace")
         scene_recipes = _scene_recipes(html_text)
+        current_recipes = _current_recipe_scenes(html_text)
         from .receipts import recomputed
         receipt_values = recomputed(embedded_data(html_text) or {})
     except OSError:
-        scene_recipes = {}
+        scene_recipes, current_recipes = {}, set()
     try:
         from .figure import figure_scenes
         figure_ids = {str(s.get("id")) for s in figure_scenes(embedded_data(html_text) or {})}
@@ -3754,12 +3821,20 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
             except Exception:
                 shortened = []
             for sid, shown, full in shortened:
+                if sid in current_recipes:
+                    # Copying the recipe again would change nothing (#107).
+                    advice = (f" — the scene already holds the current "
+                              f"{scene_recipes.get(sid)} recipe, which keeps a margin around "
+                              "its labels; shorten the name in the dataset if the cut hides "
+                              "what a reader needs.")
+                elif sid in recipe_scenes:
+                    advice = (" — copy the recipe again with " + recopy(sid)
+                              + ": the recipes as shipped cut a name only when it would "
+                                "touch the next label or leave the chart.")
+                else:
+                    advice = "."
                 renders.note(f"viewport {w}x{h}: in scene {sid!r}, the label \"{shown}\" is "
-                             f"shortened although \"{full}\" fits"
-                             + (" — copy the recipe again with " + recopy(sid)
-                                + ": the recipes as shipped cut a name only when it would "
-                                  "touch the next label or leave the chart."
-                                if sid in recipe_scenes else "."))
+                             f"shortened although \"{full}\" fits" + advice)
             try:
                 offchart = page.evaluate(OFFCHART_AUDIT_JS)
             except Exception:

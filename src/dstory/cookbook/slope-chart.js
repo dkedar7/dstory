@@ -29,7 +29,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   // Annotations are 11px monospace: 0.6em a character. The larger of that and
   // the measured width holds even before the web font has loaded.
   const MONO = 6.7;
-  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  const textLen = el => {
+    // The estimate is a floor only until the web fonts are in: it is 5% wider
+    // than JetBrains Mono, and cut names that fit (#107).
+    const m = el.getComputedTextLength();
+    return m > 0 && (!document.fonts || document.fonts.status === "loaded") ? m
+      : Math.max(m, el.textContent.length * MONO);
+  };
   function measure(svgSel, texts, weight) {
     const t = svgSel.append("text").attr("class", "annotation")
       .attr("font-weight", weight || 400).attr("x", -9999).attr("y", -9999);
@@ -45,7 +51,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   // only past the cap is the name shortened.
   const extra = { left: 0, right: 0 };
   function fitText(sel, side, name, build) {
-    const room = () => margin[side] - 18 + extra[side];   // 10 gap + 4 edge + 4 slack
+    const room = () => margin[side] - 15 + extra[side];   // 10 gap + 4 edge + 1 slack
     const run = () => sel.each(function (d) {
       if (this.__whole == null) this.__whole = this.textContent;
       this.textContent = this.__whole;              // also drops an old <title>
@@ -106,7 +112,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   // and the left shows only the values: two columns of names left a sliver
   // for the slopes (#68).
   const NARROW = W < 480;
-  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.3 : 0.4));
+  // 0.35 on a desktop drawing: at 0.3, "Wholesale and Retail Trade  1,000" was cut
+  // beside slopes with room to spare (#107).
+  const MAX_SIDE = Math.round(W * (NARROW ? 0.55 : W >= 600 ? 0.35 : 0.4));
   // A side is the label + 10 (gap to the dot) + 4 (edge) + 4 (fitText's slack)
   // + 2, so a label that measured as fitting is never shortened (#64).
   const side = (texts, wt) => Math.min(MAX_SIDE, Math.max(NARROW ? 36 : 80,

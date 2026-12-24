@@ -194,8 +194,14 @@ The prose follows newsroom conventions so a reader can't be misled:
   not "rose 50%". A measure counts as a rate when its name says so (`rate`,
   `pct`, `percent`, `share`) and its values lie within ±100. Pass
   `--compare points` or `--compare percent` (`compare=` in Python) to choose
-  for yourself.
+  for yourself. The ranking scene follows the same rule: "Spain's unemployment
+  rate is 8 points higher than Germany's".
 - Big multiples read as "rose 12-fold", not "rose 1100%".
+- A count's biggest change is ranked in percent, and says so ("the biggest
+  percentage change of any industry"); the dot chart beside it is sorted the
+  same way.
+- Rows that tie are named together ("North and South lead on sales"; "No and
+  Yes hold the largest shares: 33.4% each"), never one of them alone.
 - A change across zero is described ("turned negative in 2023"), never given as
   a percent.
 - Daily dates read "on Jan 2, 2024".
@@ -251,7 +257,15 @@ checkout.
 ```bash
 python scripts/build_stories.py       # run every command, vet in a browser, write docs/stories/
 python scripts/fetch_story_data.py    # download the public data again (not needed to rebuild)
+python scripts/rebuild_docs.py        # rebuild every page under docs/ that is out of date
 ```
+
+Every page under `docs/` is built by a script, and none can fall behind the
+package: `tests/test_docs_fresh.py` fails while any bundled story there runs
+an older `story.js` or `story.css`, or draws a scene with an older version of
+its recipe, and names the command that rebuilds it. `rebuild_docs.py --check`
+lists them; on release day `rebuild_docs.py --all` rebuilds everything from
+the released package.
 
 ## Write the story in Markdown
 
@@ -653,14 +667,16 @@ negative"). The vetter fails a claim whose `from` has a negative base.
 A claim is only as good as the words the reader sees, so the vetter also checks
 the prose around it. Give a claim a `scene` and every change that scene's
 headline, commentary, steps or alt text states must fit one of its claims:
-"doubled"…"quintupled", "N-fold", "5x", "three times over", "by a factor of
-ten", "multiplied by five", "fell by half", "rose by a third", a percent change
+"doubled"…"quintupled" (and on to "decupled"), "N-fold", "5x", "x5", "three
+times over", "by a factor of ten", "multiplied by five", "fell by half", "rose
+by a third", a percent change
 with a direction ("rose 30%", "soared 30%", "plummeted 30%", "down 4%", "a 30%
 drop", "30% higher", "30% fewer", "+30%", "-30%") and a change in points ("up 2
 points", "2 points lower"). Every way of saying "N times" shares one window, so "twofold",
 "2x", "by a factor of two", "double its 2015 level" and "two times what it
-was" mean exactly what "doubled" means; "fell to a tenth of its 2015 level"
-and "is now 10% of its 2015 level" are read as a ratio of 0.1, and spelled-out
+was" mean exactly what "doubled" means; "fell to a tenth of its 2015 level",
+"fell 10-fold" and "is now 10% of its 2015 level" are read as a ratio of 0.1
+(and "a sixth of its level" as 0.17), and spelled-out
 figures ("fell ninety percent") like digits. A hedge counts:
 "nearly doubled" fits 1.9, "more than quadrupled" fits 4.8, and "nearly
 doubled" at 2.3 still fails. The direction counts, so "Churn fell 30%"
@@ -668,7 +684,9 @@ against a claim that churn rose 30% stops the build, as does editing the
 headline to "quintupled" and forgetting the claim. A bare figure with no
 direction ("12% of users", "made up 47%") is a level or a share, not a change,
 and is left alone. A percent after a verb the vetter has no direction for
-("zoomed 30%") is noted, so you know it went unchecked. If a scene states a second change, register a claim for it
+("zoomed 30%") is noted, so you know it went unchecked. A claim that names one
+row as first or last ("West has the lowest sales") gets a note when another
+row has the same value and the text neither names it nor says they tie. If a scene states a second change, register a claim for it
 too. A scene that states a change with no claim tied to it, and a claim with
 no `scene`, are noted by `bundle` and `vet`: nothing checks that prose against
 the data until you register a claim with that scene's id. A claim whose
@@ -820,13 +838,13 @@ is `docs/compare/index.html`.
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
 | Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 472 KB (`--vendor`) |
+| As one file | 1,490 KB (`embed-resources: true`) | 486 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-21 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-24 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:

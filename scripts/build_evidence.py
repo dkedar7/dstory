@@ -198,6 +198,10 @@ def c_unit(ctx):      ctx.edit_prose("scene-shift", "fell 31 points", "fell 31%"
 def c_multiple(ctx):  ctx.edit_prose("scene-trend", "tripled", "quintupled")
 def c_fold(ctx):      ctx.edit_prose("scene-rank", "29-fold", "92-fold")
 def c_hedge(ctx):     ctx.edit_prose("scene-trend", "tripled", "more than quadrupled")
+def c_x_before(ctx):  ctx.edit_prose("scene-trend", "tripled", "grew x5")
+def c_septupled(ctx): ctx.edit_prose("scene-trend", "tripled", "septupled")
+def c_fold_down(ctx): ctx.edit_prose("scene-trend", "tripled", "fell 3-fold")
+def c_sixth(ctx):     ctx.edit_prose("scene-trend", "tripled", "fell to a sixth of its 2000 level")
 def c_spelled(ctx):   ctx.edit_prose("scene-shift", "rose 25%", "rose fifty percent")
 def c_second(ctx):    ctx.edit_prose("scene-trend", "rose 17% from 2002", "rose 71% from 2002")
 def c_base(ctx):      ctx.edit_prose("scene-shift", "it rose 14%", "it is now double its 1960 level")
@@ -259,6 +263,7 @@ def c_claim_scene_typo(ctx):
 
 def c_row(ctx):       _set_row(ctx, "shift", {"source": "Coal"}, "end", 7.0)
 def c_rank(ctx):      _set_row(ctx, "shift", {"country": "Italy"}, "end", 93.7)
+def c_tie(ctx):       _set_row(ctx, "rank", {"country": "India"}, "tonnes_co2_per_person", 0.5)
 
 
 def c_value(ctx):
@@ -590,6 +595,11 @@ CASES: list[Case] = [
     Case("wrong-multiple", "prose", "china", "\"Tripled\" edited to \"quintupled\"", c_multiple),
     Case("wrong-fold", "prose", "co2", "Digits swapped in a multiple", c_fold),
     Case("overstated-hedge", "prose", "china", "A hedge that overstates", c_hedge),
+    Case("multiple-x-first", "prose", "china", "A multiple written \"x5\", sign first", c_x_before),
+    Case("multiple-past-five", "prose", "china", "\"Tripled\" edited to \"septupled\"", c_septupled),
+    Case("fold-wrong-way", "prose", "china", "A rise written as \"fell 3-fold\"", c_fold_down),
+    Case("fraction-of-base", "prose", "china", "A rise written as \"a sixth of its 2000 level\"",
+         c_sixth),
     Case("spelled-out", "prose", "life", "A wrong percent, spelled out", c_spelled),
     Case("second-number", "prose", "china", "The second number in a scene is wrong", c_second),
     Case("double-its-level", "prose", "life", "A false multiple of an earlier level", c_base),
@@ -621,6 +631,7 @@ CASES: list[Case] = [
     # --- the data changed under the prose
     Case("data-row-edited", "data", "electricity", "One data value changed", c_row),
     Case("superlative-broken", "data", "life", "A data change makes \"the biggest\" false", c_rank),
+    Case("tie-hidden", "data", "co2", "A data change makes \"the lowest\" a tie", c_tie),
     Case("claim-value-edited", "data", "china", "A claim's value edited by hand", c_value),
     Case("row-deleted", "data", "co2", "The row a claim is about is deleted", c_row_gone),
     Case("stale-bundle", "data", "china", "data.json edited after the HTML was built", c_stale_bundle,

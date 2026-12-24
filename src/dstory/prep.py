@@ -443,6 +443,51 @@ def _with_key(o: Any, by: str, key: Any) -> Any:
     return o
 
 
+def _ranked(spec: dict[str, Any], rows: list[dict[str, Any]]):
+    """(me, by, pos, scored) for a claim whose `from` has a rank, where
+    scored is [(key, magnitude)] over every value of the `by` column; None
+    when there is no rank to check."""
+    rank = spec.get("rank")
+    if not isinstance(rank, dict) or not isinstance(rank.get("by"), str):
+        return None
+    by, pos = rank["by"], int(rank.get("is", 1))
+    ops = _FROM_OPS[spec["op"]]
+    me = next((spec[k]["where"][by] for k in ops
+               if isinstance(spec.get(k), dict) and by in (spec[k].get("where") or {})), None)
+    if me is None:
+        return None
+    keys: list[Any] = []
+    for r in rows:
+        k = r.get(by) if isinstance(r, dict) else None
+        if k is not None and not any(_same(k, x) for x in keys):
+            keys.append(k)
+    scored = []
+    for k in keys:
+        sub = {**spec, **{n: _with_key(spec.get(n), by, k) for n in ops}}
+        v = _evaluate(sub, rows)
+        if v is not None:
+            scored.append((k, _magnitude(spec["op"], v)))
+    return me, by, pos, scored
+
+
+def rank_ties(spec: dict[str, Any], rows: list[dict[str, Any]]) -> list[Any]:
+    """The other values of a ranked claim's `by` column that score the same
+    as the one it names (#113): "West has the lowest sales" when East has the
+    same sales. Empty when the claim has no rank or nothing ties."""
+    try:
+        ranked = _ranked(spec, rows)
+    except (ValueError, TypeError, KeyError):
+        return []
+    if ranked is None:
+        return []
+    me, _, _, scored = ranked
+    mine = next((m for k, m in scored if _same(k, me)), None)
+    if mine is None:
+        return []
+    tol = 1e-9 * max(1.0, abs(mine))
+    return [k for k, m in scored if not _same(k, me) and abs(m - mine) <= tol]
+
+
 def recompute_claim(spec: dict[str, Any], rows: list[dict[str, Any]]
                     ) -> tuple[Optional[float], Optional[str]]:
     """Recompute a claim's value from its `from` spec over a dataset's rows.
@@ -463,26 +508,10 @@ def recompute_claim(spec: dict[str, Any], rows: list[dict[str, Any]]
             return value, (f"its base (before) is negative ({base:g} -> {after:g}), so a "
                            f"{'percent change' if spec['op'] == 'pct' else 'ratio'} reads "
                            "backwards; describe the change in units instead")
-    rank = spec.get("rank")
-    if not isinstance(rank, dict) or not isinstance(rank.get("by"), str):
+    ranked = _ranked(spec, rows)
+    if ranked is None:
         return value, None
-    by, pos = rank["by"], int(rank.get("is", 1))
-    ops = _FROM_OPS[spec["op"]]
-    me = next((spec[k]["where"][by] for k in ops
-               if isinstance(spec.get(k), dict) and by in (spec[k].get("where") or {})), None)
-    if me is None:
-        return value, None
-    keys: list[Any] = []
-    for r in rows:
-        k = r.get(by) if isinstance(r, dict) else None
-        if k is not None and not any(_same(k, x) for x in keys):
-            keys.append(k)
-    scored = []
-    for k in keys:
-        sub = {**spec, **{n: _with_key(spec.get(n), by, k) for n in ops}}
-        v = _evaluate(sub, rows)
-        if v is not None:
-            scored.append((k, _magnitude(spec["op"], v)))
+    me, by, pos, scored = ranked
     order = sorted(scored, key=lambda kv: -kv[1])
     idx = pos - 1 if pos > 0 else len(order) + pos
     word = {1: "first", 2: "second", -1: "last"}.get(pos, f"at position {pos}")

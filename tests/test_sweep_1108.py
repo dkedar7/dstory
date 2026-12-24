@@ -148,8 +148,8 @@ def _many_cities():
 def test_superlatives_cover_every_category_when_the_chart_is_trimmed():
     d = draft(_many_cities(), title="x")
     s = next(s for s in d.story["scenes"] if s["id"] == "scene-shift")
-    assert s["headline"] == "Smallville rose 8-fold between 2019 and 2023, the biggest shift of any city"
-    assert s["commentary"].startswith("City00 changed least: it rose 5%.")
+    assert s["headline"] == "Smallville rose 8-fold between 2019 and 2023, the biggest percentage change of any city"   # #106: says which measure
+    assert s["commentary"].startswith("City00 changed least in percentage terms: it rose 5%.")
     assert "limited to the largest by pop in 2023, plus Smallville and City00" in s["commentary"]
     shown = {r["city"] for r in d.story["datasets"]["shift"]}
     assert len(shown) == 15 and {"Smallville", "City00", "City18"} <= shown

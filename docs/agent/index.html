@@ -64,7 +64,7 @@ not a language model, so the page can be built again and a test checks it agains
 Two of the calls are wrong on purpose, to show what the server says.</p>
 
 <h2>What the session built</h2>
-<p>The story the last bundle wrote, live: <a href="story.html">story.html</a>, 452 KB, one
+<p>The story the last bundle wrote, live: <a href="story.html">story.html</a>, 464 KB, one
 file that loads nothing from the network. The first scene is the draft's; the second was added
 by the calls below. <a href="data.json">data.json</a> is the project file the tools edited, in
 the same form an author edits by hand.</p>
@@ -231,7 +231,7 @@ directory the server was started in.</p>
     "subtitle": "",
     "deck": "",
     "author": "",
-    "published": "2026-12-20",
+    "published": "2026-12-24",
     "theme": "editorial-noir",
     "audience": "general-public",
     "mode": "scroll",
@@ -471,7 +471,7 @@ directory the server was started in.</p>
     "name": "bar-steps",
     "kind": "scrolly",
     "script": "scenes/scene-countries.js",
-    "documentation": "recipe: bar-steps\nkind: scrolly\nsummary: A sticky bar chart where each scroll step spotlights a different bar.\n\nDataset rows: { \"&lt;label&gt;\": \"Product\", \"&lt;y&gt;\": -38 }   (positive or negative)\nscene.steps[i].state (optional): a bar label to spotlight; defaults to bar i.\nscene.config (all optional):\n  { \" …"
+    "documentation": "recipe: bar-steps\nkind: scrolly\nsummary: A sticky bar chart where each scroll step spotlights a different bar.\n\nDataset rows: { \"&lt;label&gt;\": \"Product\", \"&lt;y&gt;\": -38 }   (positive or negative)\nscene.steps[i].state (optional): a bar label to spotlight, or a list of labels;\n  defaults to bar i.\nscene.confi …"
   },
   "wrote": [
     "data.json",
@@ -751,6 +751,10 @@ directory the server was started in.</p>
       "from": "",
       "to": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries."
     },
+    "published": {
+      "from": "2026-12-24",
+      "to": "2026-12-20"
+    },
     "theme": {
       "from": "editorial-noir",
       "to": "warm-print"
@@ -796,7 +800,7 @@ directory the server was started in.</p>
 <div><p class="label">Came back</p><pre><code>{
   "bundled": true,
   "html": "china-co2-per-person/dist/story.html",
-  "bytes": 462636,
+  "bytes": 475095,
   "self_contained": true,
   "remote": [],
   "vendored": [
@@ -901,7 +905,7 @@ claude mcp add dstory -- dstory mcp            # Claude Code</code></pre>
 <p>Then ask for a story from a file of your own. The tools are plain functions in
 <code>dstory.agent</code>, so the same calls work from Python without a server.</p>
 
-<footer>Recorded with dstory 0.16.1. <a href="../index.html">dstory docs</a> ·
+<footer>Recorded with dstory 0.17.0. <a href="../index.html">dstory docs</a> ·
 <a href="../evidence/index.html">the vetter benchmark</a> ·
 <a href="../stories/index.html">live stories</a></footer>
 </main>
