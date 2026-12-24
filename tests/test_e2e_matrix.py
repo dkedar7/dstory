@@ -2210,3 +2210,107 @@ def test_long_names_and_real_shares_as_seen(pw, names_stories, mode, extras, w, 
     assert page.evaluate("document.documentElement.scrollWidth") <= w + 1, where
     page.close()
     assert not errors, (where, errors)
+
+
+# ---- a chart drawn at a fixed pixel width (#112) ----------------------------
+# The most common habit in D3 examples: width 900. On a phone it runs off the
+# screen and the page scrolls sideways; the vetter must say so, in both modes,
+# with and without the a11y extras. The same chart inside an overflow-x: auto
+# box is a choice and is not flagged, and no recipe ever is.
+
+WIDE_JS = """STORY.register("%s", (mount, data, scene) => {
+  const r = data.datasets.d, x = d3.scaleBand(r.map(d => d.m), [40, 880]).padding(.2),
+        y = d3.scaleLinear([0, d3.max(r, d => d.v)], [360, 20]);
+  const host = %s;
+  const svg = d3.select(host).append("svg").attr("width", 900).attr("height", 400);
+  svg.selectAll("rect").data(r).join("rect").attr("x", d => x(d.m)).attr("y", d => y(d.v))
+     .attr("width", x.bandwidth()).attr("height", d => 360 - y(d.v)).attr("fill", "var(--accent)");
+  return null;
+});"""
+WIDE_SCENE_JS = {
+    "w-fixed": WIDE_JS % ("w-fixed", "mount"),
+    "w-boxed": WIDE_JS % ("w-boxed", 'd3.select(mount).append("div").style("overflow-x", "auto").node()'),
+    "w-nested": WIDE_JS % ("w-nested", 'd3.select(mount).append("div").node()'),
+    "w-bars": recipe_js("bar-steps", "w-bars"),
+}
+WIDE_ROWS = [{"m": m, "v": v} for m, v in zip("Jan Feb Mar Apr May Jun Jul Aug".split(),
+                                               [3, 5, 4, 7, 8, 6, 9, 12])]
+WIDE_SCENES = [
+    {"id": "w-fixed", "kind": "simple", "dataset": "d", "headline": "August was the best month",
+     "alt": "Bars by month.", "source_line": "Test data"},
+    {"id": "w-boxed", "kind": "simple", "dataset": "d", "headline": "The same, in a box that scrolls",
+     "alt": "Bars by month.", "source_line": "Test data"},
+    {"id": "w-nested", "kind": "simple", "dataset": "d", "headline": "The same, one box down",
+     "alt": "Bars by month.", "source_line": "Test data"},
+    {"id": "w-bars", "kind": "scrolly", "dataset": "bars", "headline": "Coal alone shrank",
+     "alt": "Bars: Solar 31, Wind 18, Coal -12.", "source_line": "Test data",
+     "config": {"label": "label", "y": "value"},
+     "steps": [{"headline": "Solar grew most."}, {"headline": "Coal fell."}]},
+]
+
+
+@pytest.fixture(scope="module")
+def wide_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": WIDE_SCENES,
+                     "datasets": {"d": WIDE_ROWS, "bars": BARS}}
+            d = tmp_path_factory.mktemp(f"wide-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=WIDE_SCENE_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (768, 1024), (390, 844)])
+def test_a_fixed_width_chart_is_flagged_where_it_runs_off(pw, wide_stories, mode, extras, w, h):
+    from dstory.vet import WIDE_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    page.goto(wide_stories[mode, extras].as_uri(), wait_until="load")
+    found = {}
+    for sid in ("w-fixed", "w-boxed", "w-nested", "w-bars"):
+        _show_scene(page, mode, sid)
+        page.wait_for_selector(f"[data-mount='{sid}'] svg rect", state="attached", timeout=15000)
+        found.update({x[0]: x for x in page.evaluate(WIDE_AUDIT_JS) if x[0] == sid})
+    where = f"{mode}/{extras}/{w}"
+    if mode == "scroll":
+        # Below 900 px the page scrolls sideways, whether or not the <svg> is
+        # one box down.
+        want = {"w-fixed", "w-nested"} if w < 900 else set()
+        assert set(found) == want, (where, found)
+        for sid in want:
+            assert found[sid][1:3] == ["svg", 900] and found[sid][4] == "page", (where, found)
+    else:
+        # A slide fits an <svg> drawn straight into a simple scene (story.css);
+        # one box down it does not, and the slide's frame cuts it.
+        assert "w-fixed" not in found and "w-boxed" not in found and "w-bars" not in found, (where, found)
+        room = page.evaluate("document.querySelector(\"[data-mount='w-nested']\").clientWidth")
+        if room < 900:
+            assert found["w-nested"][4] == "frame" and found["w-nested"][3] > 0, (where, found)
+        else:
+            assert "w-nested" not in found, (where, room, found)
+        if w < 900:
+            assert room < 900, (where, room)
+    page.close()
+
+
+def test_vet_fails_a_chart_wider_than_the_screen_and_says_how_to_fix_it(tmp_path):
+    """#112: the repro from the issue fails "Renders correctly" at 768 and 390,
+    naming the scene, and the same chart in an overflow-x: auto box passes."""
+    pytest.importorskip("playwright.sync_api")
+    from dstory.vet import browser_available, vet
+    ok, why = browser_available()
+    if not ok:
+        pytest.skip(why)
+    story = {"meta": dict(META, mode="scroll"), "scenes": WIDE_SCENES[:2], "datasets": {"d": WIDE_ROWS}}
+    res = build(story, tmp_path / "p", scenes={k: WIDE_SCENE_JS[k] for k in ("w-fixed", "w-boxed")},
+                vendor=True, check_claims=False)
+    rep = vet(res.html, data=tmp_path / "p" / "data.json")
+    renders = next(d for d in rep.dimensions if d.name.startswith("Renders"))
+    wide = [i for i in renders.issues if "out of sight" in i]
+    assert [i.split(":")[0] for i in wide] == ["viewport 768x1024", "viewport 390x844"], renders.issues
+    assert all("'w-fixed'" in i and "900 px wide" in i and "scrolls sideways" in i
+               and "overflow-x: auto" in i for i in wide), wide
+    assert not any("w-boxed" in i for i in renders.issues), renders.issues

@@ -907,6 +907,20 @@
       ]
     },
     {
+      "id": "chart-wider-than-phone",
+      "group": "chart",
+      "base": "china",
+      "error": "A chart drawn at a fixed 900 px, wider than a phone",
+      "before": "the chart drawn at its column's width",
+      "after": "the chart set to a fixed 900 px, the habit of most D3 examples",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 768x1024: scene 'scene-trend': the chart is 900 px wide on a 768 px screen and 183 px of it is out of sight, so the page scrolls sideways. Draw at the mount's width (mount.clientWidth), or set a viewBox and width: 100%. If it should scroll, put it in a box with overflow-x: auto."
+      ]
+    },
+    {
       "id": "number-rewritten-in-browser",
       "group": "chart",
       "base": "china",
