@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 164.7,
+      "size_kb": 177.3,
       "draft_seconds": 0.3,
-      "vet_seconds": 11.5,
+      "vet_seconds": 11.1,
       "vet": [
         {
           "name": "Renders correctly",
@@ -86,9 +86,9 @@
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 136.5,
+      "size_kb": 148.5,
       "draft_seconds": 0.2,
-      "vet_seconds": 11.0,
+      "vet_seconds": 10.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -150,9 +150,9 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 147.7,
-      "draft_seconds": 0.4,
-      "vet_seconds": 17.2,
+      "size_kb": 160.7,
+      "draft_seconds": 0.5,
+      "vet_seconds": 16.9,
       "vet": [
         {
           "name": "Renders correctly",
@@ -270,9 +270,9 @@
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 135.9,
-      "draft_seconds": 0.6,
-      "vet_seconds": 10.3,
+      "size_kb": 148.5,
+      "draft_seconds": 0.3,
+      "vet_seconds": 8.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,9 +328,9 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 418.3,
+      "size_kb": 430.3,
       "draft_seconds": 0.9,
-      "vet_seconds": 16.8,
+      "vet_seconds": 16.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -503,9 +503,9 @@
       "headlines": [
         "Wind rose 95-fold between 2000 and 2025"
       ],
-      "size_kb": 1051.7,
-      "draft_seconds": 0.6,
-      "vet_seconds": 12.0,
+      "size_kb": 1064.1,
+      "draft_seconds": 1.4,
+      "vet_seconds": 11.2,
       "vet": [
         {
           "name": "Renders correctly",

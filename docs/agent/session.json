@@ -1,5 +1,5 @@
 {
- "dstory": "0.16.1",
+ "dstory": "0.17.0",
  "files": [
   "china-co2-per-person.csv",
   "co2-per-person-2023.csv"
@@ -148,7 +148,7 @@
      "subtitle": "",
      "deck": "",
      "author": "",
-     "published": "2026-12-20",
+     "published": "2026-12-24",
      "theme": "editorial-noir",
      "audience": "general-public",
      "mode": "scroll",
@@ -380,7 +380,7 @@
      "name": "bar-steps",
      "kind": "scrolly",
      "script": "scenes/scene-countries.js",
-     "documentation": "recipe: bar-steps\nkind: scrolly\nsummary: A sticky bar chart where each scroll step spotlights a different bar.\n\nDataset rows: { \"<label>\": \"Product\", \"<y>\": -38 }   (positive or negative)\nscene.steps[i].state (optional): a bar label to spotlight; defaults to bar i.\nscene.config (all optional):\n  { \"label\": \"label\", \"y\": \"value\", \"format\": \"\" }   (format e.g. \"+\" → \"+12\")\n\nSet scene.alt in data.json — one sentence: what the chart shows and the takeaway."
+     "documentation": "recipe: bar-steps\nkind: scrolly\nsummary: A sticky bar chart where each scroll step spotlights a different bar.\n\nDataset rows: { \"<label>\": \"Product\", \"<y>\": -38 }   (positive or negative)\nscene.steps[i].state (optional): a bar label to spotlight, or a list of labels;\n  defaults to bar i.\nscene.config (all optional):\n  { \"label\": \"label\", \"y\": \"value\", \"format\": \"\" }   (format e.g. \"+\" → \"+12\")\n\nSet scene.alt in data.json — one sentence: what the chart shows and the takeaway."
     },
     "wrote": [
      "data.json",
@@ -640,6 +640,10 @@
       "from": "",
       "to": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries."
      },
+     "published": {
+      "from": "2026-12-24",
+      "to": "2026-12-20"
+     },
      "theme": {
       "from": "editorial-noir",
       "to": "warm-print"
@@ -681,7 +685,7 @@
    "result": {
     "bundled": true,
     "html": "china-co2-per-person/dist/story.html",
-    "bytes": 462636,
+    "bytes": 475095,
     "self_contained": true,
     "remote": [],
     "vendored": [

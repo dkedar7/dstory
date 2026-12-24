@@ -257,7 +257,15 @@ checkout.
 ```bash
 python scripts/build_stories.py       # run every command, vet in a browser, write docs/stories/
 python scripts/fetch_story_data.py    # download the public data again (not needed to rebuild)
+python scripts/rebuild_docs.py        # rebuild every page under docs/ that is out of date
 ```
+
+Every page under `docs/` is built by a script, and none can fall behind the
+package: `tests/test_docs_fresh.py` fails while any bundled story there runs
+an older `story.js` or `story.css`, or draws a scene with an older version of
+its recipe, and names the command that rebuilds it. `rebuild_docs.py --check`
+lists them; on release day `rebuild_docs.py --all` rebuilds everything from
+the released package.
 
 ## Write the story in Markdown
 
@@ -830,13 +838,13 @@ is `docs/compare/index.html`.
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
 | Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 472 KB (`--vendor`) |
+| As one file | 1,490 KB (`embed-resources: true`) | 486 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-21 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-24 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:

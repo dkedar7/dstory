@@ -7,6 +7,16 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **No page in the docs can fall behind the package** (#74, milestone 4).
+  `tests/test_docs_fresh.py` checks every bundled story under `docs/`: it
+  fails while one runs an older `story.js` or `story.css`, or draws a scene
+  with an older version of its cookbook recipe, and names the command that
+  rebuilds it. `scripts/rebuild_docs.py` rebuilds the folders with a stale
+  page (`--check` lists them, `--all` runs every builder, for release day).
+  The first run found 13 such pages, among them six of the nine live stories;
+  all are rebuilt. The README's live demo and the morph showcase are pinned
+  until #94 rebuilds them.
+
 - **Focus scenes: a camera over a picture** (#79, milestone 1). A scene of
   kind `"focus"` holds one picture of your own (a matplotlib figure, an SVG or
   a photo) still beside its steps, and each step moves a camera over it:
