@@ -87,7 +87,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   // A long series name (#60) ends in "…" inside its panel, full name in <title>.
   const MONO = 6.7;   // 11px monospace; holds before the web font loads
-  const textLen = el => Math.max(el.getComputedTextLength(), el.textContent.length * MONO);
+  const textLen = el => {
+    // The estimate is a floor only until the web fonts are in: it is 5% wider
+    // than JetBrains Mono, and cut names that fit (#107).
+    const m = el.getComputedTextLength();
+    return m > 0 && (!document.fonts || document.fonts.status === "loaded") ? m
+      : Math.max(m, el.textContent.length * MONO);
+  };
   function fitTitle(sel, max) {
     max -= 4;   // slack for a fallback glyph wider than the estimate
     const run = () => sel.each(function () {

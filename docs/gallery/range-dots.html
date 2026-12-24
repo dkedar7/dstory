@@ -428,6 +428,58 @@ body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100
 body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
 body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
 
+/* Focus scenes (#79): a camera over one picture. The frame takes the
+   picture's shape inside the sticky card and clips it; the stage holds the
+   picture and moves (translate + scale, from its top left corner). A
+   highlight dims every other shape of an SVG (its text stays, so the axes
+   still read), or a box dims the rest of a photo. Under reduced motion the
+   camera cuts instead of gliding. */
+.scene--focus .scene__graphic { overflow: hidden; }
+.focus__frame {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 2px;
+}
+.focus__stage {
+  --focus-s: 1;
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 900ms var(--easing-out);
+}
+.focus__stage > .figure {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.focus__stage > img.figure { object-fit: fill; }
+.focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+  transition: opacity 400ms var(--easing-out);
+}
+.focus__stage.is-focusing svg :is(path, rect, circle, ellipse, line, polyline, polygon,
+  image, use):not(.is-focus-hl, .is-focus-hl *) {
+  opacity: 0.16 !important;
+}
+.focus__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(2px / var(--focus-s)) solid var(--accent);
+  box-shadow: 0 0 0 400vmax color-mix(in srgb, var(--bg) 62%, transparent);
+  pointer-events: none;
+  transition: left 900ms var(--easing-out), top 900ms var(--easing-out),
+              width 900ms var(--easing-out), height 900ms var(--easing-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus__stage, .focus__box,
+  .focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+    transition: none;
+  }
+}
+
 /* Full-bleed cinematic */
 .scene--bleed {
   min-height: 100vh;
@@ -1069,7 +1121,7 @@ function mountFigure(mount, scene) {
   }
   return null;
 }
-window.STORY = { register, figure: mountFigure };
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1172,6 +1224,7 @@ function buildScene(scene) {
   else if (scene.kind === "pinned")  node = buildPinnedScene(scene);
   else if (scene.kind === "vizzu")   node = buildVizzuScene(scene);
   else if (scene.kind === "custom")  node = buildCustomScene(scene);
+  else if (scene.kind === "focus")   node = buildFocusScene(scene);
   else                                node = buildSimpleScene(scene);
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
@@ -1386,6 +1439,233 @@ function activateCustomScene(sceneEl, scene, data, slidesMode = false) {
     return null;
   }
   return renderer(sceneEl, data, scene);
+}
+
+// ---------- focus scenes (#79) ----------
+// kind:"focus" moves a camera over one picture as the reader scrolls: the
+// scene's figure (an SVG or a PNG), sticky beside its steps. A step may
+// zoom_to a target, pan_to a point [x, y] (fractions of the picture), set a
+// scale, and highlight targets. A target is a CSS selector inside the SVG
+// ("#coal", ".north") or a box [x0, y0, x1, y1] in fractions of the picture.
+// The camera stays where a step leaves it; "scale": 1 shows the whole picture
+// again. A highlight lasts for its own step. Under prefers-reduced-motion the
+// camera cuts instead of gliding. window.STORY.focus(id) is the scene's
+// controller: show(i) and inspect(i), which the vetter uses.
+const FOCUS = {};
+const FOCUS_MAX_SCALE = 12;
+
+const isBox = (t) => Array.isArray(t) && t.length === 4 && t.every(v => typeof v === "number");
+
+function buildFocusScene(scene) {
+  const wrap = buildScrollyScene(scene);
+  wrap.classList.add("scene--focus");
+  const mount = wrap.querySelector("[data-mount]");
+  const frame = el("div", { class: "focus__frame" });
+  frame.append(el("div", { class: "focus__stage" }));
+  mount.append(frame);
+  return wrap;
+}
+
+function activateFocusScene(sceneEl, scene, data, slidesMode = false) {
+  const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  const frame = mount.querySelector(".focus__frame");
+  const stage = mount.querySelector(".focus__stage");
+  const steps = scene.steps || [];
+  const renderer = SCENE_RENDERERS[scene.id];
+  const own = renderer ? renderer(stage, data, scene) : null;
+  let current = -1;
+
+  // The picture on screen: a figure with a second drawing for phones has two.
+  const picture = () => {
+    const all = Array.from(stage.children).filter(n => !n.classList.contains("focus__box"));
+    return all.find(n => n.getClientRects().length) || all[0] || null;
+  };
+  const natural = (pic) => {
+    if (!pic) return null;
+    if (pic.tagName.toLowerCase() === "img") {
+      return pic.naturalWidth ? [pic.naturalWidth, pic.naturalHeight] : null;
+    }
+    const vb = pic.viewBox && pic.viewBox.baseVal;
+    if (vb && vb.width > 0 && vb.height > 0) return [vb.width, vb.height];
+    const r = pic.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? [r.width, r.height] : null;
+  };
+  // The frame takes the picture's shape, as large as the card allows. A photo
+  // is never shown larger than its own pixels.
+  const fit = () => {
+    const pic = picture();
+    const size = natural(pic);
+    if (!size) return;
+    const cs = getComputedStyle(mount);
+    const px = (v) => parseFloat(v) || 0;
+    const cw = mount.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    let ch = mount.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+    if (!(ch > 0)) ch = Infinity;
+    let w = cw;
+    if (pic.tagName.toLowerCase() === "img") w = Math.min(w, size[0]);
+    let h = w * size[1] / size[0];
+    if (h > ch) { h = ch; w = h * size[0] / size[1]; }
+    frame.style.width = `${Math.max(0, w)}px`;
+    frame.style.height = `${Math.max(0, h)}px`;
+  };
+  // "#coal" in data.json is "#fig-<scene>-coal" in the bundled figure (its
+  // ids are made unique on the page); the selector as written is tried too.
+  const matches = (target) => {
+    const pic = picture();
+    if (!pic || target == null || isBox(target)) return [];
+    const out = [];
+    for (const sel of (Array.isArray(target) ? target : [target])) {
+      if (typeof sel !== "string" || !sel.trim()) continue;
+      const scoped = pic.id
+        ? sel.replace(/#([A-Za-z_][\w-]*)/g, (_, name) => "#" + CSS.escape(`${pic.id}-${name}`))
+        : sel;
+      for (const q of scoped === sel ? [sel] : [scoped, sel]) {
+        let found = [];
+        try { found = Array.from(pic.querySelectorAll(q)); } catch (_) { found = []; }
+        if (found.length) { out.push(...found); break; }
+      }
+    }
+    return out;
+  };
+  // A target's box in fractions of the picture. The stage's own transform
+  // scales both rectangles alike, so the fractions do not depend on it.
+  const boxOf = (target) => {
+    if (isBox(target)) return target.slice();
+    const rects = matches(target).map(n => n.getBoundingClientRect()).filter(r => r.width || r.height);
+    const st = stage.getBoundingClientRect();
+    if (!rects.length || !st.width || !st.height) return null;
+    return [(Math.min(...rects.map(r => r.left)) - st.left) / st.width,
+            (Math.min(...rects.map(r => r.top)) - st.top) / st.height,
+            (Math.max(...rects.map(r => r.right)) - st.left) / st.width,
+            (Math.max(...rects.map(r => r.bottom)) - st.top) / st.height];
+  };
+  const clampScale = (s) => Math.min(FOCUS_MAX_SCALE, Math.max(1, Number(s) || 1));
+  const cameraFor = (i) => {
+    let cam = { x: 0.5, y: 0.5, s: 1 };
+    for (let k = 0; k <= i && k < steps.length; k++) {
+      const st = steps[k] || {};
+      if (st.zoom_to != null) {
+        const b = boxOf(st.zoom_to);
+        if (b) {
+          const bw = Math.max(b[2] - b[0], 1e-3), bh = Math.max(b[3] - b[1], 1e-3);
+          cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2,
+                  s: st.scale != null ? st.scale : Math.min(0.8 / bw, 0.8 / bh) };
+        }
+      } else if (Array.isArray(st.pan_to) && st.pan_to.length === 2) {
+        cam = { x: +st.pan_to[0], y: +st.pan_to[1], s: st.scale != null ? st.scale : cam.s };
+      } else if (st.scale != null) {
+        cam = { ...cam, s: st.scale };
+      }
+    }
+    return { ...cam, s: clampScale(cam.s) };
+  };
+
+  const show = (i, opts = {}) => {
+    current = i;
+    fit();
+    const cam = i < 0 ? { x: 0.5, y: 0.5, s: 1 } : cameraFor(i);
+    // Keep the picture covering the frame: never pan past its edge.
+    const tx = Math.min(0, Math.max(1 - cam.s, 0.5 - cam.s * cam.x)) * 100;
+    const ty = Math.min(0, Math.max(1 - cam.s, 0.5 - cam.s * cam.y)) * 100;
+    const instant = opts.instant || reduceMotion;
+    if (instant) stage.style.transition = "none";
+    stage.style.setProperty("--focus-s", String(cam.s));
+    stage.style.transform = `translate(${tx}%, ${ty}%) scale(${cam.s})`;
+    if (instant) { void stage.offsetWidth; stage.style.transition = ""; }
+
+    stage.querySelectorAll(".is-focus-hl").forEach(n => n.classList.remove("is-focus-hl"));
+    const hl = i >= 0 && steps[i] ? steps[i].highlight : null;
+    let box = stage.querySelector(":scope > .focus__box");
+    let lit = [];
+    if (isBox(hl)) {
+      if (!box) { box = el("div", { class: "focus__box", "aria-hidden": "true" }); stage.append(box); }
+      const [x0, y0, x1, y1] = hl;
+      Object.assign(box.style, { left: `${x0 * 100}%`, top: `${y0 * 100}%`,
+                                 width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%` });
+      box.hidden = false;
+    } else {
+      if (box) box.hidden = true;
+      lit = matches(hl);
+      lit.forEach(n => n.classList.add("is-focus-hl"));
+    }
+    stage.classList.toggle("is-focusing", lit.length > 0);
+    sceneEl.setAttribute("data-focus-step", String(i));
+    return cam;
+  };
+
+  // What step i shows, measured with the camera already there: for the
+  // vetter, which holds each target to the frame it must be seen in.
+  const rectOf = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+                           width: r.width, height: r.height });
+  const fractionRect = (b) => {
+    const st = stage.getBoundingClientRect();
+    return { left: st.left + b[0] * st.width, top: st.top + b[1] * st.height,
+             right: st.left + b[2] * st.width, bottom: st.top + b[3] * st.height,
+             width: (b[2] - b[0]) * st.width, height: (b[3] - b[1]) * st.height };
+  };
+  const inspect = (i) => {
+    const cam = show(i, { instant: true });
+    const st = steps[i] || {};
+    const pic = picture();
+    const one = (target, role) => {
+      if (isBox(target)) return { role, target, found: 1, rect: fractionRect(target) };
+      const found = matches(target);
+      const b = found.length ? boxOf(target) : null;
+      return { role, target, found: found.length, rect: b ? fractionRect(b) : null };
+    };
+    const targets = [];
+    if (st.zoom_to != null) targets.push(one(st.zoom_to, "zoom_to"));
+    if (st.highlight != null) {
+      if (isBox(st.highlight)) targets.push(one(st.highlight, "highlight"));
+      else for (const t of (Array.isArray(st.highlight) ? st.highlight : [st.highlight])) {
+        targets.push(one(t, "highlight"));
+      }
+    }
+    return { step: i, camera: cam, picture: pic ? pic.tagName.toLowerCase() : null,
+             frame: rectOf(frame.getBoundingClientRect()), targets };
+  };
+
+  // The figure may arrive after the scene (a photo loads, preview fetches
+  // the SVG): put the camera where it should be once it is there.
+  const again = () => show(current, { instant: true });
+  new MutationObserver(again).observe(stage, { childList: true });
+  stage.addEventListener("load", again, true);
+  if (typeof ResizeObserver === "function") new ResizeObserver(again).observe(mount);
+  else window.addEventListener("resize", again);
+  show(-1, { instant: true });
+
+  const ctrl = {
+    onStep(i, dir) {
+      show(i);
+      if (own && typeof own.onStep === "function") own.onStep(i, dir);
+    },
+    show, inspect, matches, step: () => current,
+  };
+  FOCUS[scene.id] = ctrl;
+  if (slidesMode) return ctrl;    // the deck calls onStep for each step's slide
+
+  const scroller = scrollama();
+  scroller.setup({ step: sceneEl.querySelectorAll(".step"), offset: 0.5, debug: false })
+    .onStepEnter(({ element, index, direction }) => {
+      element.classList.add("is-active");
+      ctrl.onStep(index, direction);
+    })
+    .onStepExit(({ element, index, direction }) => {
+      if (direction !== "up") return;
+      element.classList.remove("is-active");
+      // A jump up (Home, a link) skips the steps in between, and only this
+      // exit fires: put the camera where the step now above the line puts it,
+      // or show the whole picture above the first step.
+      const line = window.innerHeight * 0.5;
+      let at = -1;
+      sceneEl.querySelectorAll(".step").forEach((s, k) => {
+        if (s.getBoundingClientRect().top <= line) at = k;
+      });
+      if (at < 0) show(-1);
+      else if (at !== index - 1) ctrl.onStep(at, "up");
+    });
+  window.addEventListener("resize", () => scroller.resize());
+  return ctrl;
 }
 
 function waitForVizzu(timeoutMs = 4000) {
@@ -1811,6 +2091,7 @@ async function init() {
         );
       }
       else if (s.kind === "custom")  entry.ctrl = activateCustomScene(entry.node, s, data, slidesMode);
+      else if (s.kind === "focus")   entry.ctrl = activateFocusScene(entry.node, s, data, slidesMode);
       else                            entry.ctrl = activateSimpleScene(entry.node, s, data, slidesMode);
     } catch (sceneErr) {
       reportFailure(s, sceneErr);
@@ -1845,7 +2126,9 @@ if (document.readyState === "complete") {
 // scene.config (all optional):
 //   { "label": "label", "start": "start", "end": "end",
 //     "start_label": "1990", "end_label": "2020",
-//     "highlight": ["Norway"], "format": ",", "sort": "delta" }   // "delta" | "end" | "none"
+//     "highlight": ["Norway"], "format": ",", "sort": "delta" }
+//   sort: "delta" (by change in units, the default) | "pct" (by percent change;
+//   a row that starts at or below zero goes last) | "end" | "none"
 //
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
@@ -1863,6 +2146,10 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
 
   const sort = cfg.sort || "delta";
   if (sort === "delta") rows = rows.slice().sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  else if (sort === "pct") {
+    const pct = d => d.start > 0 ? (d.end - d.start) / d.start : -Infinity;
+    rows = rows.slice().sort((a, b) => pct(b) - pct(a));
+  }
   else if (sort === "end") rows = rows.slice().sort((a, b) => b.end - a.end);
 
   const rowH = 36;
@@ -1884,18 +2171,22 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  // The row labels' margin: 150 on a desktop drawing; on a narrow one, what
-  // the longest label needs, up to 40% of the width. A label still too long
-  // ends in "…" with the full name in a <title>.
+  // The row labels' margin: what the longest label needs, at least 150 on a
+  // desktop drawing (60 on a narrow one) and up to 40% of the width. A fixed
+  // 150 cut "Mining and Extraction" beside a chart with room to spare (#107).
+  // A label still too long ends in "…" with the full name in a <title>.
   const MONO = 6.7;
   const labelW = s => {
     const t = svg.append("text").attr("class", "annotation").attr("font-weight", 600).text(s);
-    const n = Math.max(t.node().getComputedTextLength(), String(s).length * MONO);
+    const m = t.node().getComputedTextLength();
+    // The estimate is a floor only until the web fonts are in (#107).
+    const n = m > 0 && (!document.fonts || document.fonts.status === "loaded") ? m
+      : Math.max(m, String(s).length * MONO);
     t.remove();
     return n;
   };
   const longest = d3.max(rows, d => labelW(d.label)) || 0;
-  const left = W >= 720 ? 150 : Math.round(Math.min(W * 0.4, Math.max(60, longest + 18)));
+  const left = Math.round(Math.min(W * 0.4, Math.max(W >= 720 ? 150 : 60, longest + 18)));
   const margin = { top: 48, right: W >= 720 ? 64 : 48, bottom: 32, left };
   const w = W - margin.left - margin.right;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
@@ -2158,7 +2449,7 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
 
   // One row of reader tools per scene ("Listen", "Data"), placed under the
   // chart. Shared with the explorer's Listen button (explorer.js).
-  const STICKY = new Set(["scrolly", "vizzu", "pinned"]);
+  const STICKY = new Set(["scrolly", "vizzu", "pinned", "focus"]);
   function toolsFor(scene, section) {
     const sel = `[data-scene-tools="${CSS.escape(scene.id)}"]`;
     const found = document.querySelector(sel);

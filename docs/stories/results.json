@@ -210,10 +210,10 @@
       "headlines": [
         "Nigeria births per woman fell 30% between 1960 and 2023",
         "Every country fell between 1960 and 2023",
-        "South Korea fell 88% between 1960 and 2023, the biggest shift of any country"
+        "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 163.5,
-      "draft_seconds": 0.4,
+      "size_kb": 176.2,
+      "draft_seconds": 0.5,
       "vet_seconds": 11.7,
       "vet": [
         {
@@ -386,9 +386,9 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 443.1,
+      "size_kb": 455.3,
       "draft_seconds": 0.9,
-      "vet_seconds": 9.2,
+      "vet_seconds": 10.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -442,11 +442,11 @@
         "slope-chart"
       ],
       "headlines": [
-        "Japan rose 25% between 1960 and 2023, the biggest shift of any country"
+        "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 137.8,
+      "size_kb": 150.3,
       "draft_seconds": 0.3,
-      "vet_seconds": 10.7,
+      "vet_seconds": 10.0,
       "vet": [
         {
           "name": "Renders correctly",

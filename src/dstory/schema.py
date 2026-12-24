@@ -151,7 +151,8 @@ class Step(BaseModel):
     model_config = ConfigDict(extra="allow")
     headline: str
     commentary: Optional[str] = ""
-    state: Optional[str] = None  # custom step-state hint for the renderer
+    # custom step-state hint for the renderer; bar-steps reads a label or a list of them
+    state: Optional[Union[str, list[str]]] = None
 
     # Focus scenes (#79): where the camera goes on this step. A target is a
     # CSS selector inside the figure's SVG ("#coal") or a box [x0, y0, x1, y1]

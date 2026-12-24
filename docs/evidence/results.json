@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 176.3,
+      "size_kb": 177.3,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 146.8,
+      "size_kb": 147.3,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 146.2,
+      "size_kb": 146.8,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 149.4,
+      "size_kb": 150.3,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 194.5,
+      "size_kb": 195.6,
       "scenes": 4,
       "claims": 3
     },
@@ -52,7 +52,7 @@
       "title": "Britain's power, up close",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a focus scene over a matplotlib chart",
-      "size_kb": 203.2,
+      "size_kb": 204.2,
       "scenes": 4,
       "claims": 3
     }
@@ -119,8 +119,8 @@
       "group": "prose",
       "base": "co2",
       "error": "Digits swapped in a multiple",
-      "before": "United States's tonnes co2 per person is 29-fold that of Nigeria.",
-      "after": "United States's tonnes co2 per person is 92-fold that of Nigeria.",
+      "before": "United States' tonnes co2 per person is 29-fold that of Nigeria.",
+      "after": "United States' tonnes co2 per person is 92-fold that of Nigeria.",
       "needs_browser": false,
       "verdict": "blocked",
       "where": "the build refused to write the file",
@@ -143,12 +143,68 @@
       ]
     },
     {
+      "id": "multiple-x-first",
+      "group": "prose",
+      "base": "china",
+      "error": "A multiple written \"x5\", sign first",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person grew x5 between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"grew x5\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "multiple-past-five",
+      "group": "prose",
+      "base": "china",
+      "error": "\"Tripled\" edited to \"septupled\"",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person septupled between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"septupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "fold-wrong-way",
+      "group": "prose",
+      "base": "china",
+      "error": "A rise written as \"fell 3-fold\"",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person fell 3-fold between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"fell 3-fold\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
+      "id": "fraction-of-base",
+      "group": "prose",
+      "base": "china",
+      "error": "A rise written as \"a sixth of its 2000 level\"",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person fell to a sixth of its 2000 level between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"a sixth of its 2000 level\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ]
+    },
+    {
       "id": "spelled-out",
       "group": "prose",
       "base": "life",
       "error": "A wrong percent, spelled out",
-      "before": "Japan rose 25% between 1960 and 2023, the biggest shift of any country",
-      "after": "Japan rose fifty percent between 1960 and 2023, the biggest shift of any country",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country",
+      "after": "Japan rose fifty percent between 1960 and 2023, the biggest percentage change of any country",
       "needs_browser": false,
       "verdict": "blocked",
       "where": "the build refused to write the file",
@@ -175,8 +231,8 @@
       "group": "prose",
       "base": "life",
       "error": "A false multiple of an earlier level",
-      "before": "United States changed least: it rose 14%.",
-      "after": "United States changed least: it is now double its 1960 level.",
+      "before": "United States changed least in percentage terms: it rose 14%.",
+      "after": "United States changed least in percentage terms: it is now double its 1960 level.",
       "needs_browser": false,
       "verdict": "blocked",
       "where": "the build refused to write the file",
@@ -189,8 +245,8 @@
       "group": "prose",
       "base": "life",
       "error": "A wrong \"N% higher\"",
-      "before": "United States changed least: it rose 14%.",
-      "after": "United States changed least: it is 41% higher.",
+      "before": "United States changed least in percentage terms: it rose 14%.",
+      "after": "United States changed least in percentage terms: it is 41% higher.",
       "needs_browser": false,
       "verdict": "blocked",
       "where": "the build refused to write the file",
@@ -275,13 +331,13 @@
       "group": "prose",
       "base": "life",
       "error": "The right number, pinned on the wrong country",
-      "before": "Japan rose 25% between 1960 and 2023, the biggest shift of any country",
-      "after": "Italy rose 25% between 1960 and 2023, the biggest shift of any country",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country",
+      "after": "Italy rose 25% between 1960 and 2023, the biggest percentage change of any country",
       "needs_browser": false,
       "verdict": "noted",
       "where": "built, with a note to the author",
       "said": [
-        "Data fidelity: Claim 'c-shift' (\"Japan rose 25% between 1960 and 2023, the biggest shift of any country\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+        "Data fidelity: Claim 'c-shift' (\"Japan rose 25% between 1960 and 2023, the biggest percentage change of any country\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
       ]
     },
     {
@@ -425,8 +481,8 @@
       "group": "prose",
       "base": "life",
       "error": "The wrong number of countries",
-      "before": "United States changed least: it rose 14%.",
-      "after": "United States changed least: it rose 14%. All 9 countries gained.",
+      "before": "United States changed least in percentage terms: it rose 14%.",
+      "after": "United States changed least in percentage terms: it rose 14%. All 9 countries gained.",
       "needs_browser": false,
       "verdict": "noted",
       "where": "built, with a note to the author",
@@ -487,7 +543,21 @@
       "verdict": "blocked",
       "where": "the build refused to write the file",
       "said": [
-        "Claim 'c-shift' (scene 'scene-shift') (\"Japan rose 25% between 1960 and 2023, the biggest shift of any country\") no longer holds in dataset 'shift': it says Japan ranks first by country, but Italy now does. Update the claim and its text."
+        "Claim 'c-shift' (scene 'scene-shift') (\"Japan rose 25% between 1960 and 2023, the biggest percentage change of any country\") no longer holds in dataset 'shift': it says Japan ranks first by country, but Italy now does. Update the claim and its text."
+      ]
+    },
+    {
+      "id": "tie-hidden",
+      "group": "data",
+      "base": "co2",
+      "error": "A data change makes \"the lowest\" a tie",
+      "before": "India: tonnes_co2_per_person = 2.1",
+      "after": "India: tonnes_co2_per_person = 0.5",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-rank-low' (scene 'scene-rank') (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") says one country ranks last, but 'India' has the same value in dataset 'rank': a reader looking at the chart sees a tie. Name them too, or say they tie."
       ]
     },
     {
@@ -517,7 +587,7 @@
       "verdict": "blocked",
       "where": "the build refused to write the file",
       "said": [
-        "Claim 'c-rank' (scene 'scene-rank') (\"United States's tonnes co2 per person is 29-fold that of Nigeria.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`.",
+        "Claim 'c-rank' (scene 'scene-rank') (\"United States' tonnes co2 per person is 29-fold that of Nigeria.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`.",
         "Claim 'c-rank-low' (scene 'scene-rank') (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`."
       ]
     },
@@ -582,7 +652,7 @@
       "group": "leftover",
       "base": "life",
       "error": "Unfilled template slots",
-      "before": "United States changed least: it rose 14%.",
+      "before": "United States changed least in percentage terms: it rose 14%.",
       "after": "{country} changed least: it rose {pct}%.",
       "needs_browser": false,
       "verdict": "blocked",

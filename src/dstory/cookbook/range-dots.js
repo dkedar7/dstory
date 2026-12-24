@@ -6,7 +6,9 @@
 // scene.config (all optional):
 //   { "label": "label", "start": "start", "end": "end",
 //     "start_label": "1990", "end_label": "2020",
-//     "highlight": ["Norway"], "format": ",", "sort": "delta" }   // "delta" | "end" | "none"
+//     "highlight": ["Norway"], "format": ",", "sort": "delta" }
+//   sort: "delta" (by change in units, the default) | "pct" (by percent change;
+//   a row that starts at or below zero goes last) | "end" | "none"
 //
 // Set scene.alt in data.json — one sentence: what the chart shows and the takeaway.
 
@@ -24,6 +26,10 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   const sort = cfg.sort || "delta";
   if (sort === "delta") rows = rows.slice().sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  else if (sort === "pct") {
+    const pct = d => d.start > 0 ? (d.end - d.start) / d.start : -Infinity;
+    rows = rows.slice().sort((a, b) => pct(b) - pct(a));
+  }
   else if (sort === "end") rows = rows.slice().sort((a, b) => b.end - a.end);
 
   const rowH = 36;
@@ -45,18 +51,22 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("viewBox", `0 0 ${W} ${H}`)
     .attr("aria-hidden", "true")
     .style("width", "100%").style("height", "auto").style("display", "block");
-  // The row labels' margin: 150 on a desktop drawing; on a narrow one, what
-  // the longest label needs, up to 40% of the width. A label still too long
-  // ends in "…" with the full name in a <title>.
+  // The row labels' margin: what the longest label needs, at least 150 on a
+  // desktop drawing (60 on a narrow one) and up to 40% of the width. A fixed
+  // 150 cut "Mining and Extraction" beside a chart with room to spare (#107).
+  // A label still too long ends in "…" with the full name in a <title>.
   const MONO = 6.7;
   const labelW = s => {
     const t = svg.append("text").attr("class", "annotation").attr("font-weight", 600).text(s);
-    const n = Math.max(t.node().getComputedTextLength(), String(s).length * MONO);
+    const m = t.node().getComputedTextLength();
+    // The estimate is a floor only until the web fonts are in (#107).
+    const n = m > 0 && (!document.fonts || document.fonts.status === "loaded") ? m
+      : Math.max(m, String(s).length * MONO);
     t.remove();
     return n;
   };
   const longest = d3.max(rows, d => labelW(d.label)) || 0;
-  const left = W >= 720 ? 150 : Math.round(Math.min(W * 0.4, Math.max(60, longest + 18)));
+  const left = Math.round(Math.min(W * 0.4, Math.max(W >= 720 ? 150 : 60, longest + 18)));
   const margin = { top: 48, right: W >= 720 ? 64 : 48, bottom: 32, left };
   const w = W - margin.left - margin.right;
   const g = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);

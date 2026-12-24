@@ -2081,3 +2081,128 @@ def test_listen_and_data_take_a_real_click_on_a_focus_scene(pw, focus_stories, w
     assert page.locator(listen).get_attribute("aria-pressed") == "true", w
     assert not errors, errors
     page.close()
+
+
+# ---------- long names, real shares and tied bars, as the reader sees them (#107, #110, #113) ----------
+#
+# range-dots gave row names a fixed 150 units on a desktop drawing, and the
+# slope and bump charts measured names with an estimate 5% wider than the
+# font, so "Mining and Extraction" was cut beside a chart with room to spare.
+# The waffle legend printed each category's cell count as its percentage
+# (34% and 33% for two equal shares). bar-steps lit one bar of a tie. The
+# combination: each scene x both modes x a11y extras, on a desktop and a phone.
+
+INDUSTRIES = [("Construction", 745, 2440), ("Manufacturing", 734, 1814),
+              ("Wholesale and Retail Trade", 1000, 2071), ("Finance", 228, 708),
+              ("Education and Health", 353, 1200), ("Leisure and hospitality", 782, 1597),
+              ("Government", 430, 880), ("Mining and Extraction", 19, 79)]
+NAMES_SCENES = [
+    {"id": "n-dots", "kind": "simple", "dataset": "dots", "headline": "Every industry rose",
+     "alt": "Dot chart of eight industries.",
+     "config": {"label": "industry", "start": "start", "end": "end", "start_label": "2000",
+                "end_label": "2010", "highlight": ["Mining and Extraction"], "sort": "pct"}},
+    {"id": "n-slope", "kind": "simple", "dataset": "slope", "headline": "Six industries",
+     "alt": "Slope chart of six industries.",
+     "config": {"label": "industry", "start": "start", "end": "end", "start_label": "2000",
+                "end_label": "2010"}},
+    {"id": "n-mix", "kind": "simple", "dataset": "mix", "headline": "Two answers tie",
+     "alt": "Waffle of three answers.", "config": {"label": "answer", "value": "share"}},
+    {"id": "n-rank", "kind": "scrolly", "dataset": "rank", "headline": "North and South lead",
+     "alt": "Bars of four regions.", "config": {"label": "region", "y": "sales"},
+     "steps": [{"headline": "North and South tie for first", "state": ["North", "South"]},
+               {"headline": "East and West tie for last", "state": ["East", "West"]}]},
+]
+NAMES_DATA = {
+    "dots": [{"industry": n, "start": a, "end": b} for n, a, b in INDUSTRIES],
+    "slope": [{"industry": n, "start": a, "end": b} for n, a, b in INDUSTRIES[:6]],
+    "mix": [{"answer": "No", "share": 33.4}, {"answer": "Yes", "share": 33.4},
+            {"answer": "Unsure", "share": 33.2}],
+    "rank": [{"region": r, "sales": v} for r, v in
+             (("North", 500), ("South", 500), ("East", 200), ("West", 200))],
+}
+NAMES_JS = {"n-dots": recipe_js("range-dots", "n-dots"), "n-slope": recipe_js("slope-chart", "n-slope"),
+            "n-mix": recipe_js("waffle", "n-mix"), "n-rank": recipe_js("bar-steps", "n-rank")}
+
+
+@pytest.fixture(scope="module")
+def names_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": NAMES_SCENES, "datasets": NAMES_DATA}
+            d = tmp_path_factory.mktemp(f"names-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=NAMES_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+def _show_scene(page, mode, sid, step=0):
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        total = int(page.text_content("[data-slide-indicator]").split(" / ")[1])
+        seen = 0
+        for _ in range(total):
+            cur = page.locator(".is-current").first
+            if cur.get_attribute("id") == sid or sid in (cur.get_attribute("data-scene") or ""):
+                if seen == step:
+                    break
+                seen += 1
+            page.keyboard.press("ArrowRight")
+            page.wait_for_timeout(150)
+    else:
+        sec = page.locator(f"#{sid}")
+        sec.scroll_into_view_if_needed()
+        steps = page.locator(f"#{sid} .step")
+        if steps.count():
+            steps.nth(step).scroll_into_view_if_needed()
+    page.wait_for_timeout(1500)
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_long_names_and_real_shares_as_seen(pw, names_stories, mode, extras, w, h):
+    from dstory.vet import SHORTENED_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(names_stories[mode, extras].as_uri(), wait_until="load")
+    page.evaluate("document.fonts && document.fonts.ready")
+    where = f"{mode}/{extras}/{w}"
+    for sid in ("n-dots", "n-slope"):
+        _show_scene(page, mode, sid)
+        page.wait_for_selector(f"[data-mount='{sid}'] svg text", state="attached", timeout=15000)
+        texts = page.evaluate(f"[...document.querySelectorAll(\"[data-mount='{sid}'] svg text\")]"
+                              ".map(t => [...t.childNodes].filter(n => n.nodeType === 3)"
+                              ".map(n => n.data).join(''))")
+        short = [x for x in page.evaluate(SHORTENED_AUDIT_JS) if x[0] == sid]
+        assert not short, (where, sid, short)
+        if w == 1440:
+            # The combination that broke: a desktop drawing cut these names.
+            assert not [t for t in texts if "…" in t], (where, sid, texts)
+            joined = " | ".join(texts)
+            assert "Mining and Extraction" in joined or sid == "n-slope", (where, joined)
+            assert "Wholesale and Retail Trade" in joined, (where, joined)
+    if w == 1440 and mode == "scroll":
+        # Sorted by percent change: Mining (+316%) first, Leisure (+104%) last.
+        order = page.evaluate("[...document.querySelectorAll(\"[data-mount='n-dots'] g.row\")]"
+                              ".map(g => g.querySelector('text').textContent)")
+        assert order[0] == "Mining and Extraction" and order[-1] == "Leisure and hospitality", order
+    _show_scene(page, mode, "n-mix")
+    page.wait_for_selector("[data-mount='n-mix'] g.item", state="attached", timeout=15000)
+    legend = page.evaluate("[...document.querySelectorAll(\"[data-mount='n-mix'] g.item text\")]"
+                           ".map(t => t.textContent)")
+    assert legend == ["No — 33.4%", "Yes — 33.4%", "Unsure — 33.2%"], (where, legend)
+    _show_scene(page, mode, "n-rank", step=0)
+    page.wait_for_selector("[data-mount='n-rank'] rect.bar", state="attached", timeout=15000)
+    page.wait_for_timeout(600)
+    lit = page.evaluate("""(() => {
+      const accent = (() => { const p = document.createElement('i'); p.style.color = 'var(--accent)';
+        document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; })();
+      return [...document.querySelectorAll("[data-mount='n-rank'] rect.bar")]
+        .map(r => getComputedStyle(r).fill === accent);
+    })()""")
+    assert lit == [True, True, False, False], (where, lit)
+    assert page.evaluate("document.documentElement.scrollWidth") <= w + 1, where
+    page.close()
+    assert not errors, (where, errors)

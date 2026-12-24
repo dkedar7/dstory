@@ -194,8 +194,14 @@ The prose follows newsroom conventions so a reader can't be misled:
   not "rose 50%". A measure counts as a rate when its name says so (`rate`,
   `pct`, `percent`, `share`) and its values lie within ±100. Pass
   `--compare points` or `--compare percent` (`compare=` in Python) to choose
-  for yourself.
+  for yourself. The ranking scene follows the same rule: "Spain's unemployment
+  rate is 8 points higher than Germany's".
 - Big multiples read as "rose 12-fold", not "rose 1100%".
+- A count's biggest change is ranked in percent, and says so ("the biggest
+  percentage change of any industry"); the dot chart beside it is sorted the
+  same way.
+- Rows that tie are named together ("North and South lead on sales"; "No and
+  Yes hold the largest shares: 33.4% each"), never one of them alone.
 - A change across zero is described ("turned negative in 2023"), never given as
   a percent.
 - Daily dates read "on Jan 2, 2024".
@@ -653,14 +659,16 @@ negative"). The vetter fails a claim whose `from` has a negative base.
 A claim is only as good as the words the reader sees, so the vetter also checks
 the prose around it. Give a claim a `scene` and every change that scene's
 headline, commentary, steps or alt text states must fit one of its claims:
-"doubled"…"quintupled", "N-fold", "5x", "three times over", "by a factor of
-ten", "multiplied by five", "fell by half", "rose by a third", a percent change
+"doubled"…"quintupled" (and on to "decupled"), "N-fold", "5x", "x5", "three
+times over", "by a factor of ten", "multiplied by five", "fell by half", "rose
+by a third", a percent change
 with a direction ("rose 30%", "soared 30%", "plummeted 30%", "down 4%", "a 30%
 drop", "30% higher", "30% fewer", "+30%", "-30%") and a change in points ("up 2
 points", "2 points lower"). Every way of saying "N times" shares one window, so "twofold",
 "2x", "by a factor of two", "double its 2015 level" and "two times what it
-was" mean exactly what "doubled" means; "fell to a tenth of its 2015 level"
-and "is now 10% of its 2015 level" are read as a ratio of 0.1, and spelled-out
+was" mean exactly what "doubled" means; "fell to a tenth of its 2015 level",
+"fell 10-fold" and "is now 10% of its 2015 level" are read as a ratio of 0.1
+(and "a sixth of its level" as 0.17), and spelled-out
 figures ("fell ninety percent") like digits. A hedge counts:
 "nearly doubled" fits 1.9, "more than quadrupled" fits 4.8, and "nearly
 doubled" at 2.3 still fails. The direction counts, so "Churn fell 30%"
@@ -668,7 +676,9 @@ against a claim that churn rose 30% stops the build, as does editing the
 headline to "quintupled" and forgetting the claim. A bare figure with no
 direction ("12% of users", "made up 47%") is a level or a share, not a change,
 and is left alone. A percent after a verb the vetter has no direction for
-("zoomed 30%") is noted, so you know it went unchecked. If a scene states a second change, register a claim for it
+("zoomed 30%") is noted, so you know it went unchecked. A claim that names one
+row as first or last ("West has the lowest sales") gets a note when another
+row has the same value and the text neither names it nor says they tie. If a scene states a second change, register a claim for it
 too. A scene that states a change with no claim tied to it, and a claim with
 no `scene`, are noted by `bundle` and `vet`: nothing checks that prose against
 the data until you register a claim with that scene's id. A claim whose

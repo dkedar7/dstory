@@ -3,7 +3,8 @@
 // summary: A sticky bar chart where each scroll step spotlights a different bar.
 //
 // Dataset rows: { "<label>": "Product", "<y>": -38 }   (positive or negative)
-// scene.steps[i].state (optional): a bar label to spotlight; defaults to bar i.
+// scene.steps[i].state (optional): a bar label to spotlight, or a list of labels;
+//   defaults to bar i.
 // scene.config (all optional):
 //   { "label": "label", "y": "value", "format": "" }   (format e.g. "+" → "+12")
 //
@@ -113,12 +114,14 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
 
   function spotlight(i) {
     const step = (scene.steps || [])[i];
-    const target = step && step.state ? labels.indexOf(step.state) : i;
+    // state is one label, or a list of them for bars that tie (#113).
+    const want = step && step.state ? [].concat(step.state).map(String) : null;
+    const lit = idx => want ? want.includes(String(labels[idx])) : idx === i;
     bars.transition().duration(REDUCE ? 0 : 450).ease(d3.easeCubicOut)
-      .attr("fill", (_, idx) => idx === target ? "var(--accent)" : "var(--ink-faint)")
-      .attr("opacity", (_, idx) => idx === target ? 1 : 0.35);
+      .attr("fill", (_, idx) => lit(idx) ? "var(--accent)" : "var(--ink-faint)")
+      .attr("opacity", (_, idx) => lit(idx) ? 1 : 0.35);
     valueLabels.transition().duration(REDUCE ? 0 : 450)
-      .attr("opacity", (_, idx) => idx === target ? 1 : 0);
+      .attr("opacity", (_, idx) => lit(idx) ? 1 : 0);
   }
 
   return { onStep(i) { spotlight(i); } };

@@ -93,6 +93,49 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **Ties were named as one row** (#113). With North and South both at 500,
+  `dstory draft` wrote "North leads on sales" and "West has the lowest sales"
+  beside bars of the same height, and the share scene said "No holds the
+  largest share: 33%" then "Yes is next, at 33%". Tied rows are now named
+  together ("North and South lead on sales", "East and West have the lowest
+  sales, at 200 each"; past three, "4 region values tie for the lead"), a tie
+  at the biggest or least change drops the superlative, and every tied bar is
+  lit (`bar-steps` reads a list of labels in a step's `state`). Two shares that
+  differ but would round alike are told apart ("33.4%", "33.2%"). The vetter
+  notes a claim that names one row as first or last when another has the same
+  value and the text neither names it nor says they tie.
+- **The ranking scene compared rates in relative percent** (#111). "Spain is
+  235% higher than Germany" for unemployment of 11.4 and 3.4, even with
+  `--compare points`, and the vetter then noted dstory's own sentence. It now
+  reads "Spain's unemployment rate is 8 points higher than Germany's", as a
+  `pp` claim; `--compare percent` keeps the old wording.
+- **The waffle legend printed cell counts as percentages** (#110). Two equal
+  shares read 34% and 33%, 51.47 read "52%" under a "51.5%" headline, and 0.4
+  read "0%". The legend now prints each real share, rounded as the prose is
+  ("51.5%", "0.4%"); only the cells are apportioned to make 100, and two
+  shares that differ never print the same.
+- **"The biggest shift" ranked by percent over a chart drawn in units**
+  (#106). On BLS data, Mining's 19 to 79 was "the biggest shift of any
+  industry" over the shortest line on the chart. A count's superlative now
+  says "the biggest percentage change", "changed least in percentage terms",
+  and the dot chart sorts by percent change (`range-dots` has a new
+  `"sort": "pct"`), with alt text to match. Shares and rates, compared in
+  points, keep "the biggest shift".
+- **Long names were cut beside charts with room for them** (#107). `range-dots`
+  gave names a fixed 150 units on a desktop drawing; it now sizes the margin
+  from the longest name, up to 40% of the width. `slope-chart`, `bump-chart`,
+  `small-multiples` and `range-dots` measured names with an estimate 5% wider
+  than the font even after it had loaded; they now use the measured width,
+  and the slope and bump charts give names up to 35% of a desktop drawing
+  (was 30%). When a scene already holds the current recipe, the vetter no
+  longer tells you to copy it again.
+- **Multiples the vetter did not read** (#85, #88). "grew x3" and "up x9", and
+  "sextupled" to "decupled", were passed against a 6-fold claim. A falling verb
+  before a multiple was ignored, so "fell 6-fold" passed a 6-fold rise and was
+  refused for a real fall to a sixth; "a sixth (to a ninth) of its 2015 level"
+  was not read at all. All are now read and checked, and the vetter benchmark
+  has a case for each (73 cases: 70 caught).
+
 - **`set_claim` wrote a share as "0.33%"** (#105). A share is worked out from
   0 to 1, so the template "Wind now makes {value}% of the power" became
   "0.33%", and the vetter then refused the sentence dstory had written. A
