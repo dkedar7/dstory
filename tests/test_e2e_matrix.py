@@ -646,8 +646,12 @@ def test_labels_fit_and_never_collide(pw, label_stories, mode, extras, w, h):
     dates = page.locator("[data-mount='l-time'] text.dot-timeline__date").all_text_contents()
     assert dates == ["Jan 10", "Feb 20", "Apr 2", "May 15", "Jul 1", "Aug 19", "Oct 8",
                      "Nov 25"], dates
-    # The long name is shortened, never lost: its full text is in a <title>.
-    assert page.locator("[data-mount='l-shift'] text title", has_text=LONGNAME).count() >= 1
+    # The long name is never lost: written whole where it fits (since #107 the
+    # recipes measure the loaded font), or shortened with its full text in a
+    # <title>.
+    whole = page.locator("[data-mount='l-shift'] text", has_text=LONGNAME).count()
+    titled = page.locator("[data-mount='l-shift'] text title", has_text=LONGNAME).count()
+    assert whole + titled >= 1
     # Small multiples: the rule is zero, and North's last point sits below it.
     zero = page.locator("[data-mount='l-panels'] line.sm-zero").first
     assert zero.count() == 1

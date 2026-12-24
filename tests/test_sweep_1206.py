@@ -51,7 +51,7 @@ def test_the_issue_repro_tells_the_crossing():
 def test_a_series_that_never_crosses_still_gets_its_percent():
     df = PNL.assign(profit=[5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
     d = dstory.draft(df, title="Profit and cost")
-    assert any("biggest shift" in c["text"] for c in d.story["claims"])
+    assert any("biggest percentage change" in c["text"] for c in d.story["claims"])   # #106
 
 
 def test_vet_notes_a_pct_claim_that_spans_a_crossing():

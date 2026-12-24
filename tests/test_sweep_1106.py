@@ -152,7 +152,9 @@ def test_slope_does_not_repeat_the_trend_headline():
     d = draft(df, title="x")
     heads = [s["headline"] for s in d.story["scenes"]]
     assert len(set(heads)) == len(heads)
-    assert heads[1] == "No series moved more than Signups between Jan 2024 and Jun 2024"
+    # A count, compared in percent, says so (#106).
+    assert heads[1] == ("No series changed more than Signups in percentage terms between "
+                        "Jan 2024 and Jun 2024")
 
 
 # ---------- bump-chart rule ----------
