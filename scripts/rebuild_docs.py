@@ -40,6 +40,7 @@ BUILDERS: dict[str, list[str]] = {
     "agent": ["scripts/build_agent_session.py"],
     "figures": ["scripts/build_figures.py"],
     "focus": ["scripts/build_focus_example.py"],
+    "morphs": ["scripts/build_morph_showcase.py"],
     "compare": ["scripts/build_compare.py", "--stage", "dstory"],
     "evidence": ["scripts/build_evidence.py", "--refresh"],
 }
@@ -48,7 +49,6 @@ BUILDERS: dict[str, list[str]] = {
 # --check, and the test names the issue, so the exemption cannot be forgotten.
 PINNED: dict[str, str] = {
     "demo/index.html": "#94: the 40-scene demo predates the scripts; its rebuild is step 3 of #94",
-    "morphs/index.html": "#94: the morph showcase fails vet; it is rebuilt with the demo",
 }
 
 

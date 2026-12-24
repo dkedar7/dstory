@@ -14,8 +14,9 @@ All notable changes to `dstory` are documented here. This project adheres to
   rebuilds it. `scripts/rebuild_docs.py` rebuilds the folders with a stale
   page (`--check` lists them, `--all` runs every builder, for release day).
   The first run found 13 such pages, among them six of the nine live stories;
-  all are rebuilt. The README's live demo and the morph showcase are pinned
-  until #94 rebuilds them.
+  all are rebuilt. The morph showcase, which still ran the 0.5.1 runtime,
+  is rebuilt by its own script. The README's live demo is the one page left
+  pinned, until step 3 of #94 rebuilds it.
 
 - **Focus scenes: a camera over a picture** (#79, milestone 1). A scene of
   kind `"focus"` holds one picture of your own (a matplotlib figure, an SVG or

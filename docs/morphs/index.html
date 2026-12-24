@@ -167,7 +167,11 @@ body.story-mode--slides .progress-rail { display: none; }
     color-mix(in srgb, var(--bg) 80%, transparent));
 }
 .hero__inner {
-  position: relative;
+  /* Not positioned, so the scroll cue inside it is placed against the hero
+     and sits in its bottom corner. z-index (it is a grid item) keeps the
+     text above the hero background. */
+  position: static;
+  z-index: 1;
   max-width: 50rem;
   text-align: left;
 }
@@ -198,19 +202,22 @@ body.story-mode--slides .progress-rail { display: none; }
 .hero__byline {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   display: flex;
   gap: 1rem;
   align-items: center;
 }
-.hero__byline > * + *::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
+/* The dot sits between an author and a date. With only one of them (a
+   zero-config draft has a date and no author) there is nothing to separate. */
+.hero__byline > :empty { display: none; }
+.hero__byline > :not(:empty) ~ :not(:empty)::before { content: "·"; margin-right: 0.5em; opacity: 0.6; }
 .hero__scrollcue {
   position: absolute;
   bottom: 2rem; left: 1.5rem;
   display: flex; align-items: center; gap: 0.5rem;
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   letter-spacing: 0.14em; text-transform: uppercase;
   animation: cue 2.4s ease-in-out infinite;
 }
@@ -226,8 +233,12 @@ body.story-mode--slides .progress-rail { display: none; }
 .scene { padding: 0 1.5rem; }
 
 /* Simple scene: a single chart-driven moment, centered column. */
+/* width:100% matters: .story is a column flexbox, and auto side margins
+   make a flex item shrink to fit its content, so without it a scene was only
+   as wide as its headline and a short one got a 300 px chart (#48). */
 .scene--simple {
   max-width: 56rem;
+  width: 100%;
   margin: 0 auto;
 }
 .scene--simple h2 {
@@ -261,8 +272,8 @@ body.story-mode--slides .progress-rail { display: none; }
 /* Per-scene width modifiers (set via Scene.width in data.json).
    Override the default ~56rem max-width of simple scenes (and any other
    width-respecting scene kind). */
-.scene--w-narrow { max-width: 36rem; margin: 0 auto; }
-.scene--w-wide   { max-width: 78rem; margin: 0 auto; }
+.scene--w-narrow { max-width: 36rem; width: 100%; margin: 0 auto; }
+.scene--w-wide   { max-width: 78rem; width: 100%; margin: 0 auto; }
 .scene--w-full {
   max-width: none;
   margin: 0;
@@ -271,14 +282,23 @@ body.story-mode--slides .progress-rail { display: none; }
   width: 100%;
 }
 
+/* One long word (a German compound, a URL) must wrap inside its column, not
+   widen it: the scrolly grid uses minmax(0, 1fr) so the text column can't
+   push the chart off its half, and prose breaks a word only when it doesn't
+   fit (#41). */
+h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
+  overflow-wrap: anywhere;
+}
+
 /* Scrollytelling: sticky graphic + stepping text */
 .scene--scrolly {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4rem;
   align-items: start;
   max-width: 80rem;
+  width: 100%;                /* fill the column, not shrink to the text (#48) */
   margin: 0 auto;
 }
 .scene--scrolly .scene__graphic {
@@ -309,6 +329,25 @@ body.story-mode--slides .progress-rail { display: none; }
   color: var(--ink-soft);
 }
 .scene--scrolly .scene__text { display: flex; flex-direction: column; gap: 0; }
+/* Scene headline + commentary for scrolly and pinned scenes (#28): sits at the
+   top of the text column (scrolly) or above the pinned graphic. */
+.scene__lede { padding-top: 10vh; }
+.scene__lede h2 {
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  margin: 0 0 0.75rem;
+  text-wrap: balance;
+}
+.scene__lede p {
+  font-size: var(--step-0);
+  color: var(--ink-soft);
+  margin: 0;
+  max-width: 42ch;
+  text-wrap: pretty;
+}
+.scene--pinned > .scene__lede { max-width: 56rem; margin: 0 auto; padding: 4rem 1.5rem 2rem; }
 .scene--scrolly .step {
   min-height: 90vh;
   padding: 30vh 0;
@@ -330,6 +369,115 @@ body.story-mode--slides .progress-rail { display: none; }
   margin: 0;
   max-width: 38ch;
   text-wrap: pretty;
+}
+
+/* Figure scenes (#77): the author's own picture (a matplotlib figure, an SVG
+   or PNG file), inlined by `dstory bundle`. It is shown at the size it was
+   drawn, never larger, and scales down to the column; a deck scales it up to
+   the slide. --figure-ink and --figure-bg are what the theme restyle maps
+   black and white to: the ink and the surface the chart sits on. */
+.figure {
+  --figure-ink: var(--ink);
+  --figure-bg: var(--bg-elev);
+  display: block;
+  width: 100%;
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  margin: 0 auto;
+}
+svg.figure { overflow: visible; }
+svg.figure--ink { fill: var(--figure-ink); }
+svg.figure--fonts text, svg.figure--fonts tspan { font-family: var(--font-body) !important; }
+/* A PNG or JPEG is shown at its own pixel size, never stretched past it. */
+img.figure { width: auto; object-fit: contain; }
+.scene--scrolly .scene__graphic > .figure {
+  max-width: min(100%, var(--figure-w, 100%));
+  height: auto;
+  max-height: 100%;
+}
+.scene__pin > .figure { --figure-bg: var(--bg); max-height: 90vh; padding: 0 1.5rem; }
+.scene__bleedbg > .figure {
+  --figure-ink: var(--ink-invert);
+  --figure-bg: var(--bg-deep);
+  width: 100%; height: 100%; max-width: none;
+  object-fit: cover;
+  opacity: 0.4;                 /* the headline is read over it */
+}
+/* A card of fixed height gives its one row that height, so a tall figure is
+   fitted to the card and not to its own width. */
+.scene--scrolly .scene__graphic:has(> .figure),
+body.story-mode--slides .scene--pinned > .scene__pin:has(> .figure) {
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+}
+/* A second drawing for phones: {"src": ..., "narrow": ...}. */
+.figure--narrow { display: none; }
+@media (max-width: 560px) {
+  .figure--wide { display: none; }
+  .figure--narrow { display: block; }
+}
+body.story-mode--slides .scene .figure { max-width: 100%; }
+body.story-mode--slides .scene--simple .scene__graphic > img.figure {
+  flex: 1 1 0; min-height: 0; width: 100%; height: auto;
+}
+body.story-mode--slides .scene--scrolly .scene__graphic > .figure { width: 100%; height: 100%; }
+/* In a custom scene the figure is never taller than the screen or the slide. */
+.scene--custom > .figure { max-height: 100vh; }
+body.story-mode--slides .scene--custom > .figure { height: 100%; max-height: 100%; }
+/* A pinned figure takes the room the slide leaves under its headline. */
+body.story-mode--slides .scene--pinned > .scene__pin { overflow: hidden; }
+body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; max-height: 100%; }
+
+/* Focus scenes (#79): a camera over one picture. The frame takes the
+   picture's shape inside the sticky card and clips it; the stage holds the
+   picture and moves (translate + scale, from its top left corner). A
+   highlight dims every other shape of an SVG (its text stays, so the axes
+   still read), or a box dims the rest of a photo. Under reduced motion the
+   camera cuts instead of gliding. */
+.scene--focus .scene__graphic { overflow: hidden; }
+.focus__frame {
+  position: relative;
+  overflow: hidden;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 2px;
+}
+.focus__stage {
+  --focus-s: 1;
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  transition: transform 900ms var(--easing-out);
+}
+.focus__stage > .figure {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+}
+.focus__stage > img.figure { object-fit: fill; }
+.focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+  transition: opacity 400ms var(--easing-out);
+}
+.focus__stage.is-focusing svg :is(path, rect, circle, ellipse, line, polyline, polygon,
+  image, use):not(.is-focus-hl, .is-focus-hl *) {
+  opacity: 0.16 !important;
+}
+.focus__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: calc(2px / var(--focus-s)) solid var(--accent);
+  box-shadow: 0 0 0 400vmax color-mix(in srgb, var(--bg) 62%, transparent);
+  pointer-events: none;
+  transition: left 900ms var(--easing-out), top 900ms var(--easing-out),
+              width 900ms var(--easing-out), height 900ms var(--easing-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .focus__stage, .focus__box,
+  .focus__stage svg :is(path, rect, circle, ellipse, line, polyline, polygon, image, use) {
+    transition: none;
+  }
 }
 
 /* Full-bleed cinematic */
@@ -387,11 +535,14 @@ body.story-mode--slides .progress-rail { display: none; }
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
-/* Source line under each scene with data */
+/* Source line under each scene with data. Small text is set in --ink-soft:
+   --ink-faint is for rules and marks, and is under 4.5:1 on the page
+   background in most themes (WCAG 1.4.3). The same holds for the byline,
+   the scroll cue and the credits. */
 .scene__source {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 1.5rem 0 0;
 }
 
@@ -409,17 +560,18 @@ body.story-mode--slides .progress-rail { display: none; }
 .outro__credits {
   font-family: var(--font-mono);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-soft);
   margin: 0;
 }
 
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
-  .scene--scrolly { grid-template-columns: 1fr; gap: 0; }
+  .scene--scrolly { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .scene--scrolly .scene__graphic { height: 60vh; top: 18vh; }
   .scene--scrolly .step { min-height: 70vh; padding: 6vh 0; }
   .hero__headline { font-size: var(--step-3); }
   .hero { padding: 3rem 1.25rem; }
+  .hero__scrollcue { bottom: 1.25rem; left: 1.25rem; }
 }
 
 /* ---------- slides mode (meta.mode === "slides") ---------- */
@@ -464,7 +616,7 @@ body.story-mode--slides .hero__scrollcue { display: none; }
    the active step's text panel is visible. The chart is no longer sticky. */
 body.story-mode--slides .scene--scrolly {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 4rem;
   padding: 4rem 3rem 6rem;
@@ -485,6 +637,12 @@ body.story-mode--slides .scene--scrolly .step {
 body.story-mode--slides .scene--scrolly .step.is-active {
   display: block;
 }
+/* The scene lede sits above the active step on a slide (#28). */
+body.story-mode--slides .scene__lede { padding: 0 0 1.5rem; }
+body.story-mode--slides .scene__lede h2 { font-size: var(--step-1); color: var(--ink-soft); }
+body.story-mode--slides .scene--pinned { display: flex; flex-direction: column; }
+body.story-mode--slides .scene--pinned > .scene__lede { padding: 2.5rem 3rem 0; margin: 0; max-width: none; }
+body.story-mode--slides .scene--pinned > .scene__pin { flex: 1 1 0; min-height: 0; height: auto; }
 
 /* Vizzu scenes share the scrolly layout treatment in slides mode. */
 body.story-mode--slides .scene--vizzu .scene__graphic { padding: 0.25rem; }
@@ -505,7 +663,67 @@ body.story-mode--slides .scene--simple > * {
   width: 100%;
   margin-left: auto;
   margin-right: auto;
+  flex: 0 0 auto;             /* text keeps its height... */
 }
+body.story-mode--slides .scene--simple {
+  padding-bottom: 5.5rem;     /* clear the slide controls */
+}
+/* ...and the chart card takes whatever height is left, never more. Recipes
+   size their SVG with inline width:100%/height:auto, which on a laptop
+   viewport is taller than the card, so fit the SVG to the card instead
+   (its viewBox keeps the aspect ratio). */
+body.story-mode--slides .scene--simple .scene__graphic {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;     /* svg + any HTML legend stack vertically */
+  overflow: hidden;
+}
+body.story-mode--slides .scene--simple .scene__graphic > svg {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100% !important;
+  height: auto !important;
+}
+body.story-mode--slides .scene--simple .scene__graphic > :not(svg) { flex: 0 0 auto; }
+
+/* Slides on a phone (#36): two columns left a 66 px chart on a 390 px
+   screen. Stack chart over text, as scroll mode does, and trim the desktop
+   padding; the chart takes the height the text leaves. */
+@media (max-width: 720px) {
+  body.story-mode--slides .scene--scrolly {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+    padding: 1.25rem 1rem 5.5rem;
+  }
+  body.story-mode--slides .scene--scrolly .scene__graphic {
+    flex: 1 1 0;
+    min-height: 40vh;
+    height: auto;
+    max-height: none;
+  }
+  body.story-mode--slides .scene--scrolly .scene__text,
+  body.story-mode--slides .scene--scrolly .scene__source { flex: 0 0 auto; }
+  body.story-mode--slides .scene--scrolly .scene__lede { padding: 0 0 0.5rem; }
+  body.story-mode--slides .scene--simple { padding: 2rem 1rem 5.5rem; }
+  body.story-mode--slides .scene--pinned > .scene__lede { padding: 1.5rem 1rem 0; }
+}
+
+/* Shown in a Vizzu mount when the library can't load (offline, not built
+   with --vendor). */
+.scene__fallback {
+  margin: auto;
+  max-width: 42ch;
+  padding: 1.5rem;
+  color: var(--ink-soft);
+  text-align: center;
+}
+/* The same words while the library is still loading: held back for a
+   moment, so a normal load never flashes text before the chart. */
+.scene__fallback--waiting { animation: fallback-in 0.01s linear 0.7s both; }
+@keyframes fallback-in { from { visibility: hidden; } to { visibility: visible; } }
 
 /* Bleed in slides mode is already viewport-filling; just no extra padding. */
 body.story-mode--slides .scene--bleed { padding: 0; }
@@ -574,11 +792,167 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
   .scene--pinned .scene__pin { position: static; height: auto; }
   .scene--scrolly .scene__graphic { position: static; height: auto; }
   .scene--scrolly .step { min-height: auto; padding: 1rem 0; opacity: 1; }
+  .scene__lede { padding-top: 0; }
   .scene, .step { break-inside: avoid; }
 }
 
 </style>
 <script>window.__STORY_DATA__ = {"meta": {"title": "The Morph Space", "subtitle": "A dstory vizzu showcase", "deck": "Four geometries, two coordinate systems, seven channels. The animation isn't a chart type — it's the transition between any two. Scroll, and hold on to the colors.", "author": "dstory", "published": "2026", "theme": "data-fi", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Synthetic demo data — every number invented for legibility"}], "lang": "en", "dir": "ltr", "description": "A live demonstration of dstory's declarative vizzu morphs: bar to pie to bubble to treemap, and beyond."}, "claims": [], "scenes": [{"id": "scene-five-lenses", "kind": "vizzu", "headline": "One dataset, five visual logics", "commentary": "", "source_line": "Synthetic data. Total sales by region, five ways.", "dataset": "regions", "alt": "An animated sequence showing the same five regional sales values as a column chart, radial bars, a pie, packed bubbles, and a treemap.", "width": "default", "chrome": true, "series": [{"name": "Region", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Start flat: a column chart", "commentary": "Five regions, one measure. Height carries the value.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": "Sales", "size": null}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Wrap the axis: radial bars", "commentary": "Same channels, polar coordinates. The x-axis curls into a circle.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": null, "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Drop an axis: a pie", "commentary": "Move the measure onto x and the wedges become parts of a whole.", "config": {"channels": {"x": {"set": ["Region", "Sales"]}, "y": null, "color": "Region", "label": "Region", "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Change geometry: packed bubbles", "commentary": "No axes at all now — area carries the value, the layout packs itself.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Tile the plane: a treemap", "commentary": "Same areas, squared off. Five frames, zero re-orientation — the colors never moved.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "rectangle", "coordSystem": "cartesian"}}]}, {"id": "scene-time", "kind": "vizzu", "headline": "Three temporal logics", "commentary": "", "source_line": "Synthetic data. Revenue by category, 2019–2024.", "dataset": "timeline", "alt": "An animated sequence showing six years of sales by category as a stacked column chart, then a flowing streamgraph, then separated ribbon lines.", "width": "default", "chrome": true, "series": [{"name": "Year", "type": "dimension"}, {"name": "Category", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Stacked columns: the totals story", "commentary": "Each year is a tower; categories stack inside it.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "none"}, "color": "Category"}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Streamgraph: the flow story", "commentary": "Same stack, center-aligned and smoothed — composition over time as a current.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "center"}, "color": "Category"}, "geometry": "area", "coordSystem": "cartesian"}}, {"headline": "Lines: the trajectory story", "commentary": "Unstack entirely. Now each category competes on its own terms — and software wins.", "config": {"channels": {"x": "Year", "y": {"set": "Sales", "align": "none"}, "color": "Category"}, "geometry": "line", "coordSystem": "cartesian"}}]}, {"id": "scene-encoding", "kind": "vizzu", "headline": "Three encoding emphases", "commentary": "", "source_line": "Synthetic data, loosely shaped like the classic development chart.", "dataset": "countries", "alt": "An animated sequence showing ten countries as a GDP-versus-lifespan scatter, then dots grouped by continent, then population-sized bubbles.", "width": "default", "chrome": true, "series": [{"name": "Country", "type": "dimension"}, {"name": "Continent", "type": "dimension"}, {"name": "GDP", "type": "measure"}, {"name": "Lifespan", "type": "measure"}, {"name": "Pop", "type": "measure"}], "frames": [{"headline": "Scatter: the relationship", "commentary": "GDP per capita against life expectancy — each dot one country.", "config": {"channels": {"x": "GDP", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Dot plot: the comparison", "commentary": "Collapse x onto the continent. The within-group spread becomes the point.", "config": {"channels": {"x": "Continent", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Bubbles: the magnitude", "commentary": "Drop both axes; let population set the area. India was a small dot a moment ago.", "config": {"channels": {"x": null, "y": null, "noop": null, "size": "Pop", "color": "Continent", "label": "Country"}, "geometry": "circle", "coordSystem": "cartesian"}}]}, {"id": "scene-radar", "kind": "vizzu", "headline": "The polar wrap", "commentary": "", "source_line": "Synthetic data. Two player profiles, five skills.", "dataset": "skills", "alt": "An animated sequence showing two player skill profiles as overlapping lines, then wrapped into a radar chart.", "width": "default", "chrome": true, "series": [{"name": "Skill", "type": "dimension"}, {"name": "Player", "type": "dimension"}, {"name": "Score", "type": "measure"}], "frames": [{"headline": "Two profiles as lines", "commentary": "Five skills along x, one line per player.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "cartesian"}}, {"headline": "Wrap: a radar chart", "commentary": "Identical channels, polar coordinates. The endpoints join and the shapes become signatures.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "polar"}}]}, {"id": "scene-outro-note", "kind": "simple", "headline": "Thirteen frames. Zero JavaScript.", "commentary": "Everything above is declared in data.json — channels, geometry, coordinate system per frame. The full configuration space is documented in the chart reference, with a copy-paste snippet for every shape.", "source_line": "", "width": "narrow", "chrome": true}], "datasets": {"regions": [{"Region": "Asia-Pacific", "Sales": 4200}, {"Region": "Europe", "Sales": 3100}, {"Region": "North America", "Sales": 2800}, {"Region": "Latin America", "Sales": 1300}, {"Region": "Africa", "Sales": 900}], "timeline": [{"Year": "2019", "Category": "Hardware", "Sales": 320}, {"Year": "2020", "Category": "Hardware", "Sales": 340}, {"Year": "2021", "Category": "Hardware", "Sales": 310}, {"Year": "2022", "Category": "Hardware", "Sales": 290}, {"Year": "2023", "Category": "Hardware", "Sales": 260}, {"Year": "2024", "Category": "Hardware", "Sales": 240}, {"Year": "2019", "Category": "Software", "Sales": 180}, {"Year": "2020", "Category": "Software", "Sales": 220}, {"Year": "2021", "Category": "Software", "Sales": 290}, {"Year": "2022", "Category": "Software", "Sales": 380}, {"Year": "2023", "Category": "Software", "Sales": 470}, {"Year": "2024", "Category": "Software", "Sales": 560}, {"Year": "2019", "Category": "Services", "Sales": 150}, {"Year": "2020", "Category": "Services", "Sales": 170}, {"Year": "2021", "Category": "Services", "Sales": 210}, {"Year": "2022", "Category": "Services", "Sales": 260}, {"Year": "2023", "Category": "Services", "Sales": 330}, {"Year": "2024", "Category": "Services", "Sales": 410}, {"Year": "2019", "Category": "Licensing", "Sales": 90}, {"Year": "2020", "Category": "Licensing", "Sales": 95}, {"Year": "2021", "Category": "Licensing", "Sales": 100}, {"Year": "2022", "Category": "Licensing", "Sales": 100}, {"Year": "2023", "Category": "Licensing", "Sales": 105}, {"Year": "2024", "Category": "Licensing", "Sales": 110}], "countries": [{"Country": "Norway", "Continent": "Europe", "GDP": 82, "Lifespan": 83.2, "Pop": 5}, {"Country": "Germany", "Continent": "Europe", "GDP": 54, "Lifespan": 81.1, "Pop": 84}, {"Country": "Poland", "Continent": "Europe", "GDP": 36, "Lifespan": 77.9, "Pop": 38}, {"Country": "Japan", "Continent": "Asia", "GDP": 42, "Lifespan": 84.7, "Pop": 124}, {"Country": "South Korea", "Continent": "Asia", "GDP": 47, "Lifespan": 83.2, "Pop": 52}, {"Country": "India", "Continent": "Asia", "GDP": 8, "Lifespan": 70.2, "Pop": 1430}, {"Country": "United States", "Continent": "Americas", "GDP": 70, "Lifespan": 78.9, "Pop": 335}, {"Country": "Brazil", "Continent": "Americas", "GDP": 16, "Lifespan": 75.7, "Pop": 216}, {"Country": "Nigeria", "Continent": "Africa", "GDP": 5, "Lifespan": 54.6, "Pop": 224}, {"Country": "South Africa", "Continent": "Africa", "GDP": 14, "Lifespan": 65.3, "Pop": 60}], "skills": [{"Skill": "Pace", "Player": "Veteran", "Score": 62}, {"Skill": "Vision", "Player": "Veteran", "Score": 95}, {"Skill": "Passing", "Player": "Veteran", "Score": 91}, {"Skill": "Defense", "Player": "Veteran", "Score": 78}, {"Skill": "Finishing", "Player": "Veteran", "Score": 84}, {"Skill": "Pace", "Player": "Rookie", "Score": 94}, {"Skill": "Vision", "Player": "Rookie", "Score": 61}, {"Skill": "Passing", "Player": "Rookie", "Score": 70}, {"Skill": "Defense", "Player": "Rookie", "Score": 55}, {"Skill": "Finishing", "Player": "Rookie", "Score": 72}]}};</script>
+<style data-dstory="data-panel">
+/* dstory data panel (see data-panel.js). Quiet by default, like the source
+   line; colours inherit from the scene so contrast follows the theme. */
+.scene-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  margin: 0.75rem 0 0;
+}
+.scene-tools > .scene-data { flex: 1 1 12rem; min-width: 0; }
+.scene-data {
+  margin: 0;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--step--1, 0.85rem);
+  color: inherit;
+}
+.scene-data > summary {
+  cursor: pointer;
+  width: max-content;
+  max-width: 100%;
+  color: inherit;
+  opacity: 0.85;
+}
+.scene-data > summary:hover, .scene-data[open] > summary { opacity: 1; }
+.scene-data > summary:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
+.scene-data__count { font-variant-numeric: tabular-nums; }
+.scene-data__body { margin-top: 0.6rem; }
+.scene-data__scroll {
+  max-height: 24rem;
+  overflow: auto;
+  border-top: 1px solid var(--rule, currentColor);
+}
+.scene-data__scroll:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; }
+.scene-data table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+}
+.scene-data caption {
+  caption-side: top;
+  text-align: start;
+  padding: 0.5rem 0;
+  font-weight: 600;
+}
+.scene-data th, .scene-data td {
+  text-align: start;
+  padding: 0.3rem 1rem 0.3rem 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--rule, currentColor) 60%, transparent);
+  color: inherit;
+  white-space: nowrap;
+}
+.scene-data thead th { position: sticky; top: 0; background: var(--bg-elev, var(--bg, Canvas)); }
+.scene-data tbody th { font-weight: 400; }
+.scene-data .num { text-align: end; }
+.scene-data__actions { margin: 0.75rem 0 0; }
+.scene-data__csv, .scene-data__all {
+  color: inherit;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--accent, currentColor);
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+.scene-data__all { display: block; margin-top: 0.6rem; }
+.scene--scrolly > .scene-tools, .scene--pinned > .scene-tools { grid-column: 1 / -1; }
+.scene--pinned > .scene-tools { padding: 0 1.5rem; }
+/* After a sticky-chart scene (#54): out of the sticky track, so a click
+   or tap reaches it. Aligned with the scene's own column. */
+.scene-tools--after { box-sizing: border-box; max-width: 80rem; margin: 0.75rem auto 0; }
+.scene-tools--after-pinned { max-width: 56rem; padding: 0 1.5rem; }
+
+/* Slides: a small "Data" tab in the slide's corner; open, it floats above
+   the chart. Press "t" to toggle it. */
+body.story-mode--slides .scene > .scene-tools,
+body.story-mode--slides .scene__bleedinner > .scene-tools {
+  position: absolute;
+  top: 1rem;
+  right: 1.5rem;
+  z-index: 5;
+  margin: 0;
+  max-width: min(42rem, calc(100vw - 3rem));
+  padding: 0.35rem 0.75rem;
+  border-radius: 4px;
+  background: var(--bg-elev, var(--bg, Canvas));
+  color: var(--ink, CanvasText);
+  border: 1px solid color-mix(in srgb, var(--rule, currentColor) 70%, transparent);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+}
+body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh; }
+
+@media print {
+  .scene-data__scroll { max-height: none; overflow: visible; }
+  .scene-data__csv, .scene-data__all { display: none; }
+  .scene-data thead th { position: static; }
+}
+
+/* dstory chart explorer (see explorer.js). A focus ring on the chart, and one
+   live readout pinned to the bottom of the viewport while a chart has focus. */
+[data-explore]:focus { outline: none; }
+[data-explore]:focus-visible {
+  outline: 2px solid var(--accent, currentColor);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.scene__bleedbg[data-explore]:focus-visible { outline-offset: -6px; }
+.scene-explore__live {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  z-index: 50;
+  max-width: min(46rem, calc(100vw - 2rem));
+  padding: 0.5rem 0.9rem;
+  border-radius: 6px;
+  background: var(--ink, CanvasText);
+  color: var(--bg, Canvas);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--step--1, 0.85rem);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}
+/* Visually hidden (still spoken) unless a chart has keyboard focus. */
+.scene-explore__live:not(.is-visible) {
+  clip-path: inset(50%);
+  width: 1px; height: 1px; overflow: hidden; white-space: nowrap;
+  padding: 0; box-shadow: none;
+}
+@media print { .scene-explore__live { display: none; } }
+
+/* dstory "Listen" button (see listen.js): as quiet as the Data summary. */
+.scene-listen {
+  flex: none;
+  color: inherit;
+  background: none;
+  border: 1px solid color-mix(in srgb, var(--rule, currentColor) 80%, transparent);
+  border-radius: 999px;
+  padding: 0.15rem 0.7rem;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--step--1, 0.85rem);
+  line-height: 1.5;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.scene-listen:hover, .scene-listen[aria-pressed="true"] { opacity: 1; border-color: var(--accent, currentColor); }
+.scene-listen[aria-pressed="true"] { color: var(--accent, currentColor); }
+.scene-listen:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 3px; }
+@media print { .scene-listen { display: none; } }
+
+</style>
 <meta name="description" content="A live demonstration of dstory&#x27;s declarative vizzu morphs: bar to pie to bubble to treemap, and beyond.">
 <meta name="author" content="dstory">
 <meta property="og:title" content="The Morph Space">
@@ -689,7 +1063,66 @@ const inView  = (target, fn, opts) =>
 function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
-window.STORY = { register };
+
+// ---------- figure scenes (#77) ----------
+// scene.figure names a picture of the author's own: a matplotlib figure saved
+// as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
+// second drawing for phones). `dstory bundle` inlines it as an inert
+// <template data-dstory-figure="scene-id">, cleaned and restyled to the theme;
+// this puts it into the scene's mount. In dev mode (`dstory preview`) there is
+// no template, so the file is fetched from the project and shown as drawn.
+// A scene script of your own can call window.STORY.figure(mount, scene) and
+// then draw on top of it.
+function mountFigure(mount, scene) {
+  if (!mount || !scene || !scene.figure) return null;
+  const cover = scene.kind === "bleed";   // a bleed figure fills the scene
+  const fit = (node) => {
+    if (cover && node.tagName.toLowerCase() === "svg") {
+      node.setAttribute("preserveAspectRatio", "xMidYMid slice");
+    }
+    return node;
+  };
+  const tpl = Array.from(document.querySelectorAll("template[data-dstory-figure]"))
+    .find(t => t.getAttribute("data-dstory-figure") === scene.id);
+  if (tpl) {
+    const nodes = Array.from(tpl.content.cloneNode(true).children).map(fit);
+    mount.append(...nodes);
+    return nodes[0] || null;
+  }
+  const spec = typeof scene.figure === "string" ? { src: scene.figure } : scene.figure;
+  const fallback = () => {
+    if (scene.alt && !mount.childElementCount) {
+      mount.append(el("p", { class: "scene__fallback" }, scene.alt));
+    }
+  };
+  for (const [key, variant] of [["src", spec.narrow ? "wide" : ""], ["narrow", "narrow"]]) {
+    const src = spec[key];
+    if (typeof src !== "string" || !src) continue;
+    const cls = "figure" + (variant ? ` figure--${variant}` : "");
+    if (!/\.svg$/i.test(src)) {
+      mount.append(el("img", { class: cls, src, alt: scene.alt || "", "data-figure": scene.id }));
+      continue;
+    }
+    fetch(src).then(r => { if (!r.ok) throw new Error(r.status); return r.text(); }).then(text => {
+      const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+      if (!svg || svg.tagName.toLowerCase() !== "svg") throw new Error("not an SVG");
+      svg.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+      const w = parseFloat(svg.getAttribute("width")), h = parseFloat(svg.getAttribute("height"));
+      if (!svg.getAttribute("viewBox") && w > 0 && h > 0) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      if (w > 0) svg.style.setProperty("--figure-w", `${/pt\s*$/.test(svg.getAttribute("width")) ? w * 4 / 3 : w}px`);
+      svg.removeAttribute("width");
+      svg.removeAttribute("height");
+      svg.setAttribute("class", cls);
+      svg.setAttribute("data-figure", scene.id);
+      mount.append(fit(document.importNode(svg, true)));
+    }).catch(err => {
+      console.warn(`[dstory] figure "${src}" for scene "${scene.id}" could not be shown:`, err?.message || err);
+      fallback();
+    });
+  }
+  return null;
+}
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -753,9 +1186,19 @@ function renderHero(meta) {
 function renderSources(sources = [], meta = {}) {
   const ul = document.getElementById("sources");
   if (!ul) return;
-  ul.replaceChildren(...sources.map(s => {
+  // A source may be a plain string: it is the name, and a bare web address
+  // is the link as well (#83).
+  const list = (Array.isArray(sources) ? sources : [sources]).filter(s => s != null && s !== "");
+  ul.replaceChildren(...list.map(src => {
+    const s = typeof src === "string"
+      ? (/^https?:\/\/\S+$/i.test(src.trim()) ? { name: src.trim(), url: src.trim() } : { name: src.trim() })
+      : src;
     const li = el("li");
-    if (s.url) {
+    // Only http(s), mailto or a relative link: never javascript: or data: (#44).
+    // Browsers drop tabs/newlines anywhere and leading controls, as here.
+    const bare = String(s.url || "").replace(/[\t\n\r]/g, "").replace(/^[\x00-\x20]+/, "");
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(bare);
+    if (s.url && (!scheme || /^(https?|mailto)$/i.test(scheme[1]))) {
       li.append(el("a", { href: s.url, target: "_blank", rel: "noopener" }, s.name));
       if (s.accessed) li.append(el("span", { class: "outro__accessed" }, ` · accessed ${s.accessed}`));
     } else {
@@ -767,6 +1210,12 @@ function renderSources(sources = [], meta = {}) {
   const pub = document.getElementById("credits-published");
   if (author) author.textContent = meta.author || "";
   if (pub) pub.textContent = meta.published || "";
+  // index.html puts a "·" between the two. Keep it only when both are there,
+  // and drop the whole line when neither is.
+  const sep = author && author.nextSibling;
+  if (sep && sep.nodeType === 3) sep.textContent = meta.author && meta.published ? " · " : " ";
+  const line = (author || pub) && (author || pub).closest(".outro__credits");
+  if (line) line.style.display = meta.author || meta.published ? "" : "none";
 }
 
 function buildScene(scene) {
@@ -776,6 +1225,7 @@ function buildScene(scene) {
   else if (scene.kind === "pinned")  node = buildPinnedScene(scene);
   else if (scene.kind === "vizzu")   node = buildVizzuScene(scene);
   else if (scene.kind === "custom")  node = buildCustomScene(scene);
+  else if (scene.kind === "focus")   node = buildFocusScene(scene);
   else                                node = buildSimpleScene(scene);
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
@@ -816,10 +1266,22 @@ function buildCustomScene(scene) {
   return wrap;
 }
 
+// The scene's own headline and commentary, for kinds whose body is steps or a
+// pinned graphic. Without this, scrolly and pinned scenes dropped them (#28).
+function sceneLede(scene) {
+  if (scene.chrome === false || !(scene.headline || scene.commentary)) return null;
+  const lede = el("header", { class: "scene__lede" });
+  if (scene.headline) lede.append(el("h2", {}, scene.headline));
+  if (scene.commentary) lede.append(el("p", {}, scene.commentary));
+  return lede;
+}
+
 function buildScrollyScene(scene) {
   const wrap = el("section", { class: "scene scene--scrolly", "data-scene": scene.id, id: scene.id });
   wrap.append(el("div", { class: "scene__graphic", "data-mount": scene.id }));
   const text = el("div", { class: "scene__text" });
+  const lede = sceneLede(scene);
+  if (lede) text.append(lede);
   (scene.steps || []).forEach((step, i) => {
     const s = el("div", { class: "step", "data-step": String(i) });
     s.append(el("h3", {}, step.headline || ""));
@@ -843,6 +1305,8 @@ function buildBleedScene(scene) {
 
 function buildPinnedScene(scene) {
   const wrap = el("section", { class: "scene scene--pinned", "data-scene": scene.id, id: scene.id });
+  const lede = sceneLede(scene);
+  if (lede) wrap.append(lede);
   const pin = el("div", { class: "scene__pin", "data-mount": scene.id });
   wrap.append(pin);
   if (scene.source_line) wrap.append(el("p", { class: "scene__source" }, scene.source_line));
@@ -978,6 +1442,233 @@ function activateCustomScene(sceneEl, scene, data, slidesMode = false) {
   return renderer(sceneEl, data, scene);
 }
 
+// ---------- focus scenes (#79) ----------
+// kind:"focus" moves a camera over one picture as the reader scrolls: the
+// scene's figure (an SVG or a PNG), sticky beside its steps. A step may
+// zoom_to a target, pan_to a point [x, y] (fractions of the picture), set a
+// scale, and highlight targets. A target is a CSS selector inside the SVG
+// ("#coal", ".north") or a box [x0, y0, x1, y1] in fractions of the picture.
+// The camera stays where a step leaves it; "scale": 1 shows the whole picture
+// again. A highlight lasts for its own step. Under prefers-reduced-motion the
+// camera cuts instead of gliding. window.STORY.focus(id) is the scene's
+// controller: show(i) and inspect(i), which the vetter uses.
+const FOCUS = {};
+const FOCUS_MAX_SCALE = 12;
+
+const isBox = (t) => Array.isArray(t) && t.length === 4 && t.every(v => typeof v === "number");
+
+function buildFocusScene(scene) {
+  const wrap = buildScrollyScene(scene);
+  wrap.classList.add("scene--focus");
+  const mount = wrap.querySelector("[data-mount]");
+  const frame = el("div", { class: "focus__frame" });
+  frame.append(el("div", { class: "focus__stage" }));
+  mount.append(frame);
+  return wrap;
+}
+
+function activateFocusScene(sceneEl, scene, data, slidesMode = false) {
+  const mount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  const frame = mount.querySelector(".focus__frame");
+  const stage = mount.querySelector(".focus__stage");
+  const steps = scene.steps || [];
+  const renderer = SCENE_RENDERERS[scene.id];
+  const own = renderer ? renderer(stage, data, scene) : null;
+  let current = -1;
+
+  // The picture on screen: a figure with a second drawing for phones has two.
+  const picture = () => {
+    const all = Array.from(stage.children).filter(n => !n.classList.contains("focus__box"));
+    return all.find(n => n.getClientRects().length) || all[0] || null;
+  };
+  const natural = (pic) => {
+    if (!pic) return null;
+    if (pic.tagName.toLowerCase() === "img") {
+      return pic.naturalWidth ? [pic.naturalWidth, pic.naturalHeight] : null;
+    }
+    const vb = pic.viewBox && pic.viewBox.baseVal;
+    if (vb && vb.width > 0 && vb.height > 0) return [vb.width, vb.height];
+    const r = pic.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? [r.width, r.height] : null;
+  };
+  // The frame takes the picture's shape, as large as the card allows. A photo
+  // is never shown larger than its own pixels.
+  const fit = () => {
+    const pic = picture();
+    const size = natural(pic);
+    if (!size) return;
+    const cs = getComputedStyle(mount);
+    const px = (v) => parseFloat(v) || 0;
+    const cw = mount.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+    let ch = mount.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
+    if (!(ch > 0)) ch = Infinity;
+    let w = cw;
+    if (pic.tagName.toLowerCase() === "img") w = Math.min(w, size[0]);
+    let h = w * size[1] / size[0];
+    if (h > ch) { h = ch; w = h * size[0] / size[1]; }
+    frame.style.width = `${Math.max(0, w)}px`;
+    frame.style.height = `${Math.max(0, h)}px`;
+  };
+  // "#coal" in data.json is "#fig-<scene>-coal" in the bundled figure (its
+  // ids are made unique on the page); the selector as written is tried too.
+  const matches = (target) => {
+    const pic = picture();
+    if (!pic || target == null || isBox(target)) return [];
+    const out = [];
+    for (const sel of (Array.isArray(target) ? target : [target])) {
+      if (typeof sel !== "string" || !sel.trim()) continue;
+      const scoped = pic.id
+        ? sel.replace(/#([A-Za-z_][\w-]*)/g, (_, name) => "#" + CSS.escape(`${pic.id}-${name}`))
+        : sel;
+      for (const q of scoped === sel ? [sel] : [scoped, sel]) {
+        let found = [];
+        try { found = Array.from(pic.querySelectorAll(q)); } catch (_) { found = []; }
+        if (found.length) { out.push(...found); break; }
+      }
+    }
+    return out;
+  };
+  // A target's box in fractions of the picture. The stage's own transform
+  // scales both rectangles alike, so the fractions do not depend on it.
+  const boxOf = (target) => {
+    if (isBox(target)) return target.slice();
+    const rects = matches(target).map(n => n.getBoundingClientRect()).filter(r => r.width || r.height);
+    const st = stage.getBoundingClientRect();
+    if (!rects.length || !st.width || !st.height) return null;
+    return [(Math.min(...rects.map(r => r.left)) - st.left) / st.width,
+            (Math.min(...rects.map(r => r.top)) - st.top) / st.height,
+            (Math.max(...rects.map(r => r.right)) - st.left) / st.width,
+            (Math.max(...rects.map(r => r.bottom)) - st.top) / st.height];
+  };
+  const clampScale = (s) => Math.min(FOCUS_MAX_SCALE, Math.max(1, Number(s) || 1));
+  const cameraFor = (i) => {
+    let cam = { x: 0.5, y: 0.5, s: 1 };
+    for (let k = 0; k <= i && k < steps.length; k++) {
+      const st = steps[k] || {};
+      if (st.zoom_to != null) {
+        const b = boxOf(st.zoom_to);
+        if (b) {
+          const bw = Math.max(b[2] - b[0], 1e-3), bh = Math.max(b[3] - b[1], 1e-3);
+          cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2,
+                  s: st.scale != null ? st.scale : Math.min(0.8 / bw, 0.8 / bh) };
+        }
+      } else if (Array.isArray(st.pan_to) && st.pan_to.length === 2) {
+        cam = { x: +st.pan_to[0], y: +st.pan_to[1], s: st.scale != null ? st.scale : cam.s };
+      } else if (st.scale != null) {
+        cam = { ...cam, s: st.scale };
+      }
+    }
+    return { ...cam, s: clampScale(cam.s) };
+  };
+
+  const show = (i, opts = {}) => {
+    current = i;
+    fit();
+    const cam = i < 0 ? { x: 0.5, y: 0.5, s: 1 } : cameraFor(i);
+    // Keep the picture covering the frame: never pan past its edge.
+    const tx = Math.min(0, Math.max(1 - cam.s, 0.5 - cam.s * cam.x)) * 100;
+    const ty = Math.min(0, Math.max(1 - cam.s, 0.5 - cam.s * cam.y)) * 100;
+    const instant = opts.instant || reduceMotion;
+    if (instant) stage.style.transition = "none";
+    stage.style.setProperty("--focus-s", String(cam.s));
+    stage.style.transform = `translate(${tx}%, ${ty}%) scale(${cam.s})`;
+    if (instant) { void stage.offsetWidth; stage.style.transition = ""; }
+
+    stage.querySelectorAll(".is-focus-hl").forEach(n => n.classList.remove("is-focus-hl"));
+    const hl = i >= 0 && steps[i] ? steps[i].highlight : null;
+    let box = stage.querySelector(":scope > .focus__box");
+    let lit = [];
+    if (isBox(hl)) {
+      if (!box) { box = el("div", { class: "focus__box", "aria-hidden": "true" }); stage.append(box); }
+      const [x0, y0, x1, y1] = hl;
+      Object.assign(box.style, { left: `${x0 * 100}%`, top: `${y0 * 100}%`,
+                                 width: `${(x1 - x0) * 100}%`, height: `${(y1 - y0) * 100}%` });
+      box.hidden = false;
+    } else {
+      if (box) box.hidden = true;
+      lit = matches(hl);
+      lit.forEach(n => n.classList.add("is-focus-hl"));
+    }
+    stage.classList.toggle("is-focusing", lit.length > 0);
+    sceneEl.setAttribute("data-focus-step", String(i));
+    return cam;
+  };
+
+  // What step i shows, measured with the camera already there: for the
+  // vetter, which holds each target to the frame it must be seen in.
+  const rectOf = (r) => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom,
+                           width: r.width, height: r.height });
+  const fractionRect = (b) => {
+    const st = stage.getBoundingClientRect();
+    return { left: st.left + b[0] * st.width, top: st.top + b[1] * st.height,
+             right: st.left + b[2] * st.width, bottom: st.top + b[3] * st.height,
+             width: (b[2] - b[0]) * st.width, height: (b[3] - b[1]) * st.height };
+  };
+  const inspect = (i) => {
+    const cam = show(i, { instant: true });
+    const st = steps[i] || {};
+    const pic = picture();
+    const one = (target, role) => {
+      if (isBox(target)) return { role, target, found: 1, rect: fractionRect(target) };
+      const found = matches(target);
+      const b = found.length ? boxOf(target) : null;
+      return { role, target, found: found.length, rect: b ? fractionRect(b) : null };
+    };
+    const targets = [];
+    if (st.zoom_to != null) targets.push(one(st.zoom_to, "zoom_to"));
+    if (st.highlight != null) {
+      if (isBox(st.highlight)) targets.push(one(st.highlight, "highlight"));
+      else for (const t of (Array.isArray(st.highlight) ? st.highlight : [st.highlight])) {
+        targets.push(one(t, "highlight"));
+      }
+    }
+    return { step: i, camera: cam, picture: pic ? pic.tagName.toLowerCase() : null,
+             frame: rectOf(frame.getBoundingClientRect()), targets };
+  };
+
+  // The figure may arrive after the scene (a photo loads, preview fetches
+  // the SVG): put the camera where it should be once it is there.
+  const again = () => show(current, { instant: true });
+  new MutationObserver(again).observe(stage, { childList: true });
+  stage.addEventListener("load", again, true);
+  if (typeof ResizeObserver === "function") new ResizeObserver(again).observe(mount);
+  else window.addEventListener("resize", again);
+  show(-1, { instant: true });
+
+  const ctrl = {
+    onStep(i, dir) {
+      show(i);
+      if (own && typeof own.onStep === "function") own.onStep(i, dir);
+    },
+    show, inspect, matches, step: () => current,
+  };
+  FOCUS[scene.id] = ctrl;
+  if (slidesMode) return ctrl;    // the deck calls onStep for each step's slide
+
+  const scroller = scrollama();
+  scroller.setup({ step: sceneEl.querySelectorAll(".step"), offset: 0.5, debug: false })
+    .onStepEnter(({ element, index, direction }) => {
+      element.classList.add("is-active");
+      ctrl.onStep(index, direction);
+    })
+    .onStepExit(({ element, index, direction }) => {
+      if (direction !== "up") return;
+      element.classList.remove("is-active");
+      // A jump up (Home, a link) skips the steps in between, and only this
+      // exit fires: put the camera where the step now above the line puts it,
+      // or show the whole picture above the first step.
+      const line = window.innerHeight * 0.5;
+      let at = -1;
+      sceneEl.querySelectorAll(".step").forEach((s, k) => {
+        if (s.getBoundingClientRect().top <= line) at = k;
+      });
+      if (at < 0) show(-1);
+      else if (at !== index - 1) ctrl.onStep(at, "up");
+    });
+  window.addEventListener("resize", () => scroller.resize());
+  return ctrl;
+}
+
 function waitForVizzu(timeoutMs = 4000) {
   return new Promise(resolve => {
     if (window.Vizzu) return resolve(window.Vizzu);
@@ -1032,12 +1723,71 @@ function buildVizzuStyle() {
   };
 }
 
+// Vizzu writes a label under every category on the x axis and turns the
+// labels when they are tight. With many periods on a phone that is not
+// enough: thirteen years in 140 px run into each other (#86). So a label
+// that would touch the last one drawn is skipped, which leaves every second
+// or third year, as an axis drawn by hand would have. The labels' boxes
+// come from Vizzu's own draw events, so an author's label style (a steeper
+// angle, a smaller size) is measured as drawn. The mount records what was
+// drawn as data-axis-labels="7/13".
+function thinAxisLabels(chart, mount) {
+  let last = null, lineY = null, drawn = 0, total = 0;
+  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  chart.on("plot-axis-label-draw", (event) => {
+    try {
+      if (event.target?.parent?.id !== "x") return;
+      const outer = event.detail?.outerRect, inner = event.detail?.innerRect;
+      const t = outer?.transform;
+      if (!t || !inner?.size || !outer.size) return;
+      const cos = t[0][0], sin = t[1][0], y = t[1][2];
+      if (lineY === null) lineY = y;
+      if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
+      total++;
+      const flat = Math.abs(sin) < 0.05;
+      const w = inner.size.x, h = inner.size.y;
+      // Flat labels are compared by their centres, turned ones by where they start.
+      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
+      if (last) {
+        const gap = Math.abs(at - last.at);
+        const need = flat ? (w + last.w) / 2 + 4
+          : Math.min((h + 2) / Math.abs(sin),
+                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
+        if (gap < need) { event.preventDefault(); return; }
+      }
+      last = { at, w };
+      drawn++;
+    } catch (_) { /* a Vizzu build with other event details: draw every label */ }
+  });
+  chart.on("draw-complete", () => {
+    const said = total ? `${drawn}/${total}` : "";
+    if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+  });
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
+  // Words, never an empty box: the chart's description stands in while the
+  // library loads, and stays when it cannot (offline, not built with
+  // --vendor). It is in the page from the first moment, so a deck opened
+  // offline has it on the scene's first slide too (#30); the stylesheet
+  // keeps it out of sight for the first instants, so a normal load shows
+  // no flash of text before the chart.
+  const waitingMount = sceneEl.querySelector(`[data-mount="${scene.id}"]`);
+  let waiting = null;
+  if (!window.Vizzu && waitingMount && scene.alt && !waitingMount.childElementCount) {
+    waiting = el("p", { class: "scene__fallback scene__fallback--waiting" }, scene.alt);
+    waitingMount.append(waiting);
+  }
   const Vizzu = await waitForVizzu();
   if (!Vizzu) {
     console.warn("Vizzu not available — scene", scene.id, "will be inert.");
+    if (waiting) {
+      waiting.classList.remove("scene__fallback--waiting");
+      waiting.textContent = `${scene.alt} (The animated chart needs an internet connection.)`;
+    }
     return null;
   }
+  if (waiting) waiting.remove();
   const records = data.datasets?.[scene.dataset];
   if (!Array.isArray(records) || records.length === 0) {
     console.warn("Vizzu scene", scene.id, "missing dataset:", scene.dataset);
@@ -1062,6 +1812,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   const userStyle  = scene.style || {};
 
   await chart.initializing;
+  try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -1220,6 +1971,15 @@ function setupSlidesController(builtScenes, data) {
     syncHash();
   }
 
+  // A scene controller that arrived late (Vizzu): if its slide is showing,
+  // apply the current step now.
+  const ready = (entry) => {
+    const cur = slides[current];
+    if (cur?.kind === "scene" && cur.sceneEntry === entry && entry.ctrl?.onStep) {
+      entry.ctrl.onStep(cur.stepIdx, "down");
+    }
+  };
+
   // Trigger first slide's chart state if applicable.
   const first = slides[0];
   if (first?.kind === "scene") {
@@ -1267,6 +2027,7 @@ function setupSlidesController(builtScenes, data) {
     const idx = Math.min(slides.length - 1, Math.max(0, parseInt(hashMatch[1], 10) - 1));
     if (idx > 0) show(idx, "forward");
   }
+  return { ready };
 }
 
 async function init() {
@@ -1296,27 +2057,54 @@ async function init() {
     return { node, scene: s, ctrl: null };
   });
 
+  // A figure scene with no script of its own is drawn by the figure itself.
+  for (const s of data.scenes || []) {
+    if (s && s.figure && !SCENE_RENDERERS[s.id]) {
+      SCENE_RENDERERS[s.id] = (mount, _data, scene) => { mountFigure(mount, scene); return null; };
+    }
+  }
+
   // Wait one frame so layout settles before activating renderers.
   // We use setTimeout(16) rather than requestAnimationFrame because rAF can
   // be starved on very long pages (>10k px) when other scripts (e.g. Vizzu
   // wasm) are still initializing. setTimeout always fires.
   await new Promise(r => setTimeout(r, 16));
+  const reportFailure = (s, err) =>
+    // Don't let one failing scene kill the rest of the page.
+    console.error(`[dstory] Scene "${s.id}" failed to activate:`, err?.message || err);
+
+  // Every non-Vizzu scene activates right away. Vizzu scenes wait for their
+  // library + WASM (CDN, up to a 4 s timeout offline), so they initialise in
+  // parallel and never hold back the charts that follow them.
+  const pending = [];
+  let deck = null;   // the slides controller, once it exists
   for (const entry of built) {
     const s = entry.scene;
     try {
       if (s.kind === "scrolly")      entry.ctrl = activateScrollyScene(entry.node, s, data, slidesMode);
       else if (s.kind === "bleed")   entry.ctrl = activateBleedScene(entry.node, s, data, slidesMode);
       else if (s.kind === "pinned")  entry.ctrl = activatePinnedScene(entry.node, s, data, slidesMode);
-      else if (s.kind === "vizzu")   entry.ctrl = await activateVizzuScene(entry.node, s, data, slidesMode);
+      else if (s.kind === "vizzu") {
+        pending.push(
+          activateVizzuScene(entry.node, s, data, slidesMode)
+            .then(ctrl => { entry.ctrl = ctrl; if (deck) deck.ready(entry); })
+            .catch(err => reportFailure(s, err))
+        );
+      }
       else if (s.kind === "custom")  entry.ctrl = activateCustomScene(entry.node, s, data, slidesMode);
+      else if (s.kind === "focus")   entry.ctrl = activateFocusScene(entry.node, s, data, slidesMode);
       else                            entry.ctrl = activateSimpleScene(entry.node, s, data, slidesMode);
     } catch (sceneErr) {
-      // Don't let one failing scene kill the rest of the page.
-      console.error(`[dstory] Scene "${s.id}" failed to activate:`, sceneErr?.message || sceneErr);
+      reportFailure(s, sceneErr);
     }
   }
 
-  if (slidesMode) setupSlidesController(built, data);
+  // The deck is navigable now, whatever Vizzu is doing: a Vizzu scene's
+  // controller is handed to the deck when it arrives (deck.ready), and a
+  // slide whose controller is still loading just shows without its frame.
+  // Offline, a Vizzu slide stays inert, as documented.
+  if (slidesMode) deck = setupSlidesController(built, data);
+  await Promise.all(pending);
 }
 
 // Defer init until DOMContentLoaded so all `<script defer>` scenes have had
@@ -1332,5 +2120,780 @@ if (document.readyState === "complete") {
 </script>
   <!-- DSTORY:SCENES — use dstory.write_scene() or dstory.wire_scenes() to add scene script tags here. -->
 
+<script data-dstory="data-panel">
+// dstory data panel: every chart ships its own data.
+//
+// Injected by `dstory bundle` (and build()) into every story. Under each scene
+// that has a `dataset`, it adds a collapsed "Data" disclosure holding a real
+// <table> (screen-reader and keyboard friendly) and a "Download CSV" link built
+// from the inlined data, so it works offline. It is renderer-agnostic: it reads
+// window.__STORY_DATA__ and never looks inside a chart.
+//
+// Turn parts off in data.json:  "meta": {"a11y": {"table": false, "download": false}}
+// or per scene:                 {"id": "s1", "a11y": {"table": false}, "table_columns": ["month", "value"]}
+// or for the whole bundle:      dstory bundle my-story --no-a11y-extras
+(() => {
+  "use strict";
+  if (window.__DSTORY_DATA_PANEL__) return;
+  const MAX_ROWS = 50;
+  const attached = {};
+
+  const dataOf = () => window.__STORY_DATA__ || null;
+  const option = (data, scene, key) => {
+    const s = (scene && scene.a11y) || {};
+    const m = (data && data.meta && data.meta.a11y) || {};
+    const v = s[key] !== undefined && s[key] !== null ? s[key]
+      : m[key] !== undefined && m[key] !== null ? m[key] : true;
+    return v !== false;
+  };
+  const slides = () => document.body.classList.contains("story-mode--slides");
+
+  const rowsOf = (data, scene) => {
+    const rows = scene && scene.dataset && data.datasets ? data.datasets[scene.dataset] : null;
+    return Array.isArray(rows) && rows.length ? rows : null;
+  };
+  const columnsOf = (rows, scene) => {
+    if (Array.isArray(scene.table_columns) && scene.table_columns.length) return scene.table_columns.slice();
+    const cols = [];
+    for (const r of rows.slice(0, 500)) {
+      if (r && typeof r === "object") for (const k of Object.keys(r)) if (!cols.includes(k)) cols.push(k);
+    }
+    return cols;
+  };
+
+  let nf = null, nfRaw = null;
+  const lang = () => (dataOf() && dataOf().meta && dataOf().meta.lang) || undefined;
+  const numberFormat = (grouping) => {
+    try { return new Intl.NumberFormat(lang(), { maximumFractionDigits: 6, useGrouping: grouping }); }
+    catch (e) { return new Intl.NumberFormat(undefined, { maximumFractionDigits: 6, useGrouping: grouping }); }
+  };
+  // fmt(v, raw): raw drops the thousands separator (years, IDs, codes) but
+  // keeps the locale's decimal mark.
+  const fmt = (v, raw) => {
+    if (v === null || v === undefined) return "";
+    if (typeof v === "number") {
+      if (raw) return (nfRaw || (nfRaw = numberFormat(false))).format(v);
+      return (nf || (nf = numberFormat(true))).format(v);
+    }
+    if (typeof v === "object") return JSON.stringify(v);
+    return String(v);
+  };
+  // Columns whose numbers are labels, not quantities: "2020" is a year, not
+  // two thousand and twenty. Override per scene with
+  // "table_format": {"col": "raw" | "number"}.
+  const ID_NAME = /(^|[_\s-])(year|yr|fy|id|code|fips|zip|zipcode|postcode|postal|geoid|isbn|sku|ean|upc)s?$/i;
+  const isRawColumn = (rows, col, scene) => {
+    const o = scene && scene.table_format && scene.table_format[col];
+    if (o === "raw") return true;
+    if (o === "number") return false;
+    const vals = rows.map(r => r ? r[col] : null).filter(v => typeof v === "number");
+    if (!vals.length || !vals.every(Number.isInteger)) return false;
+    if (ID_NAME.test(String(col)) || /^id$/i.test(String(col))) return true;
+    return vals.every(v => v >= 1000 && v <= 2999);          // looks like years
+  };
+  const rawColumns = (rows, cols, scene) => cols.map(c => isRawColumn(rows, c, scene));
+  const cellText = (rows, i, cols, scene) => {
+    const raw = rawColumns(rows, cols, scene);
+    return cols.map((c, j) => fmt(rows[i] ? rows[i][c] : "", raw[j]));
+  };
+  // CSV: raw values (not locale-formatted), RFC 4180 quoting. Text that a
+  // spreadsheet would run as a formula (OWASP: = + - @ tab CR, and their
+  // full-width forms) is prefixed with a quote; a plain number stored as text
+  // ("-5", "+1.2%") is left alone.
+  const FORMULA = /^[=+\-@\t\r\uFF1D\uFF0B\uFF0D\uFE63\u2212\uFF20]/;
+  const PLAIN_NUMBER = /^[+\-\u2212]?(\d[\d,]*)?(\.\d+)?([eE][+-]?\d+)?%?$/;
+  const csvCell = (v) => {
+    if (v === null || v === undefined) return "";
+    let t = typeof v === "object" ? JSON.stringify(v) : String(v);
+    if (typeof v === "string") {
+      const lead = t.replace(/^[ \u00A0]+/, "");
+      if (FORMULA.test(lead) && !(PLAIN_NUMBER.test(lead) && /\d/.test(lead))) t = "'" + t;
+    }
+    return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+  };
+  const csvRow = (r, cols) => cols.map(c => csvCell(r ? r[c] : "")).join(",");
+  const toCSV = (rows, cols) => [cols.map(csvCell).join(","), ...rows.map(r => csvRow(r, cols))].join("\r\n");
+
+  const headlineOf = (s) => s.headline
+    || (s.steps && s.steps[0] && s.steps[0].headline)
+    || (s.frames && s.frames[0] && s.frames[0].headline) || s.id;
+
+  function h(tag, attrs, ...kids) {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) n.setAttribute(k, v);
+    for (const k of kids) if (k != null) n.append(typeof k === "string" ? document.createTextNode(k) : k);
+    return n;
+  }
+
+  function fillBody(tbody, rows, cols, numeric, raw, upto) {
+    const frag = document.createDocumentFragment();
+    for (const r of rows.slice(tbody.rows.length, upto)) {
+      const tr = h("tr");
+      cols.forEach((c, i) => {
+        const cell = h(i === 0 ? "th" : "td", i === 0 ? { scope: "row" } : {}, fmt(r ? r[c] : "", raw[i]));
+        if (numeric[i]) cell.classList.add("num");
+        tr.append(cell);
+      });
+      frag.append(tr);
+    }
+    tbody.append(frag);
+  }
+
+  function panelFor(data, scene) {
+    const rows = rowsOf(data, scene);
+    if (!rows) return null;
+    const wantTable = option(data, scene, "table");
+    const wantCsv = option(data, scene, "download");
+    if (!wantTable && !wantCsv) return null;
+    const cols = columnsOf(rows, scene);
+    const n = rows.length;
+    const label = `${n.toLocaleString()} row${n === 1 ? "" : "s"}`;
+    const details = h("details", { class: "scene-data", "data-scene-data": scene.id });
+    details.append(h("summary", {}, wantTable ? "Data" : "Get the data",
+      h("span", { class: "scene-data__count" }, ` · ${label}`)));
+    const body = h("div", { class: "scene-data__body" });
+    if (wantTable) {
+      const numeric = cols.map(c => rows.every(r => !r || r[c] == null || typeof r[c] === "number")
+        && rows.some(r => r && typeof r[c] === "number"));
+      const table = h("table", { "data-rows": String(n), "data-cols": cols.join("\u001f") });
+      table.append(h("caption", {}, `Underlying data: ${headlineOf(scene)} (${label})`));
+      const hr = h("tr");
+      cols.forEach((c, i) => hr.append(h("th", { scope: "col", class: numeric[i] ? "num" : "" }, c)));
+      table.append(h("thead", {}, hr));
+      const tbody = h("tbody");
+      table.append(tbody);
+      const raw = rawColumns(rows, cols, scene);
+      fillBody(tbody, rows, cols, numeric, raw, Math.min(n, MAX_ROWS));
+      body.append(h("div", { class: "scene-data__scroll", tabindex: "0", role: "region",
+        "aria-label": `Data table: ${headlineOf(scene)}` }, table));
+      if (n > MAX_ROWS) {
+        const more = h("button", { type: "button", class: "scene-data__all" }, `Show all ${label}`);
+        more.addEventListener("click", () => { fillBody(tbody, rows, cols, numeric, raw, n); more.remove(); });
+        body.append(more);
+      }
+    }
+    if (wantCsv) {
+      const href = "data:text/csv;charset=utf-8," + encodeURIComponent("﻿" + toCSV(rows, cols));
+      body.append(h("p", { class: "scene-data__actions" },
+        h("a", { class: "scene-data__csv", href, download: `${scene.id}.csv` }, "Download CSV")));
+    }
+    details.append(body);
+    // In slides mode a click anywhere advances the deck; the panel is not "anywhere".
+    details.addEventListener("click", e => e.stopPropagation());
+    return details;
+  }
+
+  // One row of reader tools per scene ("Listen", "Data"), placed under the
+  // chart. Shared with the explorer's Listen button (explorer.js).
+  const STICKY = new Set(["scrolly", "vizzu", "pinned", "focus"]);
+  function toolsFor(scene, section) {
+    const sel = `[data-scene-tools="${CSS.escape(scene.id)}"]`;
+    const found = document.querySelector(sel);
+    if (found) return found;
+    // A custom renderer owns its whole <section>: sit after it, never inside
+    // (and not at all in slides, where the section is the slide).
+    if (scene.kind === "custom" && slides()) return null;
+    const tools = h("div", { class: "scene-tools", "data-scene-tools": scene.id });
+    // In slides mode a click anywhere advances the deck; the tools are not "anywhere".
+    tools.addEventListener("click", e => e.stopPropagation());
+    // A sticky chart (scrolly, vizzu, pinned) stays pinned to the bottom of
+    // its section, so a row inside the section sits under the chart and
+    // pointer input never reaches it (#54). In scroll mode it goes after.
+    if (scene.kind === "custom") section.after(tools);
+    else if (!slides() && STICKY.has(scene.kind)) {
+      tools.classList.add("scene-tools--after", `scene-tools--after-${scene.kind}`);
+      section.after(tools);
+    }
+    else {
+      const inner = scene.kind === "bleed" ? section.querySelector(".scene__bleedinner") : null;
+      (inner || section).append(tools);
+    }
+    return tools;
+  }
+
+  function place(scene, section, panel) {
+    const tools = toolsFor(scene, section);
+    if (!tools) return false;
+    tools.append(panel);
+    return true;
+  }
+
+  function attachAll() {
+    const data = dataOf();
+    if (!data || !Array.isArray(data.scenes)) return true;
+    let done = true;
+    for (const scene of data.scenes) {
+      if (!scene || !scene.id || attached[scene.id] !== undefined) continue;
+      if (!rowsOf(data, scene)) { attached[scene.id] = null; continue; }
+      const section = document.getElementById(scene.id);
+      if (!section || !section.matches("[data-scene]")) { done = false; continue; }
+      const panel = panelFor(data, scene);
+      attached[scene.id] = panel && place(scene, section, panel) ? panel : null;
+    }
+    return done;
+  }
+
+  function start() {
+    if (attachAll()) return;
+    const obs = new MutationObserver(() => { if (attachAll()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 15000);
+  }
+
+  // Slides: "t" opens or closes the current slide's data.
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "t" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target && e.target.matches && e.target.matches("input, textarea, [contenteditable]")) return;
+    if (!slides()) return;
+    const cur = document.querySelector(".scene.is-current .scene-data");
+    if (cur) { cur.open = !cur.open; e.preventDefault(); }
+  });
+
+  // Print: a PDF handout carries the data.
+  const reopened = [];
+  window.addEventListener("beforeprint", () => {
+    document.querySelectorAll("details.scene-data:not([open])").forEach(d => { d.open = true; reopened.push(d); });
+  });
+  window.addEventListener("afterprint", () => { while (reopened.length) reopened.pop().open = false; });
+
+  window.__DSTORY_DATA_PANEL__ = {
+    MAX_ROWS, attached, option, fmt, csvRow, csvCell, columnsOf, rowsOf, rawColumns, cellText, toolsFor,
+    expected: (scene) => {
+      const data = dataOf();
+      return { table: option(data, scene, "table"), download: option(data, scene, "download"),
+               placed: scene.kind !== "custom" || !slides() };
+    },
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+})();
+
+// dstory chart explorer: every chart can be read with the keyboard.
+//
+// Injected by `dstory bundle` next to the data panel (it reuses the panel's
+// number formatting). Every scene with a `dataset` gets a focusable chart:
+// Tab to it and a live region speaks a summary ("Signups, 6 points, from 1,000
+// to 3,400, rising"); the arrow keys then step through the rows ("Mar: 2,900
+// (Signups), 3 of 6"). It reads window.__STORY_DATA__, never the chart's
+// internals, so it works for recipes, your own D3 and Vizzu alike.
+//
+//   Left / Right   previous / next point        Home / End   first / last point
+//   Up / Down      previous / next series       Enter        the summary again
+//   Escape         leave the chart (in slides, the arrows go back to the deck)
+//
+// Turn it off with "a11y": {"explorer": false} in meta or a scene, or for the
+// whole bundle with `dstory bundle my-story --no-a11y-extras`.
+(() => {
+  "use strict";
+  if (window.__DSTORY_EXPLORER__) return;
+  const panel = () => window.__DSTORY_DATA_PANEL__;
+  const dataOf = () => window.__STORY_DATA__ || null;
+  const attached = {};
+  const state = new WeakMap();
+
+  const opt = (data, scene, key) => {
+    if (panel()) return panel().option(data, scene, key);
+    const s = (scene && scene.a11y) || {}, m = (data && data.meta && data.meta.a11y) || {};
+    const v = s[key] != null ? s[key] : m[key] != null ? m[key] : true;
+    return v !== false;
+  };
+  const fmt = (v, raw) => panel() ? panel().fmt(v, raw)
+    : (typeof v === "number" ? v.toLocaleString() : v == null ? "" : String(v));
+  const pretty = (c) => String(c).replace(/[_-]+/g, " ").trim();
+
+  // ---- which columns play which part ------------------------------------
+  const DATEISH_NAME = /^(date|time|period|year|month|day|week|quarter|yr|fy)s?$/i;
+  const DATEISH_VALUE = /^\d{4}(-\d{2}(-\d{2})?)?([T ][\d:.]+Z?)?$/;
+  const GENERIC = /^(value|values|y|amount|val)$/i;
+
+  function rolesOf(rows, cols, scene) {
+    const cfg = (scene && typeof scene.config === "object" && scene.config) || {};
+    const vals = (c) => rows.map(r => (r ? r[c] : null)).filter(v => v !== null && v !== undefined);
+    const isNum = (c) => { const v = vals(c); return v.length > 0 && v.every(x => typeof x === "number"); };
+    const distinct = (c) => new Set(vals(c).map(String)).size;
+    const raw = panel() ? panel().rawColumns(rows, cols, scene) : cols.map(() => false);
+    const isRaw = (c) => raw[cols.indexOf(c)];
+    const pick = (keys, ok) => {
+      for (const k of keys) { const c = cfg[k]; if (typeof c === "string" && cols.includes(c) && ok(c)) return c; }
+      return null;
+    };
+    const dateish = (c) => DATEISH_NAME.test(String(c)) || (!isNum(c) && vals(c).length > 0
+      && vals(c).every(v => typeof v === "string" && DATEISH_VALUE.test(v)));
+    const n = rows.length;
+
+    // The point's name: the x / label column if it is not a measure.
+    let name = pick(["label", "x", "period"], c => !isNum(c) || isRaw(c))
+      || cols.find(c => dateish(c))
+      || cols.find(c => !isNum(c))
+      || cols.find(c => isRaw(c)) || null;
+    // A series column groups the rows into lines, panels or groups.
+    let series = pick(["series", "group", "color"], c => c !== name && !isNum(c));
+    if (!series && name && distinct(name) < n) {
+      series = cols.find(c => c !== name && !isNum(c) && distinct(c) >= 2 && distinct(c) <= 24
+        && distinct(c) < n) || null;
+    }
+    // The measures read out at each point.
+    let measures = ["x", "y", "value", "start", "end"].map(k => cfg[k])
+      .filter((c, i, a) => typeof c === "string" && cols.includes(c) && c !== name && isNum(c) && a.indexOf(c) === i);
+    if (!measures.length) {
+      for (const d of ["y", "value", "start", "end"]) if (cols.includes(d) && d !== name && isNum(d)) measures.push(d);
+    }
+    if (!measures.length) measures = cols.filter(c => c !== name && c !== series && isNum(c) && !isRaw(c));
+    if (!measures.length) measures = cols.filter(c => c !== name && c !== series && isNum(c));
+    measures = measures.slice(0, 4);
+    const primary = measures.includes(cfg.end || "end") ? (cfg.end || "end")
+      : measures.includes(cfg.y || "y") ? (cfg.y || "y") : measures[measures.length > 1 && cfg.x && measures[0] === cfg.x ? 1 : 0];
+    const ordered = !!name && (dateish(name) || isNum(name));
+    const notes = measures.length ? [] : cols.filter(c => c !== name && c !== series && !isNum(c)).slice(0, 2);
+    const roles = { name, series, measures, notes, primary: primary || null, ordered, nameRaw: !!name && isRaw(name) };
+    roles.nameText = nameFormatter(rows, roles);
+    return roles;
+  }
+
+  // "2024-05-01" reads as "May 2024" (or "2024" when every date is 1 Jan),
+  // in the story's language. Anything else is shown as it is.
+  const ISO = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/;
+  function nameFormatter(rows, roles) {
+    const base = (v) => fmt(v, roles.nameRaw);
+    if (!roles.name) return base;
+    const vs = rows.map(r => (r ? r[roles.name] : null)).filter(v => v != null);
+    if (!vs.length || !vs.every(v => typeof v === "string" && ISO.test(v))) return base;
+    const parts = vs.map(v => v.match(ISO));
+    const yearOnly = parts.every(m => m[2] === "01" && (!m[3] || m[3] === "01"));
+    const monthOnly = parts.every(m => !m[3] || m[3] === "01");
+    const lang = (dataOf() && dataOf().meta && dataOf().meta.lang) || undefined;
+    let df;
+    try {
+      df = new Intl.DateTimeFormat(lang, yearOnly ? { year: "numeric", timeZone: "UTC" }
+        : monthOnly ? { month: "short", year: "numeric", timeZone: "UTC" }
+        : { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+    } catch (e) { return base; }
+    return (v) => {
+      const m = typeof v === "string" ? v.match(ISO) : null;
+      return m ? df.format(new Date(Date.UTC(+m[1], +m[2] - 1, +(m[3] || 1)))) : base(v);
+    };
+  }
+
+  function groupsOf(rows, roles) {
+    if (!roles.series) return [{ key: null, idx: rows.map((_, i) => i) }];
+    const map = new Map();
+    rows.forEach((r, i) => {
+      const k = r ? r[roles.series] : null;
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(i);
+    });
+    return Array.from(map, ([key, idx]) => ({ key, idx }));
+  }
+
+  // ---- what is said ------------------------------------------------------
+  function pointText(rows, roles, g, k) {
+    const r = rows[g.idx[k]] || {};
+    const nm = roles.name ? roles.nameText(r[roles.name]) : `Row ${g.idx[k] + 1}`;
+    const ms = roles.measures;
+    let body;
+    if (!ms.length) body = roles.notes.map(c => fmt(r[c])).filter(Boolean).join(", ");
+    else if (ms.length === 1 && GENERIC.test(String(ms[0]))) body = fmt(r[ms[0]]);
+    else body = ms.map(m => `${pretty(m)} ${fmt(r[m])}`).join(", ");
+    const ser = roles.series ? ` (${fmt(g.key)})` : "";
+    return `${nm}${body ? ": " + body : ""}${ser}, ${k + 1} of ${g.idx.length}`;
+  }
+
+  function trendWord(a, b) {
+    if (typeof a !== "number" || typeof b !== "number") return "";
+    const base = Math.max(Math.abs(a), Math.abs(b)) || 1;
+    if (Math.abs(b - a) / base < 0.01) return "roughly flat";
+    return b > a ? "rising" : "falling";
+  }
+
+  function groupSummary(rows, roles, g) {
+    const p = roles.primary;
+    const label = roles.series ? `${fmt(g.key)}, ` : "";
+    const count = `${g.idx.length} ${roles.ordered ? "point" : "item"}${g.idx.length === 1 ? "" : "s"}`;
+    if (!p) {
+      if (roles.ordered && roles.name && g.idx.length > 1) {
+        const first = rows[g.idx[0]] || {}, lastR = rows[g.idx[g.idx.length - 1]] || {};
+        return `${label}${count}, from ${roles.nameText(first[roles.name])} to ${roles.nameText(lastR[roles.name])}`;
+      }
+      return `${label}${count}`;
+    }
+    const pts = g.idx.map(i => rows[i] || {}).filter(r => typeof r[p] === "number");
+    if (!pts.length) return `${label}${count}`;
+    const nameOf = (r) => roles.name ? roles.nameText(r[roles.name]) : "";
+    let hi = pts[0], lo = pts[0];
+    for (const r of pts) { if (r[p] > hi[p]) hi = r; if (r[p] < lo[p]) lo = r; }
+    if (roles.ordered && pts.length > 1) {
+      const a = pts[0], b = pts[pts.length - 1];
+      let s = `${label}${count}, from ${fmt(a[p])} to ${fmt(b[p])}, ${trendWord(a[p], b[p])}`;
+      if (hi !== a && hi !== b) s += `, peaking at ${fmt(hi[p])}${roles.name ? " in " + nameOf(hi) : ""}`;
+      else if (lo !== a && lo !== b) s += `, dipping to ${fmt(lo[p])}${roles.name ? " in " + nameOf(lo) : ""}`;
+      return s;
+    }
+    if (pts.length === 1) return `${label}${count}: ${fmt(pts[0][p])}`;
+    const what = roles.measures.length > 1 || !GENERIC.test(String(p)) ? ` ${pretty(p)}` : "";
+    return `${label}${count}; highest${what} ${nameOf(hi)} (${fmt(hi[p])}), lowest${what} ${nameOf(lo)} (${fmt(lo[p])})`;
+  }
+
+  const headlineOf = (s) => s.headline
+    || (s.steps && s.steps[0] && s.steps[0].headline)
+    || (s.frames && s.frames[0] && s.frames[0].headline) || s.id;
+
+  function summaryText(scene, rows, roles, groups) {
+    const parts = groups.map(g => groupSummary(rows, roles, g));
+    const keys = roles.series && groups.length > 1
+      ? "Left and right arrows step through the points, up and down switch series"
+      : "Arrow keys step through the data";
+    const L = window.__DSTORY_LISTEN__;
+    const listen = L && L.available(scene) ? (roles.series && groups.length > 1
+      ? "; L plays this series as sound" : "; L plays the chart as sound") : "";
+    return `${headlineOf(scene)}. ${parts.join("; ")}. ${keys}${listen}; Escape leaves the chart.`;
+  }
+
+  // ---- the live region ---------------------------------------------------
+  let live = null;
+  function liveRegion() {
+    if (live && live.isConnected) return live;
+    live = document.createElement("div");
+    live.className = "scene-explore__live";
+    live.id = "dstory-explore-live";
+    live.setAttribute("aria-live", "polite");
+    live.setAttribute("aria-atomic", "true");
+    document.body.append(live);
+    return live;
+  }
+  function say(text) {
+    const r = liveRegion();
+    // Re-announce identical text (Home pressed twice) by clearing first.
+    if (r.textContent === text) r.textContent = "";
+    r.textContent = text;
+  }
+  let hint = null;
+  function hintId() {
+    if (!hint || !hint.isConnected) {
+      hint = document.createElement("span");
+      hint.id = "dstory-explore-hint";
+      hint.hidden = true;
+      hint.textContent = "Interactive chart. Arrow keys step through the data; Escape leaves the chart.";
+      document.body.append(hint);
+    }
+    return hint.id;
+  }
+
+  // ---- wiring ------------------------------------------------------------
+  function attach(data, scene, mount) {
+    const rows = panel() ? panel().rowsOf(data, scene) : null;
+    if (!rows) return null;
+    const cols = panel().columnsOf(rows, scene);
+    const roles = rolesOf(rows, cols, scene);
+    const groups = groupsOf(rows, roles);
+    const st = { scene, rows, roles, groups, g: 0, k: -1 };
+    state.set(mount, st);
+    mount.setAttribute("tabindex", "0");
+    mount.setAttribute("role", "application");
+    mount.setAttribute("aria-roledescription", "chart");
+    mount.setAttribute("aria-describedby", hintId());
+    mount.setAttribute("data-explore", scene.id);
+    mount.addEventListener("focus", () => {
+      liveRegion().classList.add("is-visible");
+      say(summaryText(scene, rows, roles, groups));
+    });
+    mount.addEventListener("blur", () => { liveRegion().classList.remove("is-visible"); });
+    mount.addEventListener("keydown", (e) => onKey(e, mount, st));
+    return mount;
+  }
+
+  function onKey(e, mount, st) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const g = st.groups[st.g];
+    const last = g.idx.length - 1;
+    let handled = true;
+    switch (e.key) {
+      case "ArrowRight": st.k = Math.min(last, st.k + 1); break;
+      case "ArrowLeft":  st.k = st.k < 0 ? 0 : Math.max(0, st.k - 1); break;
+      case "Home":       st.k = 0; break;
+      case "End":        st.k = last; break;
+      case "ArrowDown":
+      case "ArrowUp": {
+        if (st.groups.length < 2) { handled = false; break; }
+        const step = e.key === "ArrowDown" ? 1 : -1;
+        const prevName = st.k >= 0 && st.roles.name ? String((st.rows[g.idx[st.k]] || {})[st.roles.name]) : null;
+        st.g = (st.g + step + st.groups.length) % st.groups.length;
+        const ng = st.groups[st.g];
+        // Keep the same x when the next series has it; else the same position.
+        let k = prevName === null ? Math.max(0, st.k) : ng.idx.findIndex(i => String((st.rows[i] || {})[st.roles.name]) === prevName);
+        if (k < 0) k = Math.min(Math.max(0, st.k), ng.idx.length - 1);
+        st.k = k;
+        break;
+      }
+      case "Enter": say(summaryText(st.scene, st.rows, st.roles, st.groups)); e.preventDefault(); e.stopPropagation(); return;
+      case "Escape": mount.blur(); e.preventDefault(); e.stopPropagation(); return;
+      case "l":
+      case "L": {
+        const L = window.__DSTORY_LISTEN__;
+        if (!L || !L.available(st.scene)) { handled = false; break; }
+        L.toggle(st.scene.id, st.groups.length > 1 ? st.g : null);
+        e.preventDefault(); e.stopPropagation();
+        return;
+      }
+      default: handled = false;
+    }
+    if (!handled) return;
+    e.preventDefault();
+    e.stopPropagation();          // in slides mode, the arrows belong to the chart now
+    say(pointText(st.rows, st.roles, st.groups[st.g], st.k));
+  }
+
+  function attachAll() {
+    const data = dataOf();
+    if (!data || !Array.isArray(data.scenes) || !panel()) return true;
+    let done = true;
+    for (const scene of data.scenes) {
+      if (!scene || !scene.id || attached[scene.id] !== undefined) continue;
+      if (!panel().rowsOf(data, scene) || scene.kind === "custom" || !opt(data, scene, "explorer")) {
+        attached[scene.id] = null;
+        continue;
+      }
+      const section = document.getElementById(scene.id);
+      const mount = section && section.matches("[data-scene]")
+        ? section.querySelector(`[data-mount="${CSS.escape(scene.id)}"]`) : null;
+      if (!mount) { done = false; continue; }
+      attached[scene.id] = attach(data, scene, mount);
+    }
+    return done;
+  }
+
+  function start() {
+    if (attachAll()) return;
+    const obs = new MutationObserver(() => { if (attachAll()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 15000);
+  }
+
+  window.__DSTORY_EXPLORER__ = {
+    attached, rolesOf, groupsOf, pointText, summaryText, groupSummary, say,
+    expected: (scene) => !!(scene && scene.kind !== "custom" && opt(dataOf(), scene, "explorer")),
+    // For tests and the vetter: what the explorer says for a scene's point.
+    describe: (sceneId, g, k) => {
+      const m = attached[sceneId];
+      const st = m && state.get(m);
+      if (!st) return null;
+      return k == null ? summaryText(st.scene, st.rows, st.roles, st.groups)
+        : pointText(st.rows, st.roles, st.groups[g], k);
+    },
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+})();
+
+// dstory "Listen": hear a chart's shape. Web Audio, no library.
+//
+// Injected by `dstory bundle` after the data panel and the explorer, whose
+// column roles it reuses. Under every chart with a numeric series sits a
+// "Listen" button: each series plays as a run of short tones, pitch rising
+// with the value (two octaves, low to high) and panning left to right as it
+// goes. Series play one after another, each announced first through the
+// explorer's aria-live region ("West, 6 points, from 100 to 171, rising").
+// Nothing ever plays until a reader asks. With a chart focused, "L" plays
+// the current series.
+//
+// Turn it off with "a11y": {"sonify": false} in meta or a scene, or for the
+// whole bundle with `dstory bundle my-story --no-a11y-extras`.
+(() => {
+  "use strict";
+  if (window.__DSTORY_LISTEN__) return;
+  const panel = () => window.__DSTORY_DATA_PANEL__;
+  const ex = () => window.__DSTORY_EXPLORER__;
+  const dataOf = () => window.__STORY_DATA__ || null;
+  const attached = {};
+
+  const LOW_HZ = 220, OCTAVES = 2;          // A3 .. A5
+  const SERIES_GAP = 0.6;                   // seconds of silence between series
+  const LEAD_IN = 0.08;
+
+  // ---- the plan: what plays, when (pure; the vetter and tests read it) ----
+  function planFor(scene, only) {
+    const P = panel(), E = ex();
+    if (!P || !E) return null;
+    const data = dataOf();
+    const rows = P.rowsOf(data, scene);
+    if (!rows) return null;
+    const roles = E.rolesOf(rows, P.columnsOf(rows, scene), scene);
+    const p = roles.primary;
+    if (!p) return null;
+    let groups = E.groupsOf(rows, roles);
+    const all = groups;
+    const vals = rows.map(r => (r ? r[p] : null)).filter(v => typeof v === "number" && isFinite(v));
+    if (!vals.length) return null;
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const freqOf = (v) => LOW_HZ * Math.pow(2, OCTAVES * (hi === lo ? 0.5 : (v - lo) / (hi - lo)));
+    if (only != null && groups[only]) groups = [groups[only]];
+    // A scatter (x and y both numbers, no ordered name) plays left to right
+    // along x, not in row order.
+    const cfg = (scene && typeof scene.config === "object" && scene.config) || {};
+    const xcol = roles.measures.length > 1 && roles.measures[0] !== p
+      && roles.measures[0] === (cfg.x || "x") && !roles.ordered ? roles.measures[0] : null;
+    if (xcol) {
+      const xv = (i) => (rows[i] && typeof rows[i][xcol] === "number" ? rows[i][xcol] : Infinity);
+      groups = groups.map(g => ({ key: g.key, idx: g.idx.slice().sort((a, b) => xv(a) - xv(b)) }));
+    }
+    const series = [];
+    let t = LEAD_IN;
+    for (const g of groups) {
+      const n = g.idx.length;
+      const step = Math.min(0.3, Math.max(0.09, 3.2 / n));   // ~3 s per series, clamped
+      const notes = [];
+      g.idx.forEach((ri, k) => {
+        const v = rows[ri] ? rows[ri][p] : null;
+        if (typeof v !== "number" || !isFinite(v)) return;      // a gap stays silent
+        notes.push({ t: t + k * step, dur: step * 0.8, freq: freqOf(v),
+                     pan: n > 1 ? -0.8 + 1.6 * (k / (n - 1)) : 0, value: v, row: ri });
+      });
+      series.push({ key: g.key, start: t, end: t + n * step,
+                    says: E.groupSummary(rows, roles, g), notes });
+      t += n * step + SERIES_GAP;
+    }
+    return { scene: scene.id, measure: p, low: lo, high: hi, series,
+             duration: t - SERIES_GAP, groups: all.length };
+  }
+
+  // ---- playback --------------------------------------------------------
+  let playing = null;    // { ctx, timers, button, sceneId }
+  const AC = () => window.AudioContext || window.webkitAudioContext;
+
+  function stop() {
+    if (!playing) return;
+    const cur = playing;
+    playing = null;
+    cur.timers.forEach(clearTimeout);
+    const live = document.getElementById("dstory-explore-live");
+    const focused = document.activeElement && document.activeElement.hasAttribute
+      && document.activeElement.hasAttribute("data-explore");
+    if (live && !focused) live.classList.remove("is-visible");
+    try { cur.ctx.close(); } catch (e) { /* already closed */ }
+    if (cur.button) setIdle(cur.button);
+  }
+
+  function play(sceneId, only) {
+    stop();
+    const data = dataOf();
+    const scene = data && (data.scenes || []).find(s => s && s.id === sceneId);
+    const plan = scene && planFor(scene, only);
+    const Ctx = AC();
+    if (!plan || !Ctx) return null;
+    const ctx = new Ctx();
+    const master = ctx.createGain();
+    master.gain.value = 0.22;
+    master.connect(ctx.destination);
+    const t0 = ctx.currentTime;
+    let oscillators = 0;
+    for (const s of plan.series) {
+      for (const n of s.notes) {
+        const osc = ctx.createOscillator();
+        osc.type = "triangle";
+        osc.frequency.value = n.freq;
+        const env = ctx.createGain();
+        const at = t0 + n.t, end = at + n.dur;
+        env.gain.setValueAtTime(0, at);
+        env.gain.linearRampToValueAtTime(1, at + 0.012);          // no clicks
+        env.gain.setValueAtTime(1, Math.max(at + 0.012, end - 0.04));
+        env.gain.linearRampToValueAtTime(0, end);
+        let node = osc.connect(env);
+        if (ctx.createStereoPanner) {
+          const pan = ctx.createStereoPanner();
+          pan.pan.value = n.pan;
+          node = env.connect(pan);
+        } else node = env;
+        node.connect(master);
+        osc.start(at);
+        osc.stop(end + 0.02);
+        oscillators += 1;
+      }
+    }
+    const button = document.querySelector(`[data-listen="${CSS.escape(sceneId)}"]`);
+    // The announcements also show on screen while the chart plays.
+    const live = () => document.getElementById("dstory-explore-live");
+    const say = (text) => {
+      if (ex() && ex().say) ex().say(text);
+      if (live()) live().classList.add("is-visible");
+    };
+    const timers = plan.series.map(s => setTimeout(() => say(s.says), Math.max(0, s.start * 1000 - 60)));
+    timers.push(setTimeout(stop, (plan.duration + 0.25) * 1000));
+    playing = { ctx, timers, button, sceneId };
+    if (button) setPlaying(button);
+    return { oscillators, duration: plan.duration };
+  }
+
+  function toggle(sceneId, only) {
+    if (playing && playing.sceneId === sceneId) { stop(); return null; }
+    return play(sceneId, only);
+  }
+
+  // ---- the button --------------------------------------------------------
+  const headlineOf = (s) => s.headline
+    || (s.steps && s.steps[0] && s.steps[0].headline)
+    || (s.frames && s.frames[0] && s.frames[0].headline) || s.id;
+  function setIdle(b) {
+    b.textContent = "▶ Listen";
+    b.setAttribute("aria-pressed", "false");
+  }
+  function setPlaying(b) {
+    b.textContent = "■ Stop";
+    b.setAttribute("aria-pressed", "true");
+  }
+
+  const available = (scene) => {
+    const P = panel();
+    if (!P || !AC() || !scene || !P.option(dataOf(), scene, "sonify")) return false;
+    const plan = planFor(scene);
+    return !!(plan && plan.series.some(s => s.notes.length > 1));
+  };
+
+  function attachAll() {
+    const data = dataOf(), P = panel();
+    if (!data || !Array.isArray(data.scenes) || !P || !ex()) return true;
+    let done = true;
+    for (const scene of data.scenes) {
+      if (!scene || !scene.id || attached[scene.id] !== undefined) continue;
+      if (!available(scene)) { attached[scene.id] = null; continue; }
+      const section = document.getElementById(scene.id);
+      if (!section || !section.matches("[data-scene]")) { done = false; continue; }
+      const tools = P.toolsFor(scene, section);
+      if (!tools) { attached[scene.id] = null; continue; }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "scene-listen";
+      b.setAttribute("data-listen", scene.id);
+      b.setAttribute("aria-label", `Listen to the chart: ${headlineOf(scene)}`);
+      setIdle(b);
+      b.addEventListener("click", () => toggle(scene.id, null));
+      tools.prepend(b);
+      attached[scene.id] = b;
+    }
+    return done;
+  }
+
+  function start() {
+    if (attachAll()) return;
+    const obs = new MutationObserver(() => { if (attachAll()) obs.disconnect(); });
+    obs.observe(document.body, { childList: true, subtree: true });
+    setTimeout(() => obs.disconnect(), 15000);
+  }
+  // Capture phase: the explorer stops Escape from bubbling once it has used it.
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") stop(); }, true);
+  window.addEventListener("pagehide", stop);
+
+  window.__DSTORY_LISTEN__ = {
+    attached, plan: (sceneId, only) => {
+      const s = dataOf() && (dataOf().scenes || []).find(x => x && x.id === sceneId);
+      return s ? planFor(s, only) : null;
+    },
+    play, stop, toggle, available,
+    expected: (scene) => available(scene),
+    get playing() { return playing ? playing.sceneId : null; },
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
+  else start();
+})();
+
+</script>
 </body>
 </html>
