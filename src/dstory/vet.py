@@ -2713,6 +2713,48 @@ OVERFLOW_AUDIT_JS = r"""
 })()
 """
 
+# A chart drawn at a fixed pixel width runs off a phone (#112): a 900 px D3
+# chart at 390 px shows Jan to Mar and hides the bar the headline is about.
+# In scroll mode the page scrolls sideways; on a slide, the slide's frame cuts
+# it. Nothing else saw it, because the label checks measure against the
+# chart's own SVG. Flags an outer chart element (svg, canvas, img, video,
+# iframe, table) in a scene that runs past what a reader can see: the screen's
+# right edge, or the edge of a box that clips it. A box inside the scene that
+# scrolls sideways (an author's overflow-x: auto) is a choice, and so is a focus camera's
+# zoom or a bleed or hero background; those are left alone. Returns
+# [[scene id, tag, width px, px hidden, "page" | "frame"], ...], one per scene.
+WIDE_AUDIT_JS = r"""
+(() => {
+  const vw = document.documentElement.clientWidth, out = [], seen = new Set();
+  for (const m of document.querySelectorAll('[data-mount]')) {
+    const sid = m.getAttribute('data-mount');
+    if (seen.has(sid) || m.closest('.scene--focus, .scene--bleed, .hero')) continue;
+    let worst = null;
+    for (const el of m.querySelectorAll('svg, canvas, img, video, iframe, table')) {
+      if (el.ownerSVGElement) continue;
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) continue;
+      let edge = vw, by = 'page', chosen = false;
+      for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+        const ox = getComputedStyle(p).overflowX;
+        // The author's own box that scrolls sideways is a choice; a slide
+        // that scrolls is not something a reader does sideways.
+        if ((ox === 'auto' || ox === 'scroll') && p !== m && m.contains(p)) { chosen = true; break; }
+        if (ox !== 'visible') {
+          const right = p.getBoundingClientRect().right;
+          if (right < edge) { edge = right; by = 'frame'; }
+        }
+      }
+      if (chosen || r.left >= edge || r.right <= edge + 2) continue;
+      const hidden = Math.round(r.right - edge);
+      if (!worst || hidden > worst[3]) worst = [sid, el.tagName.toLowerCase(), Math.round(r.width), hidden, by];
+    }
+    if (worst) { out.push(worst); seen.add(sid); }
+  }
+  return out;
+})()
+"""
+
 # Painting is not drawing the data: a line whose y axis was pinned at zero
 # ran off the bottom of its SVG, so the negative values the headline was
 # about were never seen (#55). A data mark (line, area, bar, dot, a direct
@@ -3734,6 +3776,19 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                 renders.fail(f"viewport {w}x{h}: chart overflows its card in scene(s) "
                              f"{', '.join(overflowing)} — it covers the source line or "
                              "runs off the slide.")
+            try:
+                wide = page.evaluate(WIDE_AUDIT_JS)
+            except Exception:
+                wide = []
+            for sid, tag, px, hidden, by in wide:
+                what = "chart" if tag in ("svg", "canvas") else f"<{tag}>"
+                cut = ("so the page scrolls sideways" if by == "page"
+                       else "so the edge of its slide or box cuts it off")
+                renders.fail(f"viewport {w}x{h}: scene {sid!r}: the {what} is {px} px wide on a "
+                             f"{w} px screen and {hidden} px of it is out of sight, {cut}. "
+                             "Draw at the mount's width (mount.clientWidth), or set a viewBox "
+                             "and width: 100%. If it should scroll, put it in a box with "
+                             "overflow-x: auto.")
             try:
                 focused = page.evaluate(FOCUS_AUDIT_JS)
             except Exception as e:

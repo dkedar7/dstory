@@ -429,6 +429,14 @@ def c_squeeze(ctx):
     ctx.story["extra_css"] = "[data-mount] svg { height: 28px !important; }"
 
 
+def c_wide(ctx):
+    ctx.show("the chart drawn at its column's width",
+             "the chart set to a fixed 900 px, the habit of most D3 examples")
+    ctx.inject_js("scene-trend",
+                  'd3.select(mount).select("svg").attr("width", 900)'
+                  '.style("width", "900px").style("max-width", "none");')
+
+
 def c_blank(ctx):
     ctx.show("the scene script draws the chart", "the scene script returns before drawing")
     js = ctx.scenes["scene-trend"]
@@ -666,6 +674,8 @@ CASES: list[Case] = [
     Case("label-lost-in-bar", "chart", "china", "A dark label drawn on a dark bar",
          c_label_in_bar, browser=True),
     Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
+    Case("chart-wider-than-phone", "chart", "china",
+         "A chart drawn at a fixed 900 px, wider than a phone", c_wide, browser=True),
     Case("number-rewritten-in-browser", "chart", "china",
          "A script changes a headline number in the browser, not in data.json", c_dom_number,
          browser=True),

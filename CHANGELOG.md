@@ -103,6 +103,18 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **The vetter passed a chart wider than the screen** (#112). A custom D3
+  chart drawn at a fixed 900 px, the habit of most D3 examples, made the page
+  scroll sideways on a phone, so a reader saw Jan to Mar and not the August
+  bar the headline was about, and `dstory vet` said nothing: its label checks
+  measure against the chart's own SVG. "Renders correctly" now fails, naming
+  the scene, the viewport and how much is out of sight, when a chart runs past
+  the screen's edge or is cut by its slide. A chart inside the author's own
+  `overflow-x: auto` box is left alone, as are focus scenes and bleed
+  backgrounds. A slide already fits an `<svg>` drawn straight into a simple
+  scene. The vetter benchmark has the case (74 cases: 71 caught); no recipe,
+  docs page or fresh draft trips it.
+
 - **Ties were named as one row** (#113). With North and South both at 500,
   `dstory draft` wrote "North leads on sales" and "West has the lowest sales"
   beside bars of the same height, and the share scene said "No holds the

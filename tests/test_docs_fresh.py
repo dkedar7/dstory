@@ -67,3 +67,19 @@ def test_an_older_runtime_or_recipe_is_found(tmp_path):
 ])
 def test_each_stale_page_names_its_rebuild(rel, cmd):
     assert rebuild_docs.command_for(rel) == cmd
+
+
+def test_the_docs_home_counts_the_live_stories():
+    """The home page said "8 live stories" for a week after the ninth was
+    added. Every count of them there must match the stories page."""
+    import json
+    import re
+    n = len(json.loads((ROOT / "docs" / "stories" / "results.json").read_text(encoding="utf-8"))["stories"])
+    home = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+    counts = re.findall(r'href="stories/index.html">(\d+) (?:live )?stories', home)
+    assert counts and all(int(c) == n for c in counts), (n, counts)
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    words = {7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve"}
+    said = [w for w in re.findall(r"\b(\w+) (?:live )?stories on public data", readme)
+            if w.isdigit() or w.lower() in words.values()]
+    assert said and all(w in (words.get(n), str(n)) for w in said), (n, said)
