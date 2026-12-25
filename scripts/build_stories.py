@@ -134,7 +134,9 @@ def build_one(story: dict[str, Any], tmp: Path, browser: bool) -> dict[str, Any]
         raise SystemExit(f"{story['slug']}: dstory draft failed:\n{res.output}")
     html = project / "dist" / "story.html"
     t0 = time.perf_counter()
-    report = vet_mod.vet(html, data=project / "data.json", browser=browser, out_dir=tmp / "shots")
+    # Strict (#75): a number nothing accounts for fails the build of this page.
+    report = vet_mod.vet(html, data=project / "data.json", browser=browser, out_dir=tmp / "shots",
+                         strict=True)
     vet_seconds = time.perf_counter() - t0
     if not report.passed:
         issues = [f"[{d.name}] {i}" for d in report.dimensions for i in d.issues]
@@ -351,6 +353,9 @@ recomputes the result in your browser from the data inside the file.</p>
 <a href="https://github.com/dkedar7/dstory/blob/main/scripts/build_stories.py">scripts/build_stories.py</a>
 rebuilds this page from scratch. A test runs every command again and fails if what it writes no
 longer matches the file here.</p>
+<p>Each story is vetted with <code>--strict</code>: every number and change in its text is
+accounted for by a claim or by the story's data, or the build of this page
+fails.</p>
 <p>The stories use {len(themes)} of the bundled themes and both modes (scroll and slides). Together
 the {n} files weigh {total_kb:.0f} KB.</p>
 

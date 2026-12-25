@@ -234,18 +234,22 @@ def make_server(root: str | Path = "."):
                       fields=fields)
 
     @server.tool()
-    def vet_story(project: str, browser: bool = True) -> dict[str, Any]:
+    def vet_story(project: str, browser: bool = True, strict: bool = False) -> dict[str, Any]:
         """Vet a project's bundled story (dist/story.html) on five dimensions:
         renders, data fidelity, editorial integrity, visual quality, accessibility.
 
         Returns {passed, complete, failures: [{dimension, message, claim, scene}],
         dimensions: [...]}, the same JSON as `dstory vet --json`. browser=False
         runs only the static checks (fast; renders and visual are skipped).
+        strict=true fails, instead of noting, any number or change in the text
+        that no claim and no data value accounts for: use it before you hand
+        the story over. data.json's meta.vet.strict turns it on for good.
         """
-        return _quiet(agent.vet_story, project, root=root, browser=None if browser else False)
+        return _quiet(agent.vet_story, project, root=root, browser=None if browser else False,
+                      strict=True if strict else None)
 
     @server.tool()
-    def bundle_story(project: str, vendor: bool = False) -> dict[str, Any]:
+    def bundle_story(project: str, vendor: bool = False, strict: bool = False) -> dict[str, Any]:
         """Bundle a project's index.html + data.json into dist/story.html after
         you change it. Returns {bundled, html, bytes, self_contained, remote,
         vendored, warnings}.
@@ -256,9 +260,12 @@ def make_server(root: str | Path = "."):
         is false and `hint` says how to fix it. If a claim contradicts its
         value, nothing is written and the result lists the drift ({"bundled":
         false, "claim_drift": [...]}); a data.json the schema refuses comes back
-        as {"bundled": false, "errors": [...]}.
+        as {"bundled": false, "errors": [...]}. With strict=true, a number or a
+        change nothing accounts for stops it too ({"bundled": false,
+        "unaccounted": [...]}).
         """
-        return _quiet(agent.bundle_story, project, root=root, vendor=vendor)
+        return _quiet(agent.bundle_story, project, root=root, vendor=vendor,
+                      strict=True if strict else None)
 
     @server.tool()
     def get_screenshot(project: str, scene: Optional[str] = None,

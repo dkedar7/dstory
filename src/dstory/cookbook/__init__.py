@@ -75,6 +75,32 @@ def recipe_js(name: str, scene_id: str) -> str:
     return _read_recipe_source(name).replace(_SCENE_ID_TOKEN, scene_id)
 
 
+_ONE_WORD = re.compile(r"[A-Za-z][\w-]*")
+
+
+def scene_source(scene_id: str, js: str) -> str:
+    """What build(scenes=...) writes for a scene: its JavaScript as given, or,
+    when the value is just a recipe's name ("line-reveal"), that recipe with
+    the scene's id filled in (#108). Any other single word is refused, with
+    the recipe it is closest to: one word on its own registers no renderer,
+    so it could only ship a blank chart."""
+    if not isinstance(js, str):
+        return js
+    word = js.strip()
+    if not _ONE_WORD.fullmatch(word):
+        return js
+    names = [r.name for r in list_recipes()]
+    if word.lower() in names:
+        return recipe_js(word.lower(), scene_id)
+    import difflib
+    close = difflib.get_close_matches(word.lower(), names, n=1, cutoff=0.6)
+    hint = f" Did you mean {close[0]!r}?" if close else ""
+    raise ValueError(
+        f"scenes={{{scene_id!r}: {word!r}}}: {word!r} is not a recipe, and one word is not "
+        f"a scene's JavaScript.{hint} The recipes are: {', '.join(names)}. Name one, or pass "
+        f"the scene's JavaScript source.")
+
+
 def recipe_header(name: str) -> str:
     """A recipe's own documentation: the comment at the top of its file,
     which gives the dataset rows it draws and every `scene.config` option."""
@@ -136,10 +162,16 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
             "headline": "Monthly volume tripled in a single quarter",
             "commentary": "After two flat years, the spring spike rewrote the baseline.",
             "source_line": "Source: synthetic demo data.",
-            "alt": "Line chart: monthly volume rises from about 1.2M to 4.2M between January and June 2024.",
+            "alt": "Line chart: monthly volume rises from 1.2M in January 2024 to a peak of "
+                   "4.1M in May, then eases to 3.9M in June.",
             "config": {"x": "date", "y": "value"},
             "annotation": {"x": "2024-05-01", "y": 4100000, "text": "The spike: 4.1M"},
         },
+        # February to May: 1.35M to 4.1M. The gallery checks it (#75).
+        "claims": [{"id": "c-tripled", "text": "Monthly volume tripled in a single quarter",
+                    "value": 3.037, "unit": "ratio",
+                    "from": {"op": "ratio", "after": {"sum": "value", "where": {"date": "2024-05-01"}},
+                             "before": {"sum": "value", "where": {"date": "2024-02-01"}}}}],
         "dataset": [
             {"date": "2024-01-01", "value": 1200000},
             {"date": "2024-02-01", "value": 1350000},
@@ -173,7 +205,7 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
             "headline": "Most counties cluster — a handful run away",
             "commentary": "The distribution is tight around the median, with a visible right tail.",
             "source_line": "Source: synthetic demo data.",
-            "alt": "Beeswarm: about forty counties cluster between 45 and 65, with three outliers above 85.",
+            "alt": "Beeswarm of 32 counties: most score between 44 and 72, and two outliers score 88 and 91.",
             "config": {"axis_label": "Index score", "annotate": ["Fairview", "Lakemont"]},
         },
         "dataset": (
@@ -212,7 +244,7 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
             "headline": "Spending doesn't buy outcomes",
             "commentary": "The two best performers spend less than the median system.",
             "source_line": "Source: synthetic demo data.",
-            "alt": "Scatter plot of spending versus outcomes for 20 systems; Northfield and Easton score highest while spending below average.",
+            "alt": "Scatter plot of spending versus outcomes for 18 systems; Northfield and Easton score highest while spending below average.",
             "config": {"x": "spend", "y": "score", "label": "name",
                        "annotate": ["Northfield", "Easton"],
                        "x_label": "Spend per capita ($)", "y_label": "Outcome index"},
@@ -234,7 +266,7 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
         "scene": {
             "kind": "simple",
             "headline": "Renewables are a third of the mix — and growing",
-            "commentary": "Each square is one percent of total generation.",
+            "commentary": "Each square is a hundredth of total generation.",
             "source_line": "Source: synthetic demo data.",
             "alt": "Waffle chart: renewables 34 percent, gas 38 percent, coal 18 percent, nuclear 10 percent.",
         },
@@ -300,14 +332,24 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
                 {"headline": "Engineering held steady",
                  "commentary": "Down only 4% — the smallest drop.", "state": "Engineering"},
                 {"headline": "Sales reversed the trend",
-                 "commentary": "After a dip, sales finished 12% above the start.", "state": "Sales"},
+                 "commentary": "After a dip, sales rose 12% by the end of the quarter.", "state": "Sales"},
             ],
         },
+        # Each bar is a percent change in headcount; the rows keep the
+        # headcounts it was worked out from, so a claim checks each change
+        # the text states (#75). The recipe reads only label and value.
+        "claims": [{"id": f"c-{label.lower()}", "text": text, "value": pct, "unit": "pct",
+                    "from": {"op": "pct", "after": {"sum": "after", "where": {"label": label}},
+                             "before": {"sum": "before", "where": {"label": label}}}}
+                   for label, pct, text in [
+                       ("Product", -38.0, "Product roles fell 38% in the first quarter."),
+                       ("Engineering", -4.0, "Down only 4% — the smallest drop."),
+                       ("Sales", 12.0, "After a dip, sales rose 12% by the end of the quarter.")]],
         "dataset": [
-            {"label": "Product", "value": -38},
-            {"label": "Design", "value": -21},
-            {"label": "Engineering", "value": -4},
-            {"label": "Sales", "value": 12},
+            {"label": "Product", "value": -38, "before": 50, "after": 31},
+            {"label": "Design", "value": -21, "before": 24, "after": 19},
+            {"label": "Engineering", "value": -4, "before": 100, "after": 96},
+            {"label": "Sales", "value": 12, "before": 25, "after": 28},
         ],
     },
     "range-dots": {
@@ -316,7 +358,7 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
             "headline": "Everyone gained — nobody gained alike",
             "commentary": "Thirty years of progress, sorted by how far each moved.",
             "source_line": "Source: synthetic demo data.",
-            "alt": "Dumbbell chart: life expectancy gains 1990 to 2020 across seven countries, from 4 to 17 years.",
+            "alt": "Dumbbell chart: life expectancy 1990 to 2020 in seven countries; Turkey rose from 64.3 to 77.5 years, the United States from 75.2 to 78.9.",
             "config": {"start_label": "1990", "end_label": "2020",
                        "highlight": ["South Korea"], "format": ".1f"},
         },
@@ -334,7 +376,10 @@ RECIPE_DEMOS: dict[str, dict[str, Any]] = {
 
 
 def recipe_demo(name: str) -> dict[str, Any]:
-    """A runnable {scene, dataset} demo for a recipe (raises on unknown name)."""
+    """A runnable {scene, dataset} demo for a recipe (raises on unknown name).
+    Some demos also carry "claims" for their scene: give each one the scene's
+    id (`scene`) and add them to data.json's claims to check the demo's
+    numbers."""
     if name not in RECIPE_DEMOS:
         raise KeyError(f"No demo for recipe {name!r}. Available: {sorted(RECIPE_DEMOS)}")
     return RECIPE_DEMOS[name]

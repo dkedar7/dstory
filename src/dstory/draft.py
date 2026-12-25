@@ -1927,6 +1927,19 @@ class _Drafter:
         scenes = [s for s in story["scenes"] if s["id"] not in bad_scenes]
         for sid in sorted(s for s in bad_scenes if s):
             self.reasons.append(f"(dropped) {sid}: a generated claim failed the static vet.")
+        # Strict-clean by construction (#75): a scene that states a number
+        # nothing accounts for is a drafting bug, and is never shipped either.
+        from .vet import unaccounted_numbers
+        kept = {s["id"] for s in scenes}
+        found = dict(unaccounted_numbers({
+            **story, "scenes": scenes,
+            "claims": [c for c in story["claims"] if c.get("scene") in kept]}))
+        for s in list(scenes):
+            said = found.get(f"scene {s['id']!r}")
+            if said:
+                scenes.remove(s)
+                self.reasons.append(f"(dropped) {s['id']}: it says {', '.join(said[:3])}, "
+                                    "which no claim or data value accounts for.")
         dropped_cap = scenes[self.max_scenes:]
         scenes = scenes[: self.max_scenes]
         for s in dropped_cap:

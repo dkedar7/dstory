@@ -50,10 +50,17 @@ class ClaimDriftError(ValueError):
     --no-check-claims) to bundle anyway."""
 
 
+class UnaccountedNumbersError(ClaimDriftError):
+    """Strict bundling (#75): the text states a number or a change that no
+    claim, data value or `plain_numbers` entry accounts for. Raised by
+    bundle(strict=True), or for a story with meta.vet.strict, before
+    anything is written."""
+
+
 def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
            check_claims: bool = True, a11y_extras: bool = True,
            upgrade: bool = True, root: Optional[str | Path] = None,
-           receipts: bool = True) -> BundleResult:
+           receipts: bool = True, strict: Optional[bool] = None) -> BundleResult:
     """Bundle <slug>/index.html → <slug>/dist/story.html.
 
     Args:
@@ -70,6 +77,12 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         check_claims: if True (default), run the static claim cross-check
                 and raise ClaimDriftError when a claim's text contradicts its
                 value. Nothing is written in that case.
+        strict: if True, also raise UnaccountedNumbersError when the text
+                states a number or a change that nothing accounts for (no
+                claim tied to its scene, no value in its data, no
+                `plain_numbers` entry), which is otherwise a warning. None
+                (the default) follows data.json's meta.vet.strict. Needs
+                check_claims.
         a11y_extras: if True (default), every scene with a dataset gets a
                 collapsed "Data" panel (an accessible table of its rows and a
                 "Download CSV" link built from the inlined data) and a keyboard
@@ -129,13 +142,27 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
 
     if check_claims:
         from .vet import check_data_fidelity  # local import: vet is heavier
-        fidelity = check_data_fidelity("", json.loads(read_text(data_json)))
+        story_data = json.loads(read_text(data_json))
+        fidelity = check_data_fidelity("", story_data, strict=False)
         if not fidelity.passed:
             raise ClaimDriftError(
                 "Claims contradict their values (fix the text or the data, or pass "
                 "check_claims=False / --no-check-claims):\n  - "
                 + "\n  - ".join(fidelity.issues)
             )
+        from .vet import STRICT_NOTES, STRICT_SUFFIX, strict_from
+        if strict_from(story_data) if strict is None else strict:
+            # Run strict on its own: it also holds a story with no claims to its data.
+            unchecked = [i.removesuffix(STRICT_SUFFIX) for i in
+                         check_data_fidelity("", story_data, strict=True).issues
+                         if i.startswith(STRICT_NOTES)]
+            if unchecked:
+                raise UnaccountedNumbersError(
+                    "Strict: the text states numbers or changes nothing accounts for (fix "
+                    "the text, add a claim, or list a number that is not a statistic in "
+                    "plain_numbers; without strict this is a warning):\n  - "
+                    + "\n  - ".join(unchecked)
+                )
 
     html = read_text(index)
     warnings: list[str] = list(theme_notes)

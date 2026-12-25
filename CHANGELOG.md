@@ -7,6 +7,32 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **Strict vetting: a number nothing accounts for fails** (#75, milestone 2).
+  `dstory vet --strict`, `dstory bundle --strict`, `dstory build --strict`,
+  `build(strict=True)`, `vet(strict=True)`, the MCP `vet_story` and
+  `bundle_story` tools' `strict`, and `"strict": true` in `meta.vet` turn
+  three notes into failures: a number nothing accounts for, a change in a
+  scene with no claim to check it, and a claim tied to a scene that does not
+  exist. `bundle` refuses to write the file (`UnaccountedNumbersError`, a
+  `ClaimDriftError`, so existing handlers catch it); `vet` fails "Data
+  fidelity". A story with no claims is held to its data. Without strict
+  nothing changes: they stay notes.
+  - Everything `dstory draft` writes passes strict, and a drafted scene that
+    said a number nothing accounts for would be dropped and named in
+    `explain()`, like a drafted claim that fails. Every story in the docs
+    passes too, and tests keep both so.
+  - Strict found four wrong numbers in the cookbook's own demos, now fixed:
+    the line-reveal demo's alt text said volume reached 4.2M (it peaks at
+    4.1M and ends at 3.9M), range-dots said gains ran "from 4 to 17 years"
+    (13.2 at most), annotated-scatter counted 20 systems (there are 18), and
+    beeswarm said three outliers above 85 among about forty counties (two,
+    among 32). The line-reveal and bar-steps demos now carry claims, so their
+    "tripled" and "fell 38%" are checked, and the gallery shows them as
+    receipts.
+  - The vetter benchmark records each case's verdict under `--strict`: 9 of
+    the 19 noted cases are blocked, 61 of 74 in all (82%, against 52 without
+    it). A test builds those 9 with `strict=True` to confirm it.
+
 - **No page in the docs can fall behind the package** (#74, milestone 4).
   `tests/test_docs_fresh.py` checks every bundled story under `docs/`: it
   fails while one runs an older `story.js` or `story.css`, or draws a scene
@@ -103,6 +129,14 @@ All notable changes to `dstory` are documented here. This project adheres to
   same of "the table".
 
 ### Fixed
+
+- **`build(scenes={"s1": "line-reveal"})` shipped a blank chart** (#108). The
+  recipe's name was written to the scene file as its JavaScript, and the vet
+  failed it as "line is not defined". A value that is just a recipe's name
+  now writes that recipe with the scene's id filled in. Any other single
+  word is refused before anything is written, with the closest recipe ("Did
+  you mean 'line-reveal'?") and the list. JavaScript sources are written as
+  before, byte for byte. The README's cookbook section shows it.
 
 - **`dstory draft` ranked month names as categories** (#116). A column of
   "Jan", "Feb", "Mar", like the README's own quickstart table, was read as

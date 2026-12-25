@@ -111,15 +111,18 @@ def init(slug: str, theme: str, audience: str, mode: str, title: str, overwrite:
 @click.option("--no-upgrade", is_flag=True,
               help="Keep the project's story.js / story.css even when they are "
                    "untouched copies from an older dstory.")
+@click.option("--strict", is_flag=True,
+              help="Fail when the text states a number or a change that no claim, data "
+                   "value or plain_numbers entry accounts for (normally a warning).")
 def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
-           no_a11y_extras: bool, no_receipts: bool, no_upgrade: bool) -> None:
+           no_a11y_extras: bool, no_receipts: bool, no_upgrade: bool, strict: bool) -> None:
     """Bundle SLUG into a single self-contained HTML file."""
     try:
         result = bundle_story(slug, validate=not no_validate, vendor=vendor,
                               check_claims=not no_check_claims,
                               a11y_extras=not no_a11y_extras,
                               receipts=not no_receipts,
-                              upgrade=not no_upgrade)
+                              upgrade=not no_upgrade, strict=True if strict else None)
     except (FileNotFoundError, ValueError) as e:
         problems = _data_json_problems(slug, e)
         if problems:
@@ -200,17 +203,21 @@ def _say_if_it_needs_the_network(result, how: str) -> None:
               help="Skip browser-driven checks (renders, screenshots, dynamic a11y).")
 @click.option("--json", "as_json", is_flag=True,
               help="Print the report as JSON (for CI and AI assistants). Exit code is unchanged.")
-def vet(html_path: str, data_path: str, no_browser: bool, as_json: bool) -> None:
+@click.option("--strict", is_flag=True,
+              help="Fail when the text states a number or a change that no claim, data "
+                   "value or plain_numbers entry accounts for (normally a warning).")
+def vet(html_path: str, data_path: str, no_browser: bool, as_json: bool, strict: bool) -> None:
     """Vet a bundled HTML against the 5-dimension rubric."""
+    how = dict(browser=not no_browser, strict=True if strict else None)
     if as_json:
         import contextlib
         with contextlib.redirect_stdout(sys.stderr):   # stdout carries only the JSON
-            report = vet_story(html_path, data=data_path, browser=not no_browser)
+            report = vet_story(html_path, data=data_path, **how)
         click.echo(json.dumps(report.to_json(), indent=2))
         if not report.passed:
             sys.exit(1)
         return
-    report = vet_story(html_path, data=data_path, browser=not no_browser)
+    report = vet_story(html_path, data=data_path, **how)
     if not _print_report(report, Path(html_path).name):
         sys.exit(1)
 
@@ -411,8 +418,11 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
               help="Leave the numbers as plain text: no link to the rows behind each one.")
 @click.option("--no-vet", is_flag=True, help="Skip vetting the story.")
 @click.option("--no-browser", is_flag=True, help="Vet with static checks only.")
+@click.option("--strict", is_flag=True,
+              help="Fail when the text states a number or a change that no claim, data "
+                   "value or plain_numbers entry accounts for (normally a warning).")
 def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_vet: bool,
-          no_browser: bool) -> None:
+          no_browser: bool, strict: bool) -> None:
     """Build a story written in Markdown: one file in, one HTML out.
 
     STORY_MD holds front matter (title, theme, data), a `## Heading` per scene,
@@ -447,7 +457,8 @@ def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_ve
         sys.exit(1)
     try:
         result = build_story(source, Path(out) if out else None, vendor=vendor, vet=not no_vet,
-                             browser=False if no_browser else None, receipts=not no_receipts)
+                             browser=False if no_browser else None, receipts=not no_receipts,
+                             strict=True if strict else None)
     except MarkdownError as e:
         console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True, highlight=False)
         sys.exit(1)

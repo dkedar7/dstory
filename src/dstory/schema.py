@@ -81,6 +81,10 @@ class VetOptions(BaseModel):
     # in every scene (#75): a phrase ("Section 230", "the 1.5C target") or a
     # bare number (230).
     plain_numbers: list[Union[str, int, float]] = Field(default_factory=list)
+    # Strict vetting for this story (#75): `bundle`, `build()` and `vet` fail,
+    # rather than note, a number or a change in the text that nothing
+    # accounts for. The same as `--strict` / `strict=True` on every run.
+    strict: bool = False
 
 
 class Meta(BaseModel):
