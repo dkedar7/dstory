@@ -1423,6 +1423,8 @@ _LABEL_NOUN_LOWER = (
 _LABEL_BEFORE_RE = re.compile(
     rf"(?<![\w-])(?:(?:{_LABEL_NOUN_CAP}|{_LABEL_NOUN_LOWER})\.?\s+|(?:[Nn]os?\.\s*))$")
 _MONTH_BEFORE_RE = re.compile(rf"(?<![\w-]){_MONTH}\s+(?:the\s+)?$")
+# The end of a day range: "Mar 9–15", "March 9-15" (a week, #115).
+_MONTH_RANGE_BEFORE_RE = re.compile(rf"(?<![\w-]){_MONTH}\s+\d{{1,2}}\s*[-\u2013]\s*$")
 _MONTH_AFTER_RE = re.compile(rf"^(?:st|nd|rd|th)?\s+(?:of\s+)?{_MONTH}(?![\w-])")
 _ADDRESS_AFTER_RE = re.compile(
     r"^\s+(?:[A-Z][\w.'-]*\s+){1,3}(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Drive|"
@@ -1806,8 +1808,9 @@ def _label_number(text: str, m: "re.Match") -> bool:
     if re.search(r"(?<![\w-])(?:S&P|FTSE|Nasdaq|NASDAQ|Nikkei|CAC|DAX|Stoxx|STOXX|Dow)\s+$", before):
         return True                                    # S&P 500, FTSE 100
     if small and int(m.group("int")) <= 31 and (
-            _MONTH_BEFORE_RE.search(before) or _MONTH_AFTER_RE.match(after)):
-        return True                                    # March 3, 3 March
+            _MONTH_BEFORE_RE.search(before) or _MONTH_AFTER_RE.match(after)
+            or _MONTH_RANGE_BEFORE_RE.search(before)):
+        return True                                    # March 3, 3 March, Mar 9-15
     if _ADDRESS_AFTER_RE.match(after) or _CLOCK_AFTER_RE.match(after):
         return True
     if _AGE_AFTER_RE.match(after) or _AGE_RANGE_AFTER_RE.match(after):

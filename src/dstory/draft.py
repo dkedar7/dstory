@@ -77,6 +77,16 @@ _NUM_JUNK_BAR_COMMA = re.compile(r"[\s$\u00a3\u20ac\u00a5%]")
 # values parse as numbers; the rest are dropped and reported.
 NUMERIC_COERCE_MIN = 0.8
 _DATE_STR = re.compile(r"^\d{4}-\d{2}(-\d{2})?([T ].*)?$")
+# Month and weekday names on their own ("Jan", "March", "Wed"), read case-
+# blind with or without a full stop (#116).
+_MONTH_NAMES = {name: i for i, names in enumerate([
+    ("jan", "january"), ("feb", "february"), ("mar", "march"), ("apr", "april"), ("may",),
+    ("jun", "june"), ("jul", "july"), ("aug", "august"), ("sep", "sept", "september"),
+    ("oct", "october"), ("nov", "november"), ("dec", "december")]) for name in names}
+_WEEKDAY_NAMES = {name: i for i, names in enumerate([
+    ("mon", "monday"), ("tue", "tues", "tuesday"), ("wed", "weds", "wednesday"),
+    ("thu", "thur", "thurs", "thursday"), ("fri", "friday"), ("sat", "saturday"),
+    ("sun", "sunday")]) for name in names}
 
 MAX_SLOPE_CATEGORIES = 7      # beyond this, slope-chart labels collide: use range-dots
 MAX_RANGE_CATEGORIES = 15
@@ -451,6 +461,40 @@ def _totals_in(table, named: set[Any]) -> list[Any]:
     return [c for c in table.columns if (loose_ok[c] if c in named else tight_ok[c])]
 
 
+def _name_key(v: Any) -> str:
+    return str(v).strip().rstrip(".").lower()
+
+
+def _cycle_order(seen: list[str], index: dict[str, int], size: int) -> tuple[list[str], bool]:
+    """Month (or weekday) names, one spelling each, in the order to draw
+    them: the file's own order when it runs once round the cycle from
+    wherever it starts (a fiscal year from April, a week from Sunday), and
+    otherwise the calendar's. The flag says which (#116)."""
+    nums = [index[_name_key(v)] for v in seen]
+    steps = [(b - a) % size for a, b in zip(nums, nums[1:])]
+    if all(s > 0 for s in steps) and sum(steps) < size:
+        return list(seen), True
+    return sorted(seen, key=lambda v: index[_name_key(v)]), False
+
+
+def _spellings(values: Any) -> list[str]:
+    """The distinct names in a column, first spelling of each, in file order."""
+    first: dict[str, str] = {}
+    for v in values:
+        first.setdefault(_name_key(v), str(v).strip())
+    return list(first.values())
+
+
+def _week_label(k: Any, pd: Any) -> str:
+    """A Monday-to-Sunday week as a date range: "Mar 2–8, 2026"."""
+    e = k + pd.Timedelta(days=6)
+    if k.year != e.year:
+        return f"{k:%b} {k.day}, {k.year}–{e:%b} {e.day}, {e.year}"
+    if k.month != e.month:
+        return f"{k:%b} {k.day}–{e:%b} {e.day}, {e.year}"
+    return f"{k:%b} {k.day}–{e.day}, {e.year}"
+
+
 def _drift(v0: float, v1: float) -> str:
     return "rose" if v1 > v0 else "fell" if v1 < v0 else "held level"
 
@@ -481,6 +525,14 @@ class _Drafter:
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
         self.daily = False                # time labels are calendar days
         self.rate_scale: Optional[float] = None   # set by _plan; see #111
+        # How line and panel recipes read the time axis: ISO dates, or None for
+        # labels drawn in row order (month names without a year, #116).
+        self.x_parse: Optional[str] = "%Y-%m-%d"
+        self.per_day = False              # values are averages per day of each period (#115)
+        self.time_notes: list[str] = []   # how the time column was read, for explain()
+        # A shorter period name for chart axes, where the prose's own is too
+        # long to fit ("Mar 9" for the week of Mar 9–15, 2026); None: the same.
+        self.axis_label = None
 
     # ----- profiling -----
 
@@ -534,12 +586,27 @@ class _Drafter:
                 return ColumnProfile(name, "temporal", card, "month")
             except (ValueError, TypeError):
                 pass
+        # "Jan", "Feb", "Mar": a time axis, even without a year (#116). Ranked
+        # as categories they drew a rising year as falling bars.
+        names = as_str.map(_name_key)
+        if names.isin(_MONTH_NAMES).all() and names.map(_MONTH_NAMES).nunique() >= 2:
+            return ColumnProfile(name, "temporal", card, "month name")
+        # Weekdays are categories, but drawn in the week's order, not ranked.
+        if names.isin(_WEEKDAY_NAMES).all() and names.map(_WEEKDAY_NAMES).nunique() >= 2:
+            return ColumnProfile(name, "categorical", card, "weekday")
         if tokens & _ID_TOKENS or (card == n and n > 50):
             return ColumnProfile(name, "id", card)
         return ColumnProfile(name, "categorical", card)
 
     def _profile(self, df) -> list[ColumnProfile]:
-        return [self._profile_column(df[c]) for c in df.columns]
+        prof = [self._profile_column(df[c]) for c in df.columns]
+        # Month names are the time axis only when no other column is: beside a
+        # year column they are the months of each year, compared year on year.
+        if sum(p.role == "temporal" for p in prof) > 1:
+            for p in prof:
+                if p.detail == "month name":
+                    p.role, p.detail = "categorical", ""
+        return prof
 
     def _normalize(self):
         """Profile, and melt wide tables to long via prep.to_long()."""
@@ -648,6 +715,20 @@ class _Drafter:
             keys = s.map(qstart)
             return (keys, (lambda k: k.strftime("%Y-%m-%d")),
                     (lambda k: f"Q{(k.month - 1) // 3 + 1} {k.year}"))
+        if detail == "month name":
+            # No year to make a date of: the key is the month's place in the
+            # order drawn, and the charts take the names as written (#116).
+            order, as_filed = _cycle_order(_spellings(s), _MONTH_NAMES, 12)
+            at = {_name_key(v): i for i, v in enumerate(order)}
+            keys = s.map(lambda v: at[_name_key(v)])
+            self.x_parse = None
+            name = str(s.name)
+            note = (f"(note) {name}: month names with no year, read as one run of months "
+                    + (f"in the file's order ({order[0]} to {order[-1]})" if as_filed else
+                       f"from {order[0]} to {order[-1]}: the file is not in month order"))
+            if note not in self.time_notes:
+                self.time_notes.append(note)
+            return keys, (lambda k: order[int(k)]), (lambda k: order[int(k)])
         keys = (pd.to_datetime(s.astype(str).str.strip(), format="mixed") if detail == "month"
                 else pd.to_datetime(s))
         if getattr(keys.dt, "tz", None) is not None:
@@ -662,6 +743,93 @@ class _Drafter:
             self.daily = True
             label = lambda k: f"{k.strftime('%b')} {k.day}, {k.year}"  # noqa: E731
         return keys, (lambda k: k.strftime("%Y-%m-%d")), label
+
+    def _whole_periods(self, work, T: str, C: Optional[str], M: str, additive: bool, label):
+        """Daily rows over weeks or months are compared a whole month (or week)
+        at a time, never one day against another (#115): a single day is mostly
+        noise, and "rose 152%" between two days told a flat six months as a
+        surge. Each period's value is its average per day, so a 28-day February
+        does not read as a fall; months cut short at either end are left out.
+        Returns (work with one row per period and category, label)."""
+        pd = self.pd
+        days = work["__t"].dt.normalize()
+        distinct = pd.Series(sorted(days.unique()))
+        if len(distinct) < 2 or distinct.diff().dropna().median() > pd.Timedelta(days=1):
+            return work, label           # weekly or sparser rows are already periods
+        # A weekday-only log is whole without its weekends: days of the week
+        # it never has do not make the first or last period partial.
+        seen = set(int(d) for d in days.dt.weekday.unique())
+        first, last = distinct.iloc[0], distinct.iloc[-1]
+        one = pd.Timedelta(days=1)
+        for _ in range(6):
+            if (first - one).weekday() in seen:
+                break
+            first -= one
+        for _ in range(6):
+            if (last + one).weekday() in seen:
+                break
+            last += one
+        for grain in ("M", "W"):
+            per = days.dt.to_period(grain)               # "W": Monday to Sunday
+            whole = sorted(p for p in per.unique()
+                           if p.start_time >= first and p.end_time.normalize() <= last)
+            if len(whole) >= 3:
+                break
+        else:
+            return work, label           # under three whole weeks: the days are the story
+        keep = per.isin(whole)
+        cut = sorted(set(per[~keep]))
+        work = work[keep].copy()
+        work["__t"] = per[keep].dt.start_time
+        work["__d"] = days[keep]
+        by = ["__t"] + ([C] if C else [])
+        cells = work.groupby(["__d"] + ([C] if C else [])).size()
+        if additive and int(cells.max()) > 1:
+            # A log (one row per order or payment): a day with no row added
+            # nothing, so each period's total is shared over all its days.
+            ndays = work.groupby("__t")["__d"].nunique()
+            out = work.groupby(by)[M].sum().reset_index()
+            out[M] = out[M] / out["__t"].map(ndays)
+        else:
+            # One row per day (and category): a missing day was not reported,
+            # so each period's value is the average of the days it has.
+            out = work.groupby(by)[M].mean().reset_index()
+            if C:
+                missing = cells.unstack(C).isna()
+                if missing.to_numpy().any():
+                    at, col = (int(i[0]) for i in missing.to_numpy().nonzero())
+                    d0, c0 = missing.index[at], missing.columns[col]
+                    n = int(missing.to_numpy().sum())
+                    self.time_notes.append(
+                        f"(gap) {c0} has no {M} on {d0:%b} {d0.day}, {d0.year}"
+                        + (f" (and {n - 1} more gaps)" if n > 1 else "")
+                        + "; each average is over the days that report")
+        self.per_day = additive
+        top = float(out[M].abs().max()) if len(out) else 0.0
+        out[M] = out[M].round(1 if top >= 10 else 3)
+        self.daily = False
+        unit = "month" if grain == "M" else "week (Monday to Sunday)"
+        label = ((lambda k: k.strftime("%b %Y")) if grain == "M"
+                 else (lambda k: _week_label(k, pd)))
+        if grain == "W":
+            self.axis_label = lambda k: f"{k:%b} {k.day}"
+        how = "its average per day" if additive else "its average"
+        note = (f"(note) {T}: {len(distinct)} days of rows, so each whole {unit} is compared "
+                f"by {how} ({label(whole[0].start_time)} to {label(whole[-1].start_time)}), "
+                "not one day against another")
+        if cut:
+            gone = [label(p.start_time) for p in cut]
+            note += (f"; left out as partial: {', '.join(gone[:4])}"
+                     + (f" and {len(gone) - 4} more" if len(gone) > 4 else ""))
+        self.time_notes.append(note)
+        return out, label
+
+    def _subject(self, M: str, *, total: bool) -> str:
+        """How the measure is named in a headline: "Total orders", or
+        "Average daily orders" when each period is its average per day."""
+        if self.per_day:
+            return f"Average daily {_humanize(M)}"
+        return f"Total {_humanize(M)}" if total else _sentence_case(_humanize(M))
 
     def _at(self, label: str) -> str:
         """'in 2024', 'in Mar 2024', 'on Mar 2, 2024'."""
@@ -740,7 +908,7 @@ class _Drafter:
                           "text": f"Peak: {_fmt_value(values[ipk])}"}
         self._add_scene("line-reveal", {
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt + ".",
-            "config": {"x": T, "y": M, "parse": "%Y-%m-%d", "format": _d3_format(values)},
+            "config": {"x": T, "y": M, "parse": self.x_parse, "format": _d3_format(values)},
             "annotation": annotation,
         }, [{T: iso(k), M: v} for k, v in pts])
         self.reasons.append(f"scene-trend: line-reveal over {T} x {M} -- {why}")
@@ -758,7 +926,7 @@ class _Drafter:
         why = f"time series detected; {M} summed across {C} per {T}"
         if not gaps:
             return self._line_scene(T, M, list(wide.sum(axis=1).loc[periods].items()), iso,
-                                    label, f"Total {_humanize(M)}", why)
+                                    label, self._subject(M, total=True), why)
         at, col = (int(i[0]) for i in cells.nonzero())       # the first, period by period
         c, t = str(wide.columns[col]), label(periods[at])
         more = f" (and {gaps - 1} more gaps)" if gaps > 1 else ""
@@ -772,7 +940,7 @@ class _Drafter:
                 f"{', ...' if len(dropped) > 4 else ''}).")
             totals = wide.loc[complete].sum(axis=1)
             return self._line_scene(T, M, list(totals.items()), iso, label,
-                                    f"Total {_humanize(M)}",
+                                    self._subject(M, total=True),
                                     why + f", complete periods only ({span})")
         leader = str(last_vals.idxmax())
         self.featured.add(leader)
@@ -781,7 +949,7 @@ class _Drafter:
             f"trend follows the largest {C} ({leader}) instead.")
         return self._line_scene(
             T, M, list(wide[last_vals.idxmax()].items()), iso, label,
-            f"{leader} {_humanize(M)}",
+            f"{leader} {'average daily ' if self.per_day else ''}{_humanize(M)}",
             f"time series detected; {M} has gaps across {C}, so it follows the largest {C} "
             f"in {label(periods[-1])} ({leader})", proper=True)
 
@@ -882,9 +1050,10 @@ class _Drafter:
         totals = full.sum(axis=1)
         pts = [(k, float(totals.loc[k])) for k in periods]
         t0, t1 = label(periods[0]), label(periods[-1])
-        subject = f"Total {_humanize(M)}"
+        axis = self.axis_label or label
+        subject = self._subject(M, total=True)
         h1, c1, _, _ = self._trend_text(pts, label, subject, None, sid,
-                                        at=lambda k: {"sum": M, "where": {T: label(k)}})
+                                        at=lambda k: {"sum": M, "where": {T: axis(k)}})
         last = full.loc[periods[-1]].sort_values(ascending=False)
         total1 = float(last.sum())
         frame2 = {"headline": "", "commentary": ""}
@@ -892,8 +1061,9 @@ class _Drafter:
             (lead, vl), (second, vs) = (str(last.index[0]), float(last.iloc[0])), \
                                        (str(last.index[1]), float(last.iloc[1]))
             def share_src(lab, rank):
-                return {"op": "share", "part": {"sum": M, "where": {T: t1, C: lab}},
-                        "whole": {"sum": M, "where": {T: t1}}, "rank": {"by": C, "is": rank}}
+                a1 = axis(periods[-1])
+                return {"op": "share", "part": {"sum": M, "where": {T: a1, C: lab}},
+                        "whole": {"sum": M, "where": {T: a1}}, "rank": {"by": C, "is": rank}}
             frame2["headline"] = self._share_claim(
                 "c-opener-lead", f"In {t1}, {lead} made up {_pct_str(vl / total1 * 100)}% "
                                  f"of the total", vl / total1, sid, share_src(lead, 1))
@@ -914,7 +1084,7 @@ class _Drafter:
                    "geometry": "rectangle"}
         split = {"channels": {"x": T, "y": measure(M), "color": C, "label": None},
                  "geometry": "line"}
-        rows = [{T: label(p), C: str(c), M: _clean(full.loc[p, c])}
+        rows = [{T: axis(p), C: str(c), M: _clean(full.loc[p, c])}
                 for p in periods for c in full.columns]
         cname = _humanize(C)
         alt = (f"Animated chart of total {named} by {T}, {t0} to {t1}, as bars stacked by "
@@ -1199,7 +1369,7 @@ class _Drafter:
                    for c, (v0, v1) in ends.iterrows()) + ".")
         self._add_scene("small-multiples", {
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt,
-            "config": {"x": T, "series": C, "y": M, "parse": "%Y-%m-%d",
+            "config": {"x": T, "series": C, "y": M, "parse": self.x_parse,
                        "highlight": highlight, "format": _d3_format([r[M] for r in rows]),
                        "scale": "independent" if independent else "shared"},
         }, rows)
@@ -1247,7 +1417,8 @@ class _Drafter:
         alt = (f"Bump chart ranking each {_humanize(C)} by {_humanize(M)} from {t0} to {t1}: "
                f"{new} climbs from rank {rank0[new]} to rank 1, and {old} slips from rank 1 "
                f"to rank {rank1[old]}.")
-        rows = [{T: label(p), C: str(c), M: full.loc[p, c]} for p in periods for c in full.columns]
+        rows = [{T: (self.axis_label or label)(p), C: str(c), M: full.loc[p, c]}
+                for p in periods for c in full.columns]
         self._add_scene("bump-chart", {
             "id": sid, "headline": headline, "commentary": commentary, "alt": alt,
             "config": {"x": T, "series": C, "y": M, "highlight": [new]},
@@ -1322,8 +1493,12 @@ class _Drafter:
                             (f" in {period}" if period else "") + f" -- {why}")
         return True
 
-    def _bar_scene(self, L, M, rows: list[tuple[str, float]], why: str) -> None:
+    def _bar_scene(self, L, M, rows: list[tuple[str, float]], why: str, *,
+                   in_order: bool = False) -> None:
+        """`in_order`: draw the bars in the order given (periods, days of the
+        week) rather than ranked; the text still ranks them."""
         sid = "scene-rank"
+        given = list(rows)
         rows = sorted(rows, key=lambda lv: -lv[1])
         # "First" and "last" are over every row (#40). Past MAX_BAR_ROWS the
         # chart keeps the largest plus the true lowest, and says so.
@@ -1405,7 +1580,7 @@ class _Drafter:
             "alt": alt, "steps": steps,
             "config": {"label": L, "y": M, "format": _d3_format([v for _, v in rows])},
             **({"plain_numbers": list(dict.fromkeys(plain))} if plain else {}),
-        }, [{L: lab, M: v} for lab, v in rows])
+        }, [{L: lab, M: v} for lab, v in (given if in_order and not trimmed else rows)])
         self.reasons.append(f"scene-rank: bar-steps of {M} by {L}{trimmed} -- {why}")
 
     def _value_claim(self, cid: str, text: str, value: float, sid: str, M: str, L: str,
@@ -1558,6 +1733,11 @@ class _Drafter:
         if T is not None:
             keys, iso, label = self._time_keys(work[T.name], T.detail)
             work["__t"] = keys
+            if self.daily:
+                work, label = self._whole_periods(work, T.name, C, M, additive, label)
+                if self.per_day:
+                    role[M].detail = "averaged per day of each period"
+            self._label = label
             periods = sorted(work["__t"].unique())
             if C is not None:
                 grouped = work.groupby(["__t", C])[M].agg(agg)
@@ -1642,7 +1822,7 @@ class _Drafter:
                 series = work.groupby("__t")[M].agg(agg)
                 if room():
                     ok = self._line_scene(T.name, M, list(series.items()), iso, label,
-                                          _sentence_case(_humanize(M)), "time series detected",
+                                          self._subject(M, total=False), "time series detected",
                                           share_scale=rate_scale)
                     planned += ok
                     if not ok:
@@ -1666,15 +1846,25 @@ class _Drafter:
             self._fallback(work, prof, M, C, T, agg)
 
     def _fallback(self, work, prof, M, C, T, agg) -> None:
+        in_order = False      # bars in the data's own order (days of the week, time)
         if C is not None:
             vals = work.groupby(C)[M].agg(agg)
             rows, L = [(str(k), float(v)) for k, v in vals.items()], C
+            if next(p for p in prof if p.name == C).detail == "weekday" \
+                    and len(rows) <= MAX_BAR_ROWS:
+                # Mon to Sun (or the file's own start of the week), not ranked (#116).
+                order, _ = _cycle_order(_spellings(work[C]), _WEEKDAY_NAMES, 7)
+                at = {_name_key(v): i for i, v in enumerate(order)}
+                rows.sort(key=lambda lv: at[_name_key(lv[0])])
+                in_order = True
         else:
             ids = [p.name for p in prof if p.role in ("id", "categorical")]
             if T is not None:
                 L = T.name
-                keys, _, label = self._time_keys(work[T.name], T.detail)
-                rows = [(label(k), float(v)) for k, v in zip(keys, work[M])]
+                # One bar per period, in time order: a time axis is not a ranking.
+                series = work.groupby("__t")[M].agg(agg).sort_index()
+                rows = [(self._label(k), float(v)) for k, v in series.items()]
+                in_order = len(rows) <= MAX_BAR_ROWS
             elif ids:
                 L = ids[0]
                 rows = [(str(k), float(v)) for k, v in zip(work[L], work[M])]
@@ -1683,14 +1873,16 @@ class _Drafter:
                 rows = [(f"#{i + 1}", float(v)) for i, v in enumerate(work[M])]
         if not rows:
             raise ValueError(f"draft() found no numeric values in {M!r}.")
-        self._bar_scene(L, M, rows, "no rule matched; one safe bar chart of the measure")
+        self._bar_scene(L, M, rows, "no rule matched; one safe bar chart of the measure"
+                        + ("; bars in " + ("time" if C is None else "weekday") + " order"
+                           if in_order else ""), in_order=in_order)
 
     # ----- assemble -----
 
     def run(self) -> Draft:
         df, prof, shape = self._normalize()
         self._plan(df, prof)
-        self.reasons = self.cleaning + self.reasons
+        self.reasons = self.cleaning + self.time_notes + self.reasons
         meta: dict[str, Any] = {
             "title": self.title, "theme": self.theme or "editorial-noir",
             "audience": self.audience, "mode": self.mode,

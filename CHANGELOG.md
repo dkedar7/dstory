@@ -104,6 +104,41 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`dstory draft` ranked month names as categories** (#116). A column of
+  "Jan", "Feb", "Mar", like the README's own quickstart table, was read as
+  four labels: the bars ran Apr to Jan, so a year that rose every month was
+  drawn falling ("Apr leads on Signups"), and every measure but the first was
+  left out. Month names, short or full, are now a time axis: the quickstart
+  says "Signups rose 240% between Jan and Apr", names the sharpest month and
+  compares Churn. The months keep the file's order when it runs once round
+  the year, so a fiscal year from April stays April to March; otherwise they
+  go January to December, and `explain()` says which. Beside a year column
+  they stay categories, compared year on year as before. Weekday names stay
+  categories, but their bars keep the week's order instead of being ranked;
+  the text still names the busiest day. A time column with too few periods
+  for a line is drawn in time order too.
+  - `line-reveal` and `small-multiples` draw an axis of labels: with
+    `"parse": null`, x values that are not numbers ("Jan", "Week 1", "FY24")
+    are placed in row order, and the axis shows as many as fit, counted back
+    from the last. Markdown authoring sets it for such an axis.
+
+- **`dstory draft` compared daily data one day against another** (#115).
+  Six months of trendless daily orders came out as "Airport rose 152%
+  between Mar 1, 2026 and Aug 31, 2026": two single days, mostly noise, and
+  the slope chart drew only those two days. Daily rows are now compared a
+  whole month at a time when they cover three whole months, or a whole week
+  (Monday to Sunday, written "Mar 9–15, 2026") when they cover three whole
+  weeks. Each period's value is its average per day ("Average daily orders
+  fell 3.2% between Mar 2026 and Aug 2026"), so a 28-day February does not
+  read as a fall. Months cut short at either end are left out and named in
+  `explain()`; a log with no weekend rows keeps its months whole. A log with
+  one row per order is added up per day first. A table with one row per day
+  and store averages the days each store reports, and `explain()` names the
+  missing days. Weekly rows, or fewer than three whole weeks of days, are
+  compared as they are.
+  - The vetter reads a day range after a month ("Mar 9–15") as a date, not
+    as a number nothing accounts for.
+
 - **The vetter passed a chart wider than the screen** (#112). A custom D3
   chart drawn at a fixed 900 px, the habit of most D3 examples, made the page
   scroll sideways on a phone, so a reader saw Jan to Mar and not the August

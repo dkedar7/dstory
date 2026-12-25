@@ -2314,3 +2314,139 @@ def test_vet_fails_a_chart_wider_than_the_screen_and_says_how_to_fix_it(tmp_path
     assert all("'w-fixed'" in i and "900 px wide" in i and "scrolls sideways" in i
                and "overflow-x: auto" in i for i in wide), wide
     assert not any("w-boxed" in i for i in renders.issues), renders.issues
+
+
+# ---- month names and other labels on a time axis (#116) ---------------------
+# `dstory draft` ranked "Jan", "Feb", "Mar" as categories and drew a rising
+# year as falling bars. Month names are now a time axis: line-reveal and
+# small-multiples take "parse": null and draw the names in row order. The
+# combination: both recipes x both modes x a11y extras x three widths. The
+# axis shows as many names as fit, always the last one, and none overlap.
+
+MONTH_NAMES = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+LABEL_AXIS_SCENES = [
+    {"id": "m-line", "kind": "simple", "dataset": "year", "headline": "Groceries rose all year",
+     "alt": "Line chart of groceries by month, Jan to Dec.", "source_line": "Test data",
+     "config": {"x": "month", "y": "groceries", "parse": None},
+     "annotation": {"x": "Jun", "y": 470, "text": "High"}},
+    {"id": "m-panels", "kind": "simple", "dataset": "regions", "headline": "Every region rose",
+     "alt": "One panel per region, Jan to Dec.", "source_line": "Test data",
+     "config": {"x": "month", "series": "region", "y": "rate", "parse": None}},
+    {"id": "m-num", "kind": "simple", "dataset": "weeks", "headline": "Signups by week number",
+     "alt": "Line chart of signups by week number.", "source_line": "Test data",
+     "config": {"x": "week", "y": "signups", "parse": None}},
+]
+LABEL_AXIS_DATA = {
+    "year": [{"month": m, "groceries": 400 + 9 * i + (70 if m == "Jun" else 0)}
+             for i, m in enumerate(MONTH_NAMES)],
+    "regions": [{"month": m, "region": r, "rate": round(3 + j * 0.4 + 0.1 * i, 2)}
+                for i, m in enumerate(MONTH_NAMES)
+                for j, r in enumerate(["North", "South", "East", "West", "Central"])],
+    "weeks": [{"week": i, "signups": 100 + 7 * i} for i in range(1, 21)],
+}
+LABEL_AXIS_JS = {"m-line": recipe_js("line-reveal", "m-line"),
+                 "m-panels": recipe_js("small-multiples", "m-panels"),
+                 "m-num": recipe_js("line-reveal", "m-num")}
+
+
+@pytest.fixture(scope="module")
+def label_axis_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": LABEL_AXIS_SCENES,
+                     "datasets": LABEL_AXIS_DATA}
+            d = tmp_path_factory.mktemp(f"labels-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=LABEL_AXIS_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+# The bottom axis: its group is moved down, translate(0,h); the y axis is not.
+X_TICKS = """[...document.querySelectorAll(`[data-mount='${sid}'] svg .tick`)]
+  .filter(t => t.parentElement.matches('g[transform^="translate(0,"]'))"""
+AXIS_TICKS_JS = "sid => " + X_TICKS + """
+  .map(t => { const r = t.querySelector('text').getBoundingClientRect();
+              return [t.textContent, r.left, r.right]; })"""
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (768, 1024), (390, 844)])
+def test_month_names_are_a_time_axis_as_seen(pw, label_axis_stories, mode, extras, w, h):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "warning" and errors.append(m.text))
+    page.goto(label_axis_stories[mode, extras].as_uri(), wait_until="load")
+    page.evaluate("document.fonts && document.fonts.ready")
+    where = f"{mode}/{extras}/{w}"
+
+    _show_scene(page, mode, "m-line")
+    page.wait_for_selector("[data-mount='m-line'] svg path", state="attached", timeout=15000)
+    ticks = page.evaluate(AXIS_TICKS_JS, "m-line")
+    names = [t[0] for t in ticks]
+    # Month names, in month order, ending with the last one.
+    assert names and names[-1] == "Dec", (where, names)
+    assert names == [m for m in MONTH_NAMES if m in names], (where, names)
+    if w >= 768:
+        assert len(names) >= 6, (where, names)
+    for (a, _, ar), (b, bl, _) in zip(ticks, ticks[1:]):
+        assert ar <= bl, (where, a, b, ticks)
+    line = page.evaluate("""(() => {
+      const m = document.querySelector("[data-mount='m-line']");
+      const p = [...m.querySelectorAll('svg path')].find(p => p.getAttribute('stroke') === 'var(--accent)');
+      const c = m.querySelector('svg circle');
+      return [p.getAttribute('d'), p.getBoundingClientRect().width, c && +c.getAttribute('cx')];
+    })()""")
+    assert "NaN" not in line[0] and line[1] > 100, (where, line)
+    # The annotation sits at Jun: 5 of 11 steps along the line.
+    lo, hi = page.evaluate("sid => { const xs = " + X_TICKS + """
+        .map(t => +t.getAttribute('transform').match(/translate\\(([-\\d.]+)/)[1]);
+      return [Math.min(...xs), Math.max(...xs)]; }""", "m-line")
+    assert line[2] is not None and lo < line[2] < hi, (where, line, lo, hi)
+
+    _show_scene(page, mode, "m-panels")
+    page.wait_for_selector("[data-mount='m-panels'] svg path", state="attached", timeout=15000)
+    paths = page.evaluate("[...document.querySelectorAll(\"[data-mount='m-panels'] svg path\")]"
+                          ".map(p => [p.getAttribute('d'), p.getBoundingClientRect().width])")
+    assert len(paths) == 5, (where, paths)
+    assert all(d and "NaN" not in d and wd > 40 for d, wd in paths), (where, paths)
+
+    _show_scene(page, mode, "m-num")
+    page.wait_for_selector("[data-mount='m-num'] svg path", state="attached", timeout=15000)
+    nums = [t[0] for t in page.evaluate(AXIS_TICKS_JS, "m-num")]
+    assert nums and all(n.replace(",", "").isdigit() for n in nums), (where, nums)
+    assert not [n for n in nums if n.startswith("19") and len(n) == 4], (where, nums)
+
+    assert page.evaluate("document.documentElement.scrollWidth") <= w + 1, where
+    page.close()
+    assert not errors, (where, errors)
+
+
+def test_a_drafted_month_name_story_and_a_weekly_opener_pass_vet(tmp_path):
+    """#116 and #115 end to end: the README's quickstart table and six weeks
+    of daily orders by store, drafted, built and vetted in the browser."""
+    pytest.importorskip("playwright.sync_api")
+    import random
+
+    pd = pytest.importorskip("pandas")
+    from dstory import draft
+    from dstory.vet import browser_available, vet
+    ok, why = browser_available()
+    if not ok:
+        pytest.skip(why)
+    r = random.Random(7)
+    tables = {
+        "q1": pd.DataFrame({"month": ["Jan", "Feb", "Mar", "Apr"],
+                            "Signups": [1000, 1500, 2900, 3400], "Churn": [200, 240, 250, 260]}),
+        "weeks": pd.DataFrame([{"date": d.date().isoformat(), "store": s,
+                                "orders": r.randint(20, 60)}
+                               for d in pd.date_range("2026-03-04", "2026-04-26")
+                               for s in ("Airport", "Downtown", "Mall")]),
+    }
+    for name, df in tables.items():
+        d = draft(df, title=name)
+        res = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
+        rep = vet(res.html, data=tmp_path / name / "data.json")
+        assert rep.passed, (name, [i for dim in rep.dimensions for i in dim.issues])

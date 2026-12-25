@@ -162,7 +162,7 @@ Source: Our World in Data, from Ember and the Energy Institute.
       <div class="frame phone"><iframe src="closeread/britain-quit-coal.html" loading="lazy" title="The story built with Closeread, live"></iframe></div>
     </div>
     <div class="side">
-      <p class="label">dstory &middot; 486 KB &middot; <a href="dstory/britain-quit-coal.html">open full page</a></p>
+      <p class="label">dstory &middot; 487 KB &middot; <a href="dstory/britain-quit-coal.html">open full page</a></p>
       <div class="frame phone"><iframe src="dstory/britain-quit-coal.html" loading="lazy" title="The story built with dstory, live"></iframe></div>
     </div>
 </div>
@@ -174,9 +174,9 @@ Source: Our World in Data, from Ember and the Energy Institute.
 <tbody>
 <tr><th scope='row'>What the author writes</th><td>63 lines in one .qmd file (shown above): 30 of Python (with the alt text), 7 of prose, 10 of settings and 16 of markup.</td><td>1 command. dstory picks the charts and writes the headlines, the alt text and the claims from the CSV (3 scenes, 3 claims). They are text in <code>data.json</code>, to edit.</td></tr>
 <tr><th scope='row'>Steps, from a machine with Python</th><td><ol><li>Install Quarto (its own installer, or <code>pip install quarto-cli</code>)</li><li><code>pip install jupyter matplotlib pandas</code></li><li><code>quarto add qmd-lab/closeread</code></li><li>Write the document: the prose, the alt text and the plotting code</li><li><code>quarto render britain-quit-coal.qmd</code></li></ol></td><td><ol><li><code>pip install "dstory[all]"</code></li><li><code>playwright install chromium</code> (for the checks in a browser)</li><li>The command above</li></ol></td></tr>
-<tr><th scope='row'>Build time (median of 3, after a warm-up run)</th><td>19.3 s for <code>quarto render</code>. The 3 runs: 19.3, 19, 20.2 s.</td><td>17.3 s for <code>dstory draft</code>, which also opens the story in a browser at three widths and checks it. The 3 runs: 16.4, 17.3, 17.8 s.</td></tr>
-<tr><th scope='row'>What comes out, with no option</th><td>20 files, 1,142 KB. A page and a folder beside it. Sent on its own, as an email attachment would be, the page has lost its styles, scripts and figures: it shows 3 of 3 findings and 0 of 3 charts.</td><td>1 file, 177 KB. Its chart libraries come from a CDN, so with no network it shows 3 of 3 findings and 0 of 3 charts.</td></tr>
-<tr><th scope='row'>As one file</th><td><code>embed-resources: true</code>: 1,490 KB.</td><td><code>--vendor</code>: 486 KB.</td></tr>
+<tr><th scope='row'>Build time (median of 3, after a warm-up run)</th><td>19.3 s for <code>quarto render</code>. The 3 runs: 19.3, 19, 20.2 s.</td><td>17.6 s for <code>dstory draft</code>, which also opens the story in a browser at three widths and checks it. The 3 runs: 17.6, 17.6, 17.9 s.</td></tr>
+<tr><th scope='row'>What comes out, with no option</th><td>20 files, 1,142 KB. A page and a folder beside it. Sent on its own, as an email attachment would be, the page has lost its styles, scripts and figures: it shows 3 of 3 findings and 0 of 3 charts.</td><td>1 file, 179 KB. Its chart libraries come from a CDN, so with no network it shows 3 of 3 findings and 0 of 3 charts.</td></tr>
+<tr><th scope='row'>As one file</th><td><code>embed-resources: true</code>: 1,490 KB.</td><td><code>--vendor</code>: 487 KB.</td></tr>
 <tr><th scope='row'>That file, opened with no network</th><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for nothing.</td><td>3 of 3 charts drawn, 3 of 3 findings shown, 0 script errors. It asked the network for: <code>fonts.googleapis.com</code>. Those are the theme's web fonts: without them the system's fonts stand in. Putting the fonts in the file is planned.</td></tr>
 <tr><th scope='row'>On a 390 px phone</th><td>Fits the screen. Smallest chart label: about 6.4 px. The figures are pictures, so their labels shrink with them (calculated; see the notes). Without the style line in the document's settings the page is wider than the screen.</td><td>Fits the screen. Smallest chart label: about 11 px. The charts are drawn again for the width, and <code>dstory draft</code> stops when a label would be too small to read.</td></tr>
 <tr><th scope='row'>Accessibility audit (axe-core 4.14.1)</th><td><strong>Desktop:</strong> no failures. 33 rules passed.<br><strong>Phone:</strong> 1 rule failed on 2 elements (color-contrast, serious). 33 rules passed, 2 elements it could not judge.</td><td><strong>Desktop:</strong> no failures. 42 rules passed, 38 elements it could not judge.<br><strong>Phone:</strong> no failures. 42 rules passed, 36 elements it could not judge.</td></tr>
@@ -235,7 +235,7 @@ the network switched off, at 1280 and 390 px. <a href="results.json">results.jso
 number on this page.</li>
 <li>Versions: Quarto 1.11.9, Closeread 1.0.1, matplotlib
 3.10.9, pandas 2.3.3, dstory from its main branch, after 0.17.0 (with the changes its changelog lists as unreleased), axe-core
-4.14.1. Built on 2026-12-24 on Windows, Python 3.10. Build times depend on
+4.14.1. Built on 2026-12-25 on Windows, Python 3.10. Build times depend on
 the machine and on what else it is doing, so each run is shown and the two tools are timed one
 after the other; the other numbers do not.</li>
 <li>The audit is <a href="https://github.com/dequelabs/axe-core">axe-core</a> with its default
