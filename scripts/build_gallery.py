@@ -46,6 +46,8 @@ def build_pages(out_dir: Path, vendor: bool = False) -> None:
                           "sources": [{"name": "Illustrative data, made up for this demo"}]},
                  "scenes": [{"id": sid, "dataset": name, **demo["scene"]}],
                  "datasets": {name: demo["dataset"]},
+                 # A demo's numbers are checked like any story's (#75).
+                 "claims": [dict(c, scene=sid) for c in demo.get("claims", [])],
                  # A short title strip in place of the full-screen hero, so
                  # the chart is in view when the frame opens.
                  "extra_css": FRAME_CSS},

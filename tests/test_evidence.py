@@ -82,6 +82,10 @@ def test_the_data_is_small_public_and_credited():
 def _compare(results):
     wrong = [f"{r['id']}: page says {BY_ID[r['id']]['verdict']}, vetter now says {r['verdict']}"
              for r in results if BY_ID[r["id"]]["verdict"] != r["verdict"]]
+    # ...and under --strict (#75).
+    wrong += [f"{r['id']}: page says {BY_ID[r['id']].get('strict')} with --strict, "
+              f"vetter now says {r['strict']}"
+              for r in results if BY_ID[r["id"]].get("strict") != r["strict"]]
     assert not wrong, REBUILD + "\n  " + "\n  ".join(wrong)
 
 
@@ -91,6 +95,28 @@ def test_static_verdicts_match_the_page(tmp_path):
     res = be.run_all(browser=False, tmp=tmp_path)
     assert {r["id"] for r in res["cases"]} == {c.id for c in be.CASES if not c.browser}
     _compare(res["cases"])
+
+
+def test_the_strict_verdicts_hold_when_built_strict(tmp_path):
+    """The page derives each case's --strict verdict from its notes. Build the
+    static ones the page says --strict blocks with strict=True: each must be
+    refused or failed (#75)."""
+    pytest.importorskip("pandas")
+    turned = [c for c in be.CASES if not c.browser
+              and BY_ID[c.id]["verdict"] == "noted" and BY_ID[c.id].get("strict") == "blocked"]
+    assert len(turned) >= 8
+    import dstory
+    for name in sorted({c.base for c in turned}):       # the untouched stories pass strict
+        story, scenes = be.base(name)
+        res = dstory.build(story, tmp_path / f"strict-{name}", scenes=scenes, vet=True,
+                           browser=False, strict=True)
+        assert res.passed, (name, [i for d in res.report.dimensions for i in d.issues])
+    baselines = {}
+    for c in turned:
+        if c.base not in baselines:
+            baselines[c.base], _ = be.run_base(c.base, tmp_path, False)
+        r = be.run_case(c, tmp_path, baselines[c.base], False, strict=True)
+        assert r["verdict"] == "blocked", (c.id, r)
 
 
 def test_browser_verdicts_match_the_page(tmp_path):

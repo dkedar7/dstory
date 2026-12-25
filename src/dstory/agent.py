@@ -133,25 +133,29 @@ def draft_story(path: str, *, root: str | Path = ".", out: Optional[str] = None,
 
 
 def vet_story(project: str, *, root: str | Path = ".",
-              browser: Optional[bool] = None) -> dict[str, Any]:
-    """Vet a project's bundled story. Same JSON as `dstory vet --json`."""
+              browser: Optional[bool] = None, strict: Optional[bool] = None) -> dict[str, Any]:
+    """Vet a project's bundled story. Same JSON as `dstory vet --json`.
+    strict=True fails any number or change nothing accounts for (#75)."""
     from .vet import vet
 
     p = _project(project, root)
     html = p / "dist" / "story.html"
     if not html.is_file():
         raise AgentError(f"{html} does not exist yet. Run bundle_story first.")
-    return vet(html, data=p / "data.json", browser=browser).to_json()
+    return vet(html, data=p / "data.json", browser=browser, strict=strict).to_json()
 
 
-def bundle_story(project: str, *, root: str | Path = ".", vendor: bool = False) -> dict[str, Any]:
+def bundle_story(project: str, *, root: str | Path = ".", vendor: bool = False,
+                 strict: Optional[bool] = None) -> dict[str, Any]:
     """Bundle a project into dist/story.html, like `dstory bundle`.
 
     A claim that contradicts its value stops the bundle; the error comes back
     as `{"bundled": false, "claim_drift": [...]}` rather than an exception, so
     an agent can read which claim drifted and fix it. A data.json the schema
-    refuses comes back the same way, as `{"bundled": false, "errors": [...]}`."""
-    from .bundle import ClaimDriftError, bundle
+    refuses comes back the same way, as `{"bundled": false, "errors": [...]}`.
+    Under strict (#75), a number or a change nothing accounts for stops it
+    too, as `{"bundled": false, "unaccounted": [...]}`."""
+    from .bundle import ClaimDriftError, UnaccountedNumbersError, bundle
 
     p = _project(project, root)
     errors = _schema_errors(_read_story(p), p)
@@ -159,7 +163,10 @@ def bundle_story(project: str, *, root: str | Path = ".", vendor: bool = False) 
         return {"bundled": False, "errors": errors,
                 "message": "data.json does not hold a valid story; nothing was written."}
     try:
-        r = bundle(p, vendor=vendor, root=Path(root).resolve())
+        r = bundle(p, vendor=vendor, root=Path(root).resolve(), strict=strict)
+    except UnaccountedNumbersError as e:
+        lines = [ln.strip()[2:] for ln in str(e).splitlines() if ln.strip().startswith("- ")]
+        return {"bundled": False, "unaccounted": lines, "message": str(e).splitlines()[0]}
     except ClaimDriftError as e:
         lines = [ln.strip()[2:] for ln in str(e).splitlines() if ln.strip().startswith("- ")]
         return {"bundled": False, "claim_drift": lines, "message": str(e).splitlines()[0]}

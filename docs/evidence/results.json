@@ -70,7 +70,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"rose 8.9 points\", but its claim(s) 'c-trend', 'c-trend-peak' change by -8.9 points, -15.6 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "transposed-digits",
@@ -84,7 +85,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-shift' says \"fell 13 points\", but its claim(s) 'c-shift' change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "points-as-percent",
@@ -98,7 +100,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-shift' says \"fell 31%\", but its claim(s) 'c-shift' include no percent-change claim. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-multiple",
@@ -112,7 +115,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"quintupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-fold",
@@ -126,7 +130,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-rank' says \"92-fold\", but its claim(s) 'c-rank', 'c-rank-low' have ratio 28.60. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "overstated-hedge",
@@ -140,7 +145,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"more than quadrupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "multiple-x-first",
@@ -154,7 +160,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"grew x5\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "multiple-past-five",
@@ -168,7 +175,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"septupled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "fold-wrong-way",
@@ -182,7 +190,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"fell 3-fold\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "fraction-of-base",
@@ -196,7 +205,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"a sixth of its 2000 level\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "spelled-out",
@@ -210,7 +220,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-shift' says \"rose 50 percent\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "second-number",
@@ -224,7 +235,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"rose 71%\", but its claim(s) 'c-trend', 'c-trend-step' change by +200.3%, +17.2%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "double-its-level",
@@ -238,7 +250,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-shift' says \"double its 1960 level\", but its claim(s) 'c-shift', 'c-shift-least' have ratio 1.25, 1.14. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "percent-higher",
@@ -252,7 +265,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-shift' says \"41% higher\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "level-find-replace",
@@ -266,7 +280,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Claim 'c-rank-low': prose says \"5.0\", but its value is 0.5. Fix the text, or the value (and the data)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "claim-text-and-prose",
@@ -281,7 +296,8 @@
       "said": [
         "Claim 'c-shift': prose says fell 13 points, value is -31.10 points (tolerance 0.5).",
         "Scene 'scene-shift' says \"fell 13 points\", but its claim(s) 'c-shift' change by -31.1 points. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "rounded-too-far",
@@ -295,7 +311,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Scene 'scene-trend' says \"rose nearly 25%\", but its claim(s) 'c-trend', 'c-trend-step' change by +200.3%, +17.2%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "unclaimed-scene",
@@ -309,7 +326,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Changes no claim checks: scene 'scene-panels' says \"doubled\", but no claim is tied to it, so the data never checks it. Register a claim with scene='scene-panels' (compute_claim(..., scene='scene-panels')) for each change it states."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "claim-scene-typo",
@@ -324,7 +342,8 @@
       "said": [
         "Claim 'c-trend' names scene 'scene-trned', which is not a scene in data.json (did you mean 'scene-trend'?), so its `from` has no dataset to read.",
         "Claim 'c-trend-step' names scene 'scene-trned', which is not a scene in data.json (did you mean 'scene-trend'?), so its `from` has no dataset to read."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-entity",
@@ -338,7 +357,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Claim 'c-shift' (\"Japan rose 25% between 1960 and 2023, the biggest percentage change of any country\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "wrong-leader",
@@ -350,7 +370,8 @@
       "needs_browser": false,
       "verdict": "missed",
       "where": "built and vetted PASS, with no note",
-      "said": []
+      "said": [],
+      "strict": "missed"
     },
     {
       "id": "wrong-lowest",
@@ -362,7 +383,8 @@
       "needs_browser": false,
       "verdict": "missed",
       "where": "built and vetted PASS, with no note",
-      "said": []
+      "said": [],
+      "strict": "missed"
     },
     {
       "id": "wrong-number-in-title",
@@ -376,7 +398,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: the title says \"quadrupled\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-unit",
@@ -390,7 +413,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Claim 'c-rank-low' (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "wrong-start-year",
@@ -404,7 +428,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Claim 'c-trend' (\"Gas share fell 8.9 points between 2000 and 2024\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "wrong-peak-year",
@@ -418,7 +443,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Claim 'c-trend-peak' (\"It peaked in 2010, then fell 16 points by 2024.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "wrong-level-in-alt",
@@ -432,7 +458,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"18.7\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "unsourced-number",
@@ -446,7 +473,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"Some 2,700\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-level-no-change-word",
@@ -460,7 +488,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-rank' says \"41.3\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-period",
@@ -474,7 +503,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"1990\" (the data runs 2000 to 2023). No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-count",
@@ -488,7 +518,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-shift' says \"9\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-stretch",
@@ -502,7 +533,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"40\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-decimal-comma",
@@ -516,7 +548,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"18,7\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "data-row-edited",
@@ -530,7 +563,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Claim 'c-shift' (scene 'scene-shift') (\"Coal share fell 31 points between 2000 and 2024, the biggest shift of any source\") no longer matches dataset 'shift': it states -31.1 points, the data now gives -24.8 points. Update the claim and its text, or re-run `dstory draft`."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "superlative-broken",
@@ -544,7 +578,8 @@
       "where": "the build refused to write the file",
       "said": [
         "Claim 'c-shift' (scene 'scene-shift') (\"Japan rose 25% between 1960 and 2023, the biggest percentage change of any country\") no longer holds in dataset 'shift': it says Japan ranks first by country, but Italy now does. Update the claim and its text."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "tie-hidden",
@@ -558,7 +593,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Data fidelity: Claim 'c-rank-low' (scene 'scene-rank') (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") says one country ranks last, but 'India' has the same value in dataset 'rank': a reader looking at the chart sees a tie. Name them too, or say they tie."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "claim-value-edited",
@@ -574,7 +610,8 @@
         "Claim 'c-trend': prose says \"tripled\" but value=300.0 (pct) is a ratio of 4.00. Either rephrase or fix the data.",
         "Scene 'scene-trend' says \"tripled\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 4.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states).",
         "Claim 'c-trend' (scene 'scene-trend') (\"Tonnes per person tripled between 2000 and 2023\") no longer matches dataset 'trend': it states +300.0%, the data now gives +200.3%. Update the claim and its text, or re-run `dstory draft`."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "row-deleted",
@@ -589,7 +626,8 @@
       "said": [
         "Claim 'c-rank' (scene 'scene-rank') (\"United States' tonnes co2 per person is 29-fold that of Nigeria.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`.",
         "Claim 'c-rank-low' (scene 'scene-rank') (\"Nigeria has the lowest tonnes co2 per person, at 0.50.\") no longer follows from dataset 'rank': the rows it was computed from are gone or have no numbers. Update the claim, or re-run `dstory draft`."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "stale-bundle",
@@ -603,7 +641,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Data fidelity: Claims in story.html differ from data.json. The bundle is stale or --data names another story: re-run `dstory bundle`."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "scaffold-title",
@@ -617,7 +656,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Editorial integrity: meta.title is still the scaffold default 'Untitled story': give the story a real title."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "todo-left",
@@ -631,7 +671,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Editorial integrity: Slop / placeholder phrase found: 'TODO:'"
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "lorem-ipsum",
@@ -645,7 +686,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Editorial integrity: Slop / placeholder phrase found: 'lorem ipsum'"
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "template-slot",
@@ -659,7 +701,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Editorial integrity: scene 'scene-shift' commentary still has template text (a {template} slot): '{pct}'. Replace it before publishing, or list it in meta.vet.allow_text if it is real copy."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "no-source",
@@ -674,7 +717,8 @@
       "said": [
         "Editorial integrity: data.json meta.sources is empty — add at least one source citation, e.g. \"sources\": [{\"name\": \"IEA World Energy Outlook 2024\", \"url\": \"https://...\"}] (a plain string works too).",
         "Editorial integrity: Scene scene-trend has no source_line — add one for stories with data."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "no-alt-text",
@@ -689,7 +733,8 @@
       "said": [
         "Accessibility & ethics (static): Scene scene-trend has a chart but no 'alt' text — screen-reader users get a silent <div>. Add scene.alt.",
         "Accessibility & ethics (static): 1 chart mount(s) have no aria-label — set scene.alt to describe each chart for screen readers."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "script-in-lang",
@@ -703,7 +748,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Accessibility & ethics (static): meta.lang 'en\"><script>alert(1)</script>' contains markup; a language tag is letters, digits and hyphens (e.g. 'en', 'pt-BR'). Fix it in data.json."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "javascript-url",
@@ -717,7 +763,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Accessibility & ethics (static): meta.sources[0].url 'javascript:alert(document.cookie)' is not an http(s) or mailto link. Readers must not be sent to a javascript: or data: URL."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "style-breakout",
@@ -731,7 +778,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Accessibility & ethics (static): extra_css contains \"</style\", which would end its style block and run the rest as HTML. Remove it from data.json."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "email-in-story",
@@ -745,7 +793,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Accessibility & ethics (static): data.json contains a email address ('jane.doe@example.org' at scenes[0].source_line); verify this isn't sensitive PII."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "script-error",
@@ -760,7 +809,8 @@
       "said": [
         "Renders correctly: viewport 1440x900: console errors — ['error: [dstory] Scene \"scene-trend\" failed to activate: d3.selectt is not a function']",
         "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "wrong-column",
@@ -775,7 +825,8 @@
       "said": [
         "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered.",
         "Renders correctly: viewport 1440x900: recipe drew no rows — ['[line-reveal] 24 rows in dataset trend, none with a year that parses as %Y-%m-%d and a numeric tonnes_per_persons: e.g. {\"year\":\"2000-01-01\",\"tonnes_per_person\":2.88}']"
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "blank-chart",
@@ -789,7 +840,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: chart did not paint in scene(s) scene-trend — check the dataset columns match the renderer (scene.config) and that a renderer is registered."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "tiny-text-phone",
@@ -803,7 +855,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 390x844: in scene 'scene-trend', chart text such as \"2000\" is drawn 4.5 px tall, too small to read (under 8 px): the chart is drawn wider than the screen and scaled down. Copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (from 0.15.13 recipes draw at the reader's width)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "label-off-chart",
@@ -818,7 +871,8 @@
       "said": [
         "Renders correctly: viewport 1440x900: in scene 'scene-trend', the label \"Record low for coal sinc\" runs 232 px outside its chart and is cut off — the label is too long for the space the chart leaves it. Shorten the name in the dataset, or, if this scene was copied before 0.15.10 (dot-timeline: 0.15.13), copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it): recipes now keep their labels inside the chart.",
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Record low for coal sinc\" has contrast 1.21:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "labels-overlap",
@@ -833,7 +887,8 @@
       "said": [
         "Renders correctly: viewport 1440x900: in scene 'scene-trend', the labels \"Joined the WTO\" and \"Financial crisis\" print over each other, so neither can be read. Copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (fixed in 0.15.10), or shorten the labels.",
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO\" has contrast 1.21:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "low-contrast",
@@ -848,7 +903,8 @@
       "said": [
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"2000\" has contrast 1.19:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme.",
         "Accessibility & ethics (static): scene 'scene-panels': the chart label \"Coal\" has contrast 1.19:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "faded-labels",
@@ -862,7 +918,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-shift': the chart label \"Gas  39.3\" is drawn at 55% opacity, so a reader sees it at 2.80:1 against the chart background, and 5 more labels in this chart like it (text this size needs 4.5:1, WCAG 1.4.3). Since 0.17.0 the recipes mute only the lines and dots of the other series and leave their labels readable: copy the recipe again with `dstory scene <project> scene-shift --from slope-chart --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it). If you faded the label yourself, draw it at full opacity in a quieter colour, such as var(--ink-soft), in place of fading it."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "faded-annotation",
@@ -876,7 +933,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO in 2001\" is drawn at 30% opacity, so a reader sees it at 1.77:1 against the chart background (text this size needs 4.5:1, WCAG 1.4.3). Since 0.17.0 the recipes mute only the lines and dots of the other series and leave their labels readable: copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it). If you faded the label yourself, draw it at full opacity in a quieter colour, such as var(--ink-soft), in place of fading it."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "label-lost-in-bar",
@@ -890,7 +948,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO in 2001\" has contrast 1.53:1 against the bar it is drawn on (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Give the label a colour that stands out from it, or move the label off it."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "squeezed-chart",
@@ -904,7 +963,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: in scene 'scene-trend', chart text such as \"2000\" is drawn 0.8 px tall, too small to read (under 8 px): the chart is drawn wider than the screen and scaled down. Copy the recipe again with `dstory scene <project> scene-trend --from line-reveal --force` (your current scene file is saved to .dstory-backup/ first; carry over any edits you made to it) (from 0.15.13 recipes draw at the reader's width)."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "chart-wider-than-phone",
@@ -918,7 +978,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 768x1024: scene 'scene-trend': the chart is 900 px wide on a 768 px screen and 183 px of it is out of sight, so the page scrolls sideways. Draw at the mount's width (mount.clientWidth), or set a viewBox and width: 100%. If it should scroll, put it in a box with overflow-x: auto."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "number-rewritten-in-browser",
@@ -932,7 +993,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: Receipts: scene 'scene-trend' should say \"tripled\" (claim 'c-trend'), but the page does not: what the reader sees is not what data.json says."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "figure-redrawn",
@@ -946,7 +1008,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Data fidelity: Scene 'scene-figure': the figure in story.html is not the one in figures/scene-figure.svg. The file changed after the story was bundled, so what readers see is not what you drew last. Re-run `dstory bundle`."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "figure-no-alt",
@@ -960,7 +1023,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Accessibility & ethics (static): Scene scene-figure shows a figure but has no 'alt' text, so screen-reader users get nothing. Add scene.alt: one sentence saying what the figure shows and what to take from it."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "figure-with-script",
@@ -975,7 +1039,8 @@
       "said": [
         "bundle: Scene 'scene-figure' figure 'figures/scene-figure.svg': removed <script>. A figure is a picture: it cannot run code, embed HTML or animate.",
         "bundle: Scene 'scene-figure' figure 'figures/scene-figure.narrow.svg': removed <script>. A figure is a picture: it cannot run code, embed HTML or animate."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "figure-text-as-outlines",
@@ -989,7 +1054,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Accessibility & ethics (static): Scene 'scene-figure': the figure's text is drawn as shapes, not text, so readers cannot search or select it, it keeps its own font, and no check can read it. Save the figure with its text kept: plt.rcParams[\"svg.fonttype\"] = \"none\" (build() does this when you pass the figure itself)."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "figure-wrong-annotation",
@@ -1001,7 +1067,8 @@
       "needs_browser": false,
       "verdict": "missed",
       "where": "built and vetted PASS, with no note",
-      "said": []
+      "said": [],
+      "strict": "missed"
     },
     {
       "id": "figure-never-shown",
@@ -1015,7 +1082,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: the figure did not show in scene(s) scene-figure — re-run `dstory bundle` (the picture is inlined then). If the scene has a script of its own, it has to call window.STORY.figure(mount, scene) to draw the figure."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "figure-tiny-on-phone",
@@ -1029,7 +1097,8 @@
       "where": "built, with a note to the author",
       "said": [
         "Renders correctly: viewport 390x844: in scene 'scene-figure', figure text such as \"2000\" is shown 6.5 px tall, too small to read (under 8 px): the figure is wider than the screen and is scaled down. Give it a second, narrower drawing for small screens: \"figure\": {\"src\": ..., \"narrow\": ...} (build() draws one itself when you pass the matplotlib figure, not a file)."
-      ]
+      ],
+      "strict": "noted"
     },
     {
       "id": "figure-pale-line",
@@ -1043,7 +1112,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-figure': a data line (rgb(255, 127, 14)) has contrast 2.53:1 against the chart background (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Pick a darker colour or another theme."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "focus-misspelled-part",
@@ -1057,7 +1127,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Data fidelity: Scene 'scene-focus' step 2 highlight names '#wnid', and the figure has no part with that id, so nothing is highlighted. Did you mean '#wind'? Re-run `dstory bundle` if the figure has it now."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "focus-part-missing-on-phones",
@@ -1071,7 +1142,8 @@
       "where": "dstory vet failed it",
       "said": [
         "Data fidelity: Scene 'scene-focus' step 2 zoom_to names '#crossing': the drawing for phones has no part with that id, so on those screens the step shows something else. Give it the same id in both drawings."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "focus-too-close",
@@ -1085,7 +1157,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: focus scene 'scene-focus' step 1 zoom_to '#coal-peak': only 14% of it is in the frame, so the reader sees part of what the step is about. Lower the step's scale, or leave scale out and the camera fits the target."
-      ]
+      ],
+      "strict": "blocked"
     },
     {
       "id": "focus-lit-out-of-view",
@@ -1099,7 +1172,8 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Renders correctly: viewport 1440x900: focus scene 'scene-focus' step 3 highlight '#gas' is out of view: the camera is elsewhere at this step, so the reader sees nothing lit. Zoom to it, or highlight a part in view."
-      ]
+      ],
+      "strict": "blocked"
     }
   ]
 }

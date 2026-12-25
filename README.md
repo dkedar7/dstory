@@ -776,11 +776,45 @@ scene that states the number; or, when a number is not a statistic, list it
 in the scene's "plain_numbers".
 ```
 
-It is a note, never a failure: a story that builds today still builds. A
-scene with claims is held to its own claims and dataset; a scene with a
-dataset and no claims, to its dataset; the title, the deck and text-only
-scenes, to every claim and dataset in the story. A story with no claims is
-not checked. Everything `dstory draft` writes passes with no note.
+By default it is a note, never a failure: a story that builds today still
+builds. A scene with claims is held to its own claims and dataset; a scene
+with a dataset and no claims, to its dataset; the title, the deck and
+text-only scenes, to every claim and dataset in the story. A story with no
+claims is not checked. Everything `dstory draft` writes passes with no note.
+
+#### Strict: make it a failure
+
+When a story is about to go out, or in CI, ask for strict vetting and what
+the check cannot account for fails instead:
+
+```bash
+dstory vet my-story/dist/story.html --data my-story/data.json --strict
+dstory bundle my-story --strict        # refuses to write the file
+dstory build story.md --strict         # a story written in Markdown
+```
+
+```python
+dstory.build(story, "my-story", strict=True)   # raises UnaccountedNumbersError
+```
+
+Or set it once in `data.json`, and every `bundle`, `build()` and `vet` of that
+story is strict:
+
+```json
+"meta": {"vet": {"strict": true}}
+```
+
+Strict fails three things that are otherwise notes: a number nothing accounts
+for, a change in a scene with no claim to check it ("Sales tripled" in a text
+scene), and a claim whose `scene` names no scene. A story with no claims is
+held to its data: each number in it must be a value there, or listed in
+`plain_numbers`. Everything else is unchanged. The MCP `vet_story` and
+`bundle_story` tools take `strict` too.
+
+Everything `dstory draft` writes passes `--strict`: a drafted scene that said a
+number nothing accounts for would be dropped, as a drafted claim that fails is.
+So does every story in the docs. On the [vetter benchmark](https://dkedar7.github.io/dstory/evidence/#strict),
+strict turns 9 of the 19 planted errors that are noted into blocks.
 
 ### Receipts: click a number, see where it comes from
 

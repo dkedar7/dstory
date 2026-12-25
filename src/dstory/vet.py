@@ -534,12 +534,47 @@ def check_bundle_matches_data(r: "Dimension", html: str, data: dict[str, Any]) -
         r.fail("Claims in story.html differ from data.json." + stale)
 
 
-def check_data_fidelity(html: str, data: dict[str, Any]) -> Dimension:
+def strict_from(data: dict[str, Any]) -> bool:
+    """True when data.json asks for strict vetting (`meta.vet.strict`)."""
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    opts = meta.get("vet") if isinstance(meta.get("vet"), dict) else {}
+    return opts.get("strict") is True
+
+
+STRICT_SUFFIX = (" (strict: every number and change a reader sees must be accounted for; "
+                 "drop --strict, or meta.vet.strict, to make this a note)")
+
+
+def _apply_strict(r: Dimension, strict: bool) -> None:
+    """Under strict vetting (#75), what the number check could not account
+    for fails instead of being noted: a number nothing gives, a change no
+    claim checks, a claim tied to a scene that does not exist."""
+    if not strict:
+        return
+    kept = []
+    for n in r.notes:
+        if n.startswith(STRICT_NOTES):
+            r.fail(n + STRICT_SUFFIX)
+        else:
+            kept.append(n)
+    r.notes[:] = kept
+
+
+def check_data_fidelity(html: str, data: dict[str, Any], *,
+                        strict: Optional[bool] = None) -> Dimension:
+    """`strict` (default: data.json's meta.vet.strict) turns unaccounted
+    numbers and unchecked changes into failures."""
     r = Dimension("Data fidelity")
+    strict = strict_from(data) if strict is None else bool(strict)
     claims = data.get("claims", [])
     if not claims:
         r.note("No claims in data.json — skipping cross-check. Add a 'claims' array to enable.")
         _note_unchecked_prose(r, data, [], set())
+        if strict:
+            # Strict holds a story without claims to its data: each number
+            # must be a value in it, or listed as plain.
+            _note_unaccounted_numbers(r, data, None, require_claims=False)
+            _apply_strict(r, strict)
         return r
 
     # What the reader sees: the static HTML (scripts stripped, so the inlined
@@ -625,6 +660,7 @@ def check_data_fidelity(html: str, data: dict[str, Any]) -> Dimension:
     failed = _check_scene_prose_against_claims(r, data, claims)
     _check_claim_provenance(r, data, claims)
     _note_unaccounted_numbers(r, data, failed)
+    _apply_strict(r, strict)
     return r
 
 
@@ -1401,6 +1437,8 @@ def _check_points_claim(r: "Dimension", cid: str, text: str, value: Optional[flo
 # "Section 230", "Step 2"). Whatever is left is reported, however it is worded.
 
 UNACCOUNTED_NOTE = "Numbers nothing accounts for:"
+# What strict vetting fails rather than notes (#75, milestone 2).
+STRICT_NOTES = (UNACCOUNTED_NOTE, UNCHECKED_PROSE_NOTE, DANGLING_CLAIM_NOTE)
 
 _MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|"
           r"Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?")
@@ -1959,6 +1997,7 @@ def _unfit_changes(text: str, claims: list[dict[str, Any]],
 
 def unaccounted_numbers(data: dict[str, Any],
                         failed: Optional[dict[str, list[str]]] = None,
+                        *, require_claims: bool = True,
                         ) -> list[tuple[str, list[str]]]:
     """[(where, [what it says, ...]), ...]: every number a reader sees that
     no claim, no data value and no `plain_numbers` entry accounts for.
@@ -1967,12 +2006,13 @@ def unaccounted_numbers(data: dict[str, Any],
     dataset; the title, deck and scenes with neither are held against every
     claim and dataset in the story. Dates, list numbers and names with a
     number in them are left alone. Empty for a story with no claims: its
-    author has not asked for numbers to be checked. `failed` maps a scene id
+    author has not asked for numbers to be checked (strict vetting passes
+    require_claims=False and holds it to its data). `failed` maps a scene id
     to wordings the drift check has already failed, so they are not said twice."""
     claims = [c for c in data.get("claims") or []
               if isinstance(c, dict) and isinstance(c.get("value"), (int, float))
               and not isinstance(c.get("value"), bool)]
-    if not claims:
+    if not claims and require_claims:
         return []
     failed = failed or {}
     datasets = data.get("datasets") if isinstance(data.get("datasets"), dict) else {}
@@ -2050,8 +2090,9 @@ def unaccounted_numbers(data: dict[str, Any],
 
 
 def _note_unaccounted_numbers(r: "Dimension", data: dict[str, Any],
-                              failed: Optional[dict[str, list[str]]] = None) -> None:
-    found = unaccounted_numbers(data, failed)
+                              failed: Optional[dict[str, list[str]]] = None,
+                              *, require_claims: bool = True) -> None:
+    found = unaccounted_numbers(data, failed, require_claims=require_claims)
     if not found:
         return
     parts = []
@@ -4157,12 +4198,16 @@ def vet(
     data: str | Path,
     browser: Optional[bool] = True,
     out_dir: Optional[Path] = None,
+    strict: Optional[bool] = None,
 ) -> Report:
     """Vet a bundled story. Returns a typed Report.
 
     browser: True runs the headless-browser checks (needs the [vet] extra and
     Chromium); False skips them; None runs them when a browser is available
     and skips them otherwise. Skipped dimensions are flagged (`Report.skipped`).
+    strict: True fails, instead of noting, any number or change in the text
+    that no claim, data value or `plain_numbers` entry accounts for (#75).
+    None (the default) follows data.json's `meta.vet.strict`.
     """
     html_path = Path(html).resolve()
     data_path = Path(data).resolve()
@@ -4175,7 +4220,7 @@ def vet(
     from .textio import read_text
     data_obj  = json.loads(read_text(data_path))
 
-    fidelity  = check_data_fidelity(html_text, data_obj)
+    fidelity  = check_data_fidelity(html_text, data_obj, strict=strict)
     check_bundle_matches_data(fidelity, html_text, data_obj)
     for issue in check_vizzu_overdraw(data_obj):
         fidelity.fail(issue)

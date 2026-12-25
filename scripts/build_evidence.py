@@ -765,7 +765,10 @@ def run_base(name: str, tmp: Path, browser: bool) -> tuple[set[str], dict[str, A
                                       "scenes": len(story["scenes"]), "claims": len(story["claims"])}
 
 
-def run_case(case: Case, tmp: Path, baseline: set[str], browser: bool) -> dict[str, Any]:
+def run_case(case: Case, tmp: Path, baseline: set[str], browser: bool,
+             strict: bool = False) -> dict[str, Any]:
+    """`strict` builds and vets the copy with strict=True (#75): what the
+    tests use to confirm each case's verdict under --strict."""
     import dstory
     from dstory.bundle import ClaimDriftError
     story, scenes = base(case.base)
@@ -775,14 +778,15 @@ def run_case(case: Case, tmp: Path, baseline: set[str], browser: bool) -> dict[s
            "before": ctx.before, "after": ctx.after, "needs_browser": case.browser}
     project = tmp / case.id
     try:
-        result = dstory.build(ctx.story, project, scenes=ctx.scenes, vet=True, browser=browser)
+        result = dstory.build(ctx.story, project, scenes=ctx.scenes, vet=True, browser=browser,
+                              strict=strict or None)
     except ClaimDriftError as e:
         said = [ln.strip()[2:].strip() for ln in str(e).splitlines() if ln.strip().startswith("- ")]
         return {**out, "verdict": "blocked", "where": "the build refused to write the file",
-                "said": said[:3] or [str(e)]}
+                "said": said[:3] or [str(e)], "strict": "blocked"}
     except Exception as e:                       # schema validation and friends
         return {**out, "verdict": "blocked", "where": "the build refused to write the file",
-                "said": [f"{type(e).__name__}: {str(e).strip()}"[:600]]}
+                "said": [f"{type(e).__name__}: {str(e).strip()}"[:600]], "strict": "blocked"}
     report, bundle = result.report, result.bundle
     if case.after_build:
         case.after_build(project)
@@ -800,11 +804,24 @@ def run_case(case: Case, tmp: Path, baseline: set[str], browser: bool) -> dict[s
                          for i in issues) and case.browser
         return {**out, "verdict": "blocked",
                 "where": "dstory vet failed it" + (", in a real browser" if in_browser else ""),
-                "said": said[:2]}
+                "said": said[:2], "strict": "blocked"}
     if new_notes:
         return {**out, "verdict": "noted", "where": "built, with a note to the author",
-                "said": new_notes[:2]}
-    return {**out, "verdict": "missed", "where": "built and vetted PASS, with no note", "said": []}
+                "said": new_notes[:2], "strict": strict_verdict("noted", new_notes)}
+    return {**out, "verdict": "missed", "where": "built and vetted PASS, with no note", "said": [],
+            "strict": "missed"}
+
+
+def strict_verdict(verdict: str, notes: list[str]) -> str:
+    """The verdict under `dstory vet --strict` (#75): strict fails exactly the
+    notes of the number check (a number nothing accounts for, a change no
+    claim checks, a claim tied to no real scene), so a case noted by one of
+    them is blocked. Blocks and misses stay what they are."""
+    from dstory.vet import STRICT_NOTES
+    # A note reads "Data fidelity: Numbers nothing accounts for: ...".
+    if verdict == "noted" and any(n.split(": ", 1)[-1].startswith(STRICT_NOTES) for n in notes):
+        return "blocked"
+    return verdict
 
 
 def run_all(*, browser: bool, only: Optional[str] = None, tmp: Optional[Path] = None,
@@ -859,7 +876,9 @@ def refresh(with_browser: tuple[str, ...] = ()) -> dict[str, Any]:
             if was is None:
                 raise SystemExit(f"{case.id} needs a browser and has never been run: "
                                  "run the full rebuild once.")
-            cases.append(was)
+            # A chart case recorded before strict verdicts were: its notes say.
+            cases.append({**was, "strict": was.get("strict")
+                          or strict_verdict(was["verdict"], was["said"])})
         elif was and was["verdict"] == r["verdict"] and len(was["said"]) > len(r["said"]):
             cases.append({**r, "said": was["said"]})     # the browser run said more
         else:
@@ -869,10 +888,11 @@ def refresh(with_browser: tuple[str, ...] = ()) -> dict[str, Any]:
             "stories": {**old.get("stories", {}), **new["stories"]}, "cases": cases}
 
 
-def tally(cases: list[dict[str, Any]]) -> dict[str, int]:
+def tally(cases: list[dict[str, Any]], key: str = "verdict") -> dict[str, int]:
+    """Counts of each verdict; key="strict" counts them under --strict."""
     t = {"blocked": 0, "noted": 0, "missed": 0}
     for c in cases:
-        t[c["verdict"]] += 1
+        t[c.get(key) or c["verdict"]] += 1
     return t
 
 
@@ -881,6 +901,7 @@ def tally(cases: list[dict[str, Any]]) -> dict[str, int]:
 def write_page(res: dict[str, Any]) -> None:
     esc = html_mod.escape
     cases, t = res["cases"], tally(res["cases"])
+    ts = tally(cases, "strict")
     n = len(cases)
     chip = {"blocked": "Blocked", "noted": "Noted", "missed": "Missed"}
 
@@ -894,7 +915,10 @@ def write_page(res: dict[str, Any]) -> None:
                 f"<span class='story'>{esc(res['stories'][c['base']]['title'])}</span></td>"
                 f"<td><del>{esc(c['before'])}</del><ins>{esc(c['after'])}</ins></td>"
                 f"<td><span class='chip {c['verdict']}'>{chip[c['verdict']]}</span>"
-                f"<span class='where'>{esc(c['where'])}</span></td><td>{said}</td></tr>")
+                f"<span class='where'>{esc(c['where'])}</span>"
+                + ("<span class='where strict'>blocked with <code>--strict</code></span>"
+                   if c.get("strict") == "blocked" and c["verdict"] != "blocked" else "")
+                + f"</td><td>{said}</td></tr>")
         return "\n".join(out)
 
     sections = []
@@ -979,6 +1003,12 @@ def write_page(res: dict[str, Any]) -> None:
   <p>That is {t['blocked'] + t['noted']} of {n} caught
      ({round(100 * (t['blocked'] + t['noted']) / n)}%). A note is weaker than a block: the story
      still builds, and the author has to read the note.</p>
+  <p id="strict">With <code>dstory vet --strict</code> (or <code>build(strict=True)</code>, or
+     <code>"strict": true</code> in <code>meta.vet</code>), a number or a change in the text that
+     nothing accounts for fails instead of being noted. Then {ts['blocked'] - t['blocked']} of
+     the {t['noted']} noted cases are blocked too: {ts['blocked']} of {n} blocked outright
+     ({round(100 * ts['blocked'] / n)}%), {ts['noted']} noted, {ts['missed']} missed. Every story
+     <code>dstory draft</code> writes passes <code>--strict</code>.</p>
   <p>The misses are listed like everything else. They are what the vetter cannot do yet:</p>
   <ul>{missed_list or "<li>None in this run.</li>"}</ul>
 
