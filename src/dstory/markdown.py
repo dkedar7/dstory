@@ -927,6 +927,10 @@ def _chart(scene: _Scene, sid: str, headline: str, tables: _Tables, source: str
             config["parse"] = "%Y"
         elif xs and all(isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}", v) for v in xs):
             config["parse"] = "%Y-%m"
+        elif xs and not any(isinstance(v, str) and re.match(r"\d{4}-\d{2}-\d{2}", v)
+                            for v in xs):
+            # Not dates at all ("Jan", "Week 1"): labels, drawn in row order (#116).
+            config["parse"] = None
 
     said = ", ".join(f"{_humanize(c)} {_list(v if isinstance(v, list) else [v])}"
                      for c, v in where.items())

@@ -33,16 +33,19 @@ def test_a_year_of_300_stores_drafts_in_seconds():
     d = dstory.draft(df, title="Sales", opener=False)
     took = time.perf_counter() - start
     assert took < 8, f"{took:.1f} s for {len(df):,} rows (it took 12 s before #104)"
-    assert d.story["scenes"][0]["headline"].startswith("Total sales")
+    # Daily rows are compared a whole month at a time, by the average day (#115).
+    assert d.story["scenes"][0]["headline"].startswith("Average daily sales")
 
 
 def test_the_gaps_are_named_as_before():
     # Store 5 has no sales on Jan 1 and store 7 none on Jan 3: the first gap is
-    # named, period by period, and the others are counted.
+    # named, day by day, and the others are counted. Since #115 the days are
+    # compared month by month, so each store's month is the average of the
+    # days it reports, and the gap is said, not left out.
     d = dstory.draft(_sales(drop=[5, 2 * STORES + 7, 2 * STORES + 9]), title="Sales", opener=False)
     gap = next(r for r in d.explain().splitlines() if "(gap)" in r)
-    assert "store 5 has no sales in Jan 1, 2024 (and 2 more gaps)" in gap, gap
-    assert "left out: Jan 1, 2024, Jan 3, 2024" in gap, gap
+    assert "store 5 has no sales on Jan 1, 2024 (and 2 more gaps)" in gap, gap
+    assert "each average is over the days that report" in gap, gap
 
 
 def test_a_typo_repeated_in_many_rows_is_counted_row_by_row():

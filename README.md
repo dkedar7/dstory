@@ -147,7 +147,10 @@ Real exports are messy, and `draft` copes:
   (`(cleaned) sales: read as numbers; 1 non-numeric value dropped ('abc')`),
   rather than aborting the draft.
 - Time columns are recognised from their values: "Jan 2024", "2024 Q1" or
-  "Q1 2024", and evenly spaced years in a column with any name.
+  "Q1 2024", evenly spaced years in a column with any name, and month names
+  on their own ("Jan", "Feb"), kept in the file's order.
+- Daily rows are compared a whole month (or week) at a time, by the average
+  day, never one day against another; `explain()` names any month cut short.
 
 The same thing from Python, with a DataFrame:
 
@@ -837,14 +840,14 @@ is `docs/compare/index.html`.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 486 KB (`--vendor`) |
+| Build time, median of 3 | 19 s | 18 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 487 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-24 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-25 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:

@@ -81,6 +81,7 @@ ORDINARY = [
     "Gas moved from rank 2 to rank 1.",
     "Pre-2008 figures are not comparable.",
     "Sales are up, as page 4 of the report shows.",
+    "The campaign ran Mar 9–15, 2026, and again March 23-29.",
 ]
 
 

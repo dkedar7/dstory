@@ -148,7 +148,7 @@
      "subtitle": "",
      "deck": "",
      "author": "",
-     "published": "2026-12-24",
+     "published": "2026-12-25",
      "theme": "editorial-noir",
      "audience": "general-public",
      "mode": "scroll",
@@ -641,7 +641,7 @@
       "to": "Carbon dioxide per person in China since 2000, and where that leaves it among eight countries."
      },
      "published": {
-      "from": "2026-12-24",
+      "from": "2026-12-25",
       "to": "2026-12-20"
      },
      "theme": {
@@ -685,7 +685,7 @@
    "result": {
     "bundled": true,
     "html": "china-co2-per-person/dist/story.html",
-    "bytes": 475095,
+    "bytes": 476195,
     "self_contained": true,
     "remote": [],
     "vendored": [

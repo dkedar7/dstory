@@ -2125,7 +2125,9 @@ if (document.readyState === "complete") {
 // Dataset rows (long format): { "<x>": "2021", "<series>": "Norway", "<y>": 81.2 }
 // scene.config (all optional):
 //   { "x": "x", "series": "series", "y": "y",
-//     "columns": 4, "parse": null,           // set parse (e.g. "%Y-%m-%d") for date x
+//     "columns": 4, "parse": null,           // set parse (e.g. "%Y-%m-%d") for date x;
+//                                            // without it x is a number, or a label
+//                                            // ("Jan", "Week 1") kept in row order
 //     "highlight": ["Norway"], "format": ",",
 //     "scale": "shared" }                    // "independent": each panel gets its own
 //                                            // y-axis, labelled with its min and max
@@ -2148,11 +2150,15 @@ STORY.register("scene-small-multiples", function draw(mount, data, scene) {
   const parse = fmtParse ? (s => fmtParse(s) ?? iso(s)) : null;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  const raw = (data.datasets?.[scene.dataset] || [])
-    .map(d => ({
-      x: parse ? (typeof d[X] === "string" ? parse(d[X]) : d[X]) : +d[X],
-      series: d[S], y: +d[Y],
-    }))
+  const src = data.datasets?.[scene.dataset] || [];
+  // Without a parse, x is a number; any value that is not one makes every x
+  // a label, placed in the order the rows give (month names, #116).
+  const labels = parse || src.every(d => d[X] == null || (d[X] !== "" && !isNaN(+d[X]))) ? null
+    : [...new Set(src.map(d => d[X]).filter(v => v != null).map(String))];
+  const xOf = v => parse ? (typeof v === "string" ? parse(v) : v)
+    : labels ? (v == null || labels.indexOf(String(v)) < 0 ? null : labels.indexOf(String(v))) : +v;
+  const raw = src
+    .map(d => ({ x: xOf(d[X]), series: d[S], y: +d[Y] }))
     .filter(d => d.x != null && !isNaN(d.y) && d.series != null);
   if (!raw.length) { console.warn("[small-multiples] empty dataset:", scene.dataset); return null; }
 
