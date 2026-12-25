@@ -87,7 +87,10 @@ def build(
                must name a bundled preset (an unknown name raises ValueError
                listing the presets). Pass brand= to use a custom Brand.
         scenes: optional {scene_id: js_source} of custom renderers to write
-                and wire. Vizzu scenes don't need one, and neither does a
+                and wire. A value that is just a recipe's name
+                ({"s1": "line-reveal"}) writes that cookbook recipe with the
+                scene's id filled in; any other single word raises
+                ValueError. Vizzu scenes don't need one, and neither does a
                 scene with a "figure": a matplotlib Figure or Axes, a seaborn
                 grid, a plotnine plot, or the path of an SVG or PNG file. The
                 figure is saved to <path>/figures/ and inlined, restyled to
@@ -146,6 +149,10 @@ def build(
                         "build(story, \"my-story\").")
     from .draft import _maybe_draft  # a pandas DataFrame → dstory.draft() first
     story, scenes = _maybe_draft(story, path, brand=brand, scenes=scenes, vendor=vendor)
+    # {"s1": "line-reveal"} names a recipe: write that recipe. A word that is
+    # no recipe is refused here, before the folder is touched (#108).
+    from .cookbook import scene_source
+    scenes = {sid: scene_source(sid, js) for sid, js in (scenes or {}).items()}
     # A scene's "figure" may be the figure object itself (matplotlib, seaborn,
     # plotnine): save it as SVG now, write it into the project below (#77).
     from .figure import extract_figures, place_figures
@@ -172,7 +179,7 @@ def build(
     (project / "data.json").write_text(
         story_obj.model_dump_json(indent=2, exclude_none=True, by_alias=True), encoding="utf-8"
     )
-    for scene_id, js in (scenes or {}).items():
+    for scene_id, js in scenes.items():
         write_scene(project, scene_id, js)
 
     bundle_result = bundle_project(project, validate=True, vendor=vendor,

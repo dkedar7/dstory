@@ -130,6 +130,14 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`build(scenes={"s1": "line-reveal"})` shipped a blank chart** (#108). The
+  recipe's name was written to the scene file as its JavaScript, and the vet
+  failed it as "line is not defined". A value that is just a recipe's name
+  now writes that recipe with the scene's id filled in. Any other single
+  word is refused before anything is written, with the closest recipe ("Did
+  you mean 'line-reveal'?") and the list. JavaScript sources are written as
+  before, byte for byte. The README's cookbook section shows it.
+
 - **`dstory draft` ranked month names as categories** (#116). A column of
   "Jan", "Feb", "Mar", like the README's own quickstart table, was read as
   four labels: the bars ran Apr to Jan, so a year that rose every month was

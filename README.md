@@ -390,6 +390,18 @@ dstory recipes                                        # list: line-reveal, beesw
 dstory scene my-story scene-growth --from line-reveal # copy one in, wired and ready
 ```
 
+From Python, name the recipe for the scene that uses it:
+
+```python
+dstory.build(story, "my-story", scenes={"scene-growth": "line-reveal"})
+```
+
+A name that is not a recipe is refused with the closest one ("Did you mean
+'line-reveal'?"). To start from a recipe and change it, take its source with
+`dstory.recipe_js("line-reveal", "scene-growth")`, edit it, and pass that
+instead. `dstory.recipe_demo("line-reveal")` gives a scene and rows that
+draw, to copy from.
+
 A recipe is source code dropped into *your* project — edit it freely, it's
 yours. Each documents its dataset columns and `scene.config` options in the
 file header. All are theme-token driven and respect `prefers-reduced-motion`.

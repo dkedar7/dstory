@@ -75,6 +75,32 @@ def recipe_js(name: str, scene_id: str) -> str:
     return _read_recipe_source(name).replace(_SCENE_ID_TOKEN, scene_id)
 
 
+_ONE_WORD = re.compile(r"[A-Za-z][\w-]*")
+
+
+def scene_source(scene_id: str, js: str) -> str:
+    """What build(scenes=...) writes for a scene: its JavaScript as given, or,
+    when the value is just a recipe's name ("line-reveal"), that recipe with
+    the scene's id filled in (#108). Any other single word is refused, with
+    the recipe it is closest to: one word on its own registers no renderer,
+    so it could only ship a blank chart."""
+    if not isinstance(js, str):
+        return js
+    word = js.strip()
+    if not _ONE_WORD.fullmatch(word):
+        return js
+    names = [r.name for r in list_recipes()]
+    if word.lower() in names:
+        return recipe_js(word.lower(), scene_id)
+    import difflib
+    close = difflib.get_close_matches(word.lower(), names, n=1, cutoff=0.6)
+    hint = f" Did you mean {close[0]!r}?" if close else ""
+    raise ValueError(
+        f"scenes={{{scene_id!r}: {word!r}}}: {word!r} is not a recipe, and one word is not "
+        f"a scene's JavaScript.{hint} The recipes are: {', '.join(names)}. Name one, or pass "
+        f"the scene's JavaScript source.")
+
+
 def recipe_header(name: str) -> str:
     """A recipe's own documentation: the comment at the top of its file,
     which gives the dataset rows it draws and every `scene.config` option."""
