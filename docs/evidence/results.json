@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 179.0,
+      "size_kb": 179.9,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 148.3,
+      "size_kb": 148.8,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 197.2,
+      "size_kb": 198.1,
       "scenes": 4,
       "claims": 3
     },
@@ -52,7 +52,7 @@
       "title": "Britain's power, up close",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a focus scene over a matplotlib chart",
-      "size_kb": 205.9,
+      "size_kb": 206.8,
       "scenes": 4,
       "claims": 3
     }

@@ -88,6 +88,21 @@ _WEEKDAY_NAMES = {name: i for i, names in enumerate([
     ("thu", "thur", "thurs", "thursday"), ("fri", "friday"), ("sat", "saturday"),
     ("sun", "sunday")]) for name in names}
 
+# A date written in pieces (#117): the names a piece goes by, and its largest value.
+# A name qualifies when, without the words around it ("month_of_year",
+# "fiscal_quarter", "week_no"), it is only the piece: "days_late" is a measure.
+_DATE_PARTS = {
+    "month": ({"month", "mo", "mon", "mth", "mnth"}, 12),
+    "quarter": ({"quarter", "qtr", "q"}, 4),
+    "day": ({"day", "dom"}, 31),
+    "week": ({"week", "wk", "isoweek"}, 53),
+}
+_PART_WORDS = {"of", "in", "the", "no", "nr", "num", "number", "idx", "index", "year", "month",
+               "fiscal", "fy", "cal", "calendar", "iso"}
+# What a row with a blank category is called in the story (#118).
+NOT_RECORDED = "Not recorded"
+_MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+
 MAX_SLOPE_CATEGORIES = 7      # beyond this, slope-chart labels collide: use range-dots
 MAX_RANGE_CATEGORIES = 15
 MIN_PANELS, MAX_PANELS = 3, 8  # small multiples: one panel per category
@@ -588,7 +603,7 @@ class _Drafter:
                 pass
         # "Jan", "Feb", "Mar": a time axis, even without a year (#116). Ranked
         # as categories they drew a rising year as falling bars.
-        names = as_str.map(_name_key)
+        names = pd.Series(as_str.unique()).map(_name_key)    # each distinct value once
         if names.isin(_MONTH_NAMES).all() and names.map(_MONTH_NAMES).nunique() >= 2:
             return ColumnProfile(name, "temporal", card, "month name")
         # Weekdays are categories, but drawn in the week's order, not ranked.
@@ -613,7 +628,9 @@ class _Drafter:
         pd = self.pd
         df = self.raw.copy()
         df.columns = [str(c) for c in df.columns]
+        df = self._trim_spaces(df)
         df = self._coerce_numeric_text(df)
+        df = self._date_parts(df)
         prof = self._profile(df)
         by_role = lambda role: [p.name for p in prof if p.role == role]  # noqa: E731
         measures, cats, times = by_role("measure"), by_role("categorical"), by_role("temporal")
@@ -646,6 +663,170 @@ class _Drafter:
                     "melted to long with to_long() -> series, value")
             shape += " (several measures on different scales; using the first)"
         return df, prof, f"{shape}, long format"
+
+    def _trim_spaces(self, df):
+        """Column names and text cells without the spaces around them (#120).
+        A file written "year, region, sales" keeps a space in front of every
+        name and value; the page cannot show it, and it put two spaces in the
+        prose. A cell that is only spaces is blank."""
+        pd = self.pd
+        names = [c.strip() for c in df.columns]
+        renamed = [(a, b) for a, b in zip(df.columns, names) if a != b]
+        renamed = renamed if len(set(names)) == len(names) and all(names) else []
+        if renamed:
+            df.columns = names
+        cells = []
+        for c in df.columns:
+            col = df[c]
+            if not (pd.api.types.is_object_dtype(col) or pd.api.types.is_string_dtype(col)):
+                continue
+            seen = col.dropna().unique()
+            fix = {v: (v.strip() or None) for v in seen
+                   if isinstance(v, str) and (v != v.strip() or not v)}
+            if fix:
+                df[c] = col.map(lambda v: fix.get(v, v) if isinstance(v, str) else v)
+                if any(v is not None for v in fix.values()):
+                    cells.append(c)
+        if renamed:
+            shown = next(f"{a!r} is {b!r}" for a, b in renamed)
+            self.cleaning.append(f"(cleaned) spaces around the column names trimmed ({shown})")
+        if cells:
+            self.cleaning.append(f"(cleaned) spaces around the text in {', '.join(cells[:4])}"
+                                 f"{' and more' if len(cells) > 4 else ''} trimmed")
+        return df
+
+    def _date_parts(self, df):
+        """A date written in pieces is one time axis (#117). Beside a year
+        column, a month (1 to 12, or "Jan"), a quarter (1 to 4, or "Q1"), a day
+        of the month or an ISO week number is part of the date: summed as a
+        measure, it made "Total month fell 87%" the story. The pieces become one
+        column, "2022-01" or "2022 Q1", and explain() says so. A month number
+        with no year is a month name (#116). A piece that cannot join a date
+        (a day with no month, one beside a full date column) is left out."""
+        pd = self.pd
+
+        def tokens(c):
+            return set(re.split(r"[^a-z0-9]+", str(c).lower())) - {""}
+
+        def unit_of(c):
+            col = df[c].dropna()
+            if col.nunique() < 2:
+                return None
+            for unit, (names, top) in _DATE_PARTS.items():
+                core = tokens(c) - (_PART_WORDS - names)
+                if not core or not core <= names:
+                    continue
+                if pd.api.types.is_numeric_dtype(col) and not pd.api.types.is_bool_dtype(col):
+                    if bool((col == col.round()).all()) and bool(col.between(1, top).all()):
+                        return unit
+                    continue
+                text = col.astype(str).str.strip()
+                if unit == "month" and text.map(_name_key).isin(_MONTH_NAMES).all():
+                    return unit
+                if unit == "quarter" and text.str.fullmatch(r"[Qq][1-4]").all():
+                    return unit
+            return None
+
+        parts = {}
+        for c in df.columns:
+            unit = unit_of(c)
+            if unit and unit not in parts:
+                parts[unit] = c
+        if not parts:
+            return df
+        prof = {c: self._profile_column(df[c]) for c in df.columns if c not in parts.values()}
+        def one_year(c):                       # "year" is 2024 in every row
+            v = pd.to_numeric(df[c].dropna().astype(str).str.strip(), errors="coerce")
+            return bool(tokens(c) & {"year", "yr", "fy"}) and len(v) > 0 and bool(
+                (v.notna() & v.between(1000, 2200) & (v == v.round())).all())
+
+        years = [c for c, p in prof.items()
+                 if (p.role == "temporal" and p.detail.startswith("year"))
+                 or (p.role == "constant" and one_year(c))]
+        dates = [c for c, p in prof.items() if p.role == "temporal" and not p.detail.startswith("year")]
+
+        def number(c):
+            col = df[c]
+            if pd.api.types.is_numeric_dtype(col):
+                return col.astype("Int64")
+            text = col.astype(str).str.strip()
+            if c == parts.get("month"):
+                return text.map(lambda v: _MONTH_NAMES.get(_name_key(v))).astype("Int64") + 1
+            return pd.to_numeric(text.str[-1], errors="coerce").astype("Int64")   # "Q3" -> 3
+
+        def leave_out(units, why):
+            nonlocal df
+            for u in units:
+                df = df.drop(columns=[parts[u]])
+                self.time_notes.append(f"(left out) {parts[u]}: {why}, not a measure")
+
+        if dates or len(years) > 1:
+            leave_out(list(parts), f"a {'piece of the date in ' + dates[0] if dates else 'date piece'}")
+            return df
+        def as_labels(units):
+            # No year to join: a month number is a month name (#116), and a
+            # week, quarter or day number is a label ("Week 3"), never summed.
+            for unit in units:
+                c = parts[unit]
+                if not pd.api.types.is_numeric_dtype(df[c]):
+                    continue
+                n = number(c)
+                if unit == "month":
+                    df[c] = n.map(lambda m: None if pd.isna(m) else _MONTH_ABBR[int(m) - 1])
+                    self.time_notes.append(f"(note) {c}: month numbers, read as month names "
+                                           "(1 is Jan)")
+                else:
+                    word = {"week": "Week ", "quarter": "Q", "day": "Day "}[unit]
+                    df[c] = n.map(lambda v: None if pd.isna(v) else f"{word}{int(v)}")
+                    self.time_notes.append(f"(note) {c}: {unit} numbers with no "
+                                           f"{'year' if unit != 'day' else 'month'}, read as "
+                                           f"labels ({word}{int(n.dropna().min())}), not a measure")
+
+        if not years:
+            as_labels(list(parts))
+            return df
+
+        Y = years[0]
+        y = pd.to_numeric(df[Y].astype(str).str.strip().str.replace(r"\.0$", "", regex=True),
+                          errors="coerce").astype("Int64")
+        if "month" in parts:
+            m = number(parts["month"])
+            used, unit = ["month"], "month"
+            joined = y.astype(str) + "-" + m.map(lambda v: f"{int(v):02d}" if pd.notna(v) else "")
+            if "day" in parts:
+                d = number(parts["day"])
+                full = pd.to_datetime(joined + "-" + d.map(
+                    lambda v: f"{int(v):02d}" if pd.notna(v) else ""), errors="coerce",
+                    format="%Y-%m-%d")
+                if full.notna().sum() == (y.notna() & m.notna() & d.notna()).sum():
+                    joined, used, unit = full.dt.strftime("%Y-%m-%d"), ["month", "day"], "date"
+            ok = y.notna() & m.notna()
+        elif "quarter" in parts:
+            q = number(parts["quarter"])
+            joined = y.astype(str) + " Q" + q.astype(str)
+            used, unit, ok = ["quarter"], "quarter", y.notna() & q.notna()
+        elif "week" in parts:
+            w = number(parts["week"])
+            when = pd.to_datetime(y.astype(str) + "-W" + w.map(
+                lambda v: f"{int(v):02d}" if pd.notna(v) else "") + "-1",
+                format="%G-W%V-%u", errors="coerce")
+            joined, used, unit, ok = when.dt.strftime("%Y-%m-%d"), ["week"], "week", when.notna()
+        else:
+            as_labels(list(parts))               # a day of the month, and no month
+            return df
+        name = unit if unit not in df.columns or unit in [parts[u] for u in used] else "period"
+        keep = [c for c in df.columns if c not in [Y] + [parts[u] for u in used]]
+        at = list(df.columns).index(Y)
+        out = df[keep].copy()
+        out.insert(min(at, len(keep)), name, joined.where(ok, None).astype(object))
+        pieces = " + ".join([Y] + [parts[u] for u in used])
+        how = {"month": "months", "date": "days", "quarter": "quarters",
+               "week": "ISO weeks (Monday to Sunday)"}[unit]
+        self.time_notes.append(f"(note) {pieces}: read together as one time axis of {how}, "
+                               f"in a column named {name}")
+        df = out
+        leave_out([u for u in parts if u not in used], "a date piece that does not fit")
+        return df
 
     def _coerce_numeric_text(self, df):
         """Text columns that are really numbers ("$1,200", "12%", one typo in
@@ -1670,6 +1851,32 @@ class _Drafter:
                                  "charted as one of them" for c in sorted(named, key=str)]
         return work
 
+    def _name_blank_categories(self, work, cats, M, additive):
+        """Rows with no category are counted, not dropped (#118): grouping by
+        the category left them out of every total in silence, and a file whose
+        total fell 53% was drafted as "Total sales rose 22%". They become their
+        own category, "Not recorded"; when they are the sum of the others (an
+        unlabelled total row), _leave_out_totals takes them out and says so."""
+        pd = self.pd
+        for p in cats:
+            c = p.name
+            blank = work[c].isna()
+            if not blank.any() or blank.all():
+                continue
+            have = set(work.loc[~blank, c].astype(str))
+            label = next(x for x in (NOT_RECORDED, f"{NOT_RECORDED} ({c})", f"({c} blank)")
+                         if x not in have)
+            work = work.copy()
+            work[c] = work[c].astype(object).where(~blank, label)
+            n = int(blank.sum())
+            total = float(work[M].sum())
+            share = (f", {float(work.loc[blank, M].sum()) / total:.0%} of all {M}"
+                     if additive and total > 0 and bool((work[M] >= 0).all()) else "")
+            self.reasons.append(f"(note) {c}: {n} row{'s' if n != 1 else ''} with no {c} "
+                                f"{'are' if n != 1 else 'is'} kept, as {label!r}{share}")
+            p.cardinality = int(work[c].nunique())
+        return work
+
     # ----- rules -----
 
     def _plan(self, df, prof) -> None:
@@ -1707,6 +1914,7 @@ class _Drafter:
         work = df.dropna(subset=[M]).copy()
         work[M] = pd.to_numeric(work[M], errors="coerce")
         work = work.dropna(subset=[M])
+        work = self._name_blank_categories(work, cats, M, additive)
         work = self._leave_out_totals(work, cats, M, T.name if T is not None else None)
         # A rate or percent (4.0 -> 6.0 unemployment) is compared in points:
         # "rose 50%" for 2 points is the percent-of-a-percent headline (#67).

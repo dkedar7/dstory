@@ -2450,3 +2450,113 @@ def test_a_drafted_month_name_story_and_a_weekly_opener_pass_vet(tmp_path):
         res = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
         rep = vet(res.html, data=tmp_path / name / "data.json")
         assert rep.passed, (name, [i for dim in rep.dimensions for i in dim.issues])
+
+
+# ---- #119: whole-number years on a time axis --------------------------------
+# to_records() writes a year column as numbers. line-reveal read 2013 as 2,013
+# ms after 1970 (".013 .014"), "parse": "%Y" did not help, and small-multiples
+# (with a parse) and dot-timeline did the same.
+
+YEARS = list(range(2013, 2020))
+YEAR_SCENES = [
+    {"id": "y-line", "kind": "simple", "dataset": "deaths", "headline": "Road deaths fell",
+     "alt": "Line chart: road deaths fall from 290 to 248.", "source_line": "Test data",
+     "config": {"x": "year", "y": "deaths"}, "annotation": {"x": 2016, "y": 269, "text": "Law"}},
+    {"id": "y-parse", "kind": "simple", "dataset": "deaths", "headline": "Road deaths fell",
+     "alt": "Line chart: road deaths fall from 290 to 248.", "source_line": "Test data",
+     "config": {"x": "year", "y": "deaths", "parse": "%Y"}},
+    {"id": "y-panels", "kind": "simple", "dataset": "cities", "headline": "Every city fell",
+     "alt": "One panel per city.", "source_line": "Test data",
+     "config": {"x": "year", "series": "city", "y": "deaths", "parse": "%Y"}},
+    {"id": "y-dots", "kind": "simple", "dataset": "laws", "headline": "Three laws",
+     "alt": "Timeline of three laws.", "source_line": "Test data",
+     "config": {"x": "year", "label": "law"}},
+]
+YEAR_DATA = {
+    "deaths": [{"year": y, "deaths": 290 - 7 * i} for i, y in enumerate(YEARS)],
+    "cities": [{"year": y, "city": c, "deaths": 90 - 2 * i - 10 * j}
+               for i, y in enumerate(YEARS) for j, c in enumerate(["Leeds", "York", "Hull"])],
+    "laws": [{"year": 2013, "law": "Speed cameras"}, {"year": 2016, "law": "20 mph zones"},
+             {"year": 2019, "law": "Helmet law"}],
+}
+YEAR_JS = {"y-line": recipe_js("line-reveal", "y-line"),
+           "y-parse": recipe_js("line-reveal", "y-parse"),
+           "y-panels": recipe_js("small-multiples", "y-panels"),
+           "y-dots": recipe_js("dot-timeline", "y-dots")}
+
+
+@pytest.fixture(scope="module")
+def year_axis_stories(tmp_path_factory):
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": YEAR_SCENES, "datasets": YEAR_DATA}
+            d = tmp_path_factory.mktemp(f"years-{mode}-{extras}")
+            out[mode, extras] = build(story, d / "p", scenes=YEAR_JS, vendor=True,
+                                      a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_whole_number_years_read_as_years(pw, year_axis_stories, mode, extras, w, h):
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "warning" and errors.append(m.text))
+    page.goto(year_axis_stories[mode, extras].as_uri(), wait_until="load")
+    page.evaluate("document.fonts && document.fonts.ready")
+    where = f"{mode}/{extras}/{w}"
+    for sid in ("y-line", "y-parse", "y-dots"):
+        _show_scene(page, mode, sid)
+        page.wait_for_selector(f"[data-mount='{sid}'] svg .tick", state="attached",
+                               timeout=15000)
+        names = [t[0] for t in page.evaluate(AXIS_TICKS_JS, sid)]
+        assert names and all(n.isdigit() and 2012 <= int(n) <= 2020 for n in names), \
+            (where, sid, names)
+    # The annotation at 2016 sits inside the line's span.
+    cx = page.evaluate("+document.querySelector(\"[data-mount='y-line'] svg circle\")"
+                       ".getAttribute('cx')")
+    xs = page.evaluate("sid => " + X_TICKS + ".map(t => +t.getAttribute('transform')"
+                       ".match(/translate\\(([-\\d.]+)/)[1])", "y-line")
+    assert min(xs) < cx < max(xs), (where, cx, xs)
+    _show_scene(page, mode, "y-panels")
+    page.wait_for_selector("[data-mount='y-panels'] svg path", state="attached", timeout=15000)
+    paths = page.evaluate("[...document.querySelectorAll(\"[data-mount='y-panels'] svg path\")]"
+                          ".map(p => [p.getAttribute('d'), p.getBoundingClientRect().width])")
+    assert len(paths) == 3 and all(d and "NaN" not in d and wd > 40 for d, wd in paths), \
+        (where, paths)
+    page.close()
+    assert not errors, (where, errors)
+
+
+def test_drafted_dates_in_pieces_blank_categories_and_spaced_files_pass_vet(tmp_path):
+    """#117, #118 and #120 end to end: drafted, built and vetted in the browser."""
+    pytest.importorskip("playwright.sync_api")
+    pd = pytest.importorskip("pandas")
+    import io
+
+    from dstory import draft
+    from dstory.vet import browser_available, vet
+    ok, why = browser_available()
+    if not ok:
+        pytest.skip(why)
+    spaced = "year, region, sales\n" + "".join(
+        f"{y}, North, {100 + 5 * i}\n{y}, South, {80 + 5 * i}\n" for i, y in enumerate(range(2020, 2025)))
+    tables = {
+        "pieces": pd.DataFrame([{"store": s, "year": y, "month": m,
+                                 "orders": b + 100 * (y - 2022) + 17 * m}
+                                for s, b in (("North", 1000), ("South", 800))
+                                for y in range(2022, 2025) for m in range(1, 13)]),
+        "blank": pd.DataFrame([{"year": y, "region": r, "sales": v}
+                               for i, y in enumerate(range(2020, 2025))
+                               for r, v in (("North", 100 + 5 * i), ("South", 80 + 5 * i),
+                                            (None, 500 - 100 * i))]),
+        "spaced": pd.read_csv(io.StringIO(spaced)),
+    }
+    for name, df in tables.items():
+        d = draft(df, title=name)
+        res = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
+        rep = vet(res.html, data=tmp_path / name / "data.json", strict=True)
+        assert rep.passed, (name, [i for dim in rep.dimensions for i in dim.issues])

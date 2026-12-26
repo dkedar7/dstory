@@ -3337,7 +3337,8 @@ DATA_TABLE_AUDIT_JS = r"""
       if (body.length !== Math.min(rows.length, api.MAX_ROWS))
         issues.push(`${s.id}: table shows ${body.length} rows, expected ${Math.min(rows.length, api.MAX_ROWS)}.`);
       const head = Array.from(t.tHead?.rows[0]?.cells || []).map(c => norm(c.textContent));
-      if (head.join('|') !== cols.join('|'))
+      // The page cannot show the spaces around a name (#120).
+      if (head.join('|') !== cols.map(norm).join('|'))
         issues.push(`${s.id}: table columns ${JSON.stringify(head)} differ from ${JSON.stringify(cols)}.`);
       const check = (i) => {
         const cells = Array.from(body[i]?.cells || []).map(c => norm(c.textContent));
