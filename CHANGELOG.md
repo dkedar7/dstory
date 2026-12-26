@@ -29,9 +29,21 @@ All notable changes to `dstory` are documented here. This project adheres to
     among 32). The line-reveal and bar-steps demos now carry claims, so their
     "tripled" and "fell 38%" are checked, and the gallery shows them as
     receipts.
-  - The vetter benchmark records each case's verdict under `--strict`: 9 of
-    the 19 noted cases are blocked, 61 of 74 in all (82%, against 52 without
-    it). A test builds those 9 with `strict=True` to confirm it.
+  - The vetter benchmark records each case's verdict under `--strict`: 12 of
+    the 23 noted cases are blocked, 71 of 85 in all (84%, against 59 without
+    it). A test builds those 12 with `strict=True` to confirm it.
+
+- **The vetter benchmark keeps every wording that once got past it** (#75,
+  milestone 3). A new table, "Wordings that got past the vetter once", has 11
+  cases from the bug reports #70 to #73 and the limits #75 named:
+  "plummeted" and "surged", a signed "+41%", "a doubling", "500% of its 2000
+  level", "grew to five times its level", "five times what it was", claims
+  registered with no scene, a wrong year inside the data's range, a wrong
+  level with no change word, and a figure from nowhere that looks like a year
+  ("1500 coal plants"). Seven are blocked and four noted, three of which
+  `--strict` blocks; none is missed. The wrong year is noted only because the
+  claim's text no longer appears on the page. The benchmark has 85 cases: 59 blocked,
+  23 noted, 3 missed, so 82 caught (96%).
 
 - **No page in the docs can fall behind the package** (#74, milestone 4).
   `tests/test_docs_fresh.py` checks every bundled story under `docs/`: it

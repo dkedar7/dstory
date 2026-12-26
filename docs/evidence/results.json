@@ -552,6 +552,173 @@
       "strict": "blocked"
     },
     {
+      "id": "strong-verb-flip",
+      "group": "reported",
+      "base": "life",
+      "error": "A flipped direction, with a strong verb: \"plummeted\" (#70)",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country",
+      "after": "Japan plummeted 25% between 1960 and 2023, the biggest percentage change of any country",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"plummeted 25%\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "strong-verb-size",
+      "group": "reported",
+      "base": "china",
+      "error": "A wrong size, with a strong verb: \"surged\" (#70)",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2003, when it surged 71% from 2002.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"surged 71%\", but its claim(s) 'c-trend', 'c-trend-step' change by +200.3%, +17.2%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "signed-percent",
+      "group": "reported",
+      "base": "life",
+      "error": "A wrong signed percent: \"+41%\" (#70)",
+      "before": "United States changed least in percentage terms: it rose 14%.",
+      "after": "United States changed least in percentage terms: +41%.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-shift' says \"+41%\", but its claim(s) 'c-shift', 'c-shift-least' change by +25.1%, +13.6%. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "doubling",
+      "group": "reported",
+      "base": "china",
+      "error": "A false multiple as a noun: \"a doubling\" (#70)",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "A doubling of tonnes per person between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"doubling\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "claims-without-scene",
+      "group": "reported",
+      "base": "china",
+      "error": "Claims registered with no scene, then the headline is edited (#71)",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person quintupled between 2000 and 2023",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-trend' (\"Tonnes per person tripled between 2000 and 2023\") is not in any reader-facing text; the story may say something else. Check the headline and commentary.",
+        "Data fidelity: Changes no claim checks: scene 'scene-trend' says \"quintupled\" and \"rose 17%\", but no claim is tied to it, so the data never checks them. Register a claim with scene='scene-trend' (compute_claim(..., scene='scene-trend')) for each change it states."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "percent-of-level",
+      "group": "reported",
+      "base": "china",
+      "error": "A false multiple as a percent of an earlier level (#72)",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person is now 500% of its 2000 level",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"500% of its 2000 level\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "grew-to-times",
+      "group": "reported",
+      "base": "china",
+      "error": "A false multiple: \"grew to five times its level\" (#72)",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person grew to five times its 2000 level",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"five times its 2000 level\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "times-what-it-was",
+      "group": "reported",
+      "base": "china",
+      "error": "A false multiple: \"five times what it was\" (#72)",
+      "before": "Tonnes per person tripled between 2000 and 2023",
+      "after": "Tonnes per person is five times what it was in 2000",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Scene 'scene-trend' says \"five times what it was\", but its claim(s) 'c-trend', 'c-trend-step' have ratio 3.00, 1.17. The prose has drifted from the data: fix the text, or the claim (register one for every change the scene states)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "wrong-year-inside-range",
+      "group": "reported",
+      "base": "china",
+      "error": "A wrong year that is inside the data's range (#75)",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2005, when it rose 17% from 2002.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-trend-step' (\"The sharpest move came in 2003, when it rose 17% from 2002.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
+      ],
+      "strict": "noted"
+    },
+    {
+      "id": "bare-wrong-level",
+      "group": "reported",
+      "base": "life",
+      "error": "A wrong level in the headline, with no change word (#75)",
+      "before": "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country",
+      "after": "Japan rose 25% between 1960 and 2023, to 94 years, the biggest percentage change of any country",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Claim 'c-shift' (\"Japan rose 25% between 1960 and 2023, the biggest percentage change of any country\") is not in any reader-facing text; the story may say something else. Check the headline and commentary.",
+        "Data fidelity: Numbers nothing accounts for: scene 'scene-shift' says \"94\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "year-like-count",
+      "group": "reported",
+      "base": "china",
+      "error": "A figure from nowhere that looks like a year: \"1500 coal plants\" (#75)",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2003, when it rose 17% from 2002. Some 1500 coal plants opened in those years.",
+      "needs_browser": false,
+      "verdict": "noted",
+      "where": "built, with a note to the author",
+      "said": [
+        "Data fidelity: Numbers nothing accounts for: scene 'scene-trend' says \"Some 1500\". No claim tied to that text and no value in its data gives it, so nothing checked it. Fix the text; or register a claim on the scene that states the number (compute_claim(..., scene=\"<scene id>\")); or, when a number is not a statistic, list it in the scene's \"plain_numbers\" (meta.vet.plain_numbers for the whole story)."
+      ],
+      "strict": "blocked"
+    },
+    {
       "id": "data-row-edited",
       "group": "data",
       "base": "electricity",

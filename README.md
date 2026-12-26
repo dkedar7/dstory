@@ -833,7 +833,10 @@ held to its data: each number in it must be a value there, or listed in
 Everything `dstory draft` writes passes `--strict`: a drafted scene that said a
 number nothing accounts for would be dropped, as a drafted claim that fails is.
 So does every story in the docs. On the [vetter benchmark](https://dkedar7.github.io/dstory/evidence/#strict),
-strict turns 9 of the 19 planted errors that are noted into blocks.
+strict turns 12 of the 23 planted errors that are noted into blocks. The
+benchmark also keeps every wording that once got past the vetter ("plummeted",
+"+41%", "grew to five times its level", claims with no scene), so none can
+come back unseen.
 
 ### Receipts: click a number, see where it comes from
 
