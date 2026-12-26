@@ -109,14 +109,15 @@ def test_a_long_budget_table_is_told_over_the_year():
     assert any(t.startswith("Groceries rose 27.5% between Jan and Dec") for t in texts)
 
 
-def test_beside_a_year_column_month_names_stay_categories():
-    # Year by month is compared year on year, as before.
+def test_beside_a_year_column_month_names_join_it():
+    # Year and month are one date (#117): summed by year, a year with fewer
+    # months in the file read as a fall.
     df = pd.DataFrame([{"year": y, "month": m, "sales": 100 + 3 * i + 40 * (y - 2023)}
                        for y in (2023, 2024) for i, m in enumerate(MONTHS)])
     d = draft(df, title="YM")
-    month = next(p for p in d.profile if p.name == "month")
-    assert month.role == "categorical"
-    assert _claim(d, "c-shift")["text"].startswith("Jan rose 40% between 2023 and 2024")
+    assert [p.name for p in d.profile if p.role == "temporal"] == ["month"]
+    assert "year" not in {p.name for p in d.profile}
+    assert _claim(d, "c-trend")["text"] == "Sales rose 73% between Jan 2023 and Dec 2024"
 
 
 def test_names_that_are_not_months_stay_categories():

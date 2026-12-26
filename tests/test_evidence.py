@@ -71,6 +71,16 @@ def test_the_catch_rate_does_not_fall():
     assert t["blocked"] + t["noted"] >= len(be.CASES) - len(KNOWN_MISSES)
 
 
+def test_the_wordings_that_once_got_past_stay_caught():
+    """#75, milestone 3: every wording from the bug reports #70 to #73, and
+    the limits #75 named, is a case; none may become a miss."""
+    reported = [c for c in COMMITTED["cases"] if c["group"] == "reported"]
+    assert len(reported) >= 11
+    assert not [c["id"] for c in reported if c["verdict"] == "missed"]
+    for n in ("#70", "#71", "#72", "#75"):
+        assert any(n in c["error"] for c in reported), n
+
+
 def test_the_data_is_small_public_and_credited():
     for b in be.BASES.values():
         f = be.DATA / b["csv"]

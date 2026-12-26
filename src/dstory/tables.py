@@ -155,7 +155,10 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
         if len(head) == 1 << 16:                 # the last line may be cut short
             text = text.rsplit("\n", 1)[0]
         sep = sniff_separator(text)
-    df = pd.read_csv(path, sep=sep, encoding=encoding)
+    # "year, region, sales": the space after each separator is not part of
+    # the name or the value (#120).
+    df = pd.read_csv(path, sep=sep, encoding=encoding, skipinitialspace=True)
+    df.columns = [c.strip() if isinstance(c, str) else c for c in df.columns]
     if not isinstance(df.index, pd.RangeIndex):
         raise ValueError(
             f"the rows have more fields than the header line, which has {len(df.columns)}. "
@@ -179,7 +182,8 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
 
     # The file writes numbers with a decimal comma. Read it again as text: the
     # columns pandas already made numbers of have lost what they looked like.
-    raw = pd.read_csv(path, sep=sep, dtype=str, encoding=encoding)
+    raw = pd.read_csv(path, sep=sep, dtype=str, encoding=encoding, skipinitialspace=True)
+    raw.columns = df.columns
     for col in comma:
         df[col] = pd.to_numeric(
             raw[col].map(lambda v: v if pd.isna(v) else from_decimal_comma(v.strip())),

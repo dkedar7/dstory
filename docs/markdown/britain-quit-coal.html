@@ -2735,7 +2735,8 @@ if (document.readyState === "complete") {
 // kind: simple
 // summary: A line chart that draws itself in, with direct end-labeling and an optional annotation.
 //
-// Dataset rows: { "<x>": "2024-01-15", "<y>": 1234 }   (x parses as %Y-%m-%d by default)
+// Dataset rows: { "<x>": "2024-01-15", "<y>": 1234 }   (x parses as %Y-%m-%d by default;
+// a whole-number year such as 2024 is read as that year)
 // scene.config (all optional):
 //   { "x": "date", "y": "value", "parse": "%Y-%m-%d", "format": ",.2f" }
 // "parse": null says x is not a date: numbers go on a linear scale, and
@@ -2757,12 +2758,18 @@ STORY.register("scene-coal-made-of-britain-s", function draw(mount, data, scene)
   const iso = s => /^\d{4}-\d\d-\d\dT/.test(s) ? (isoT(s) ?? d3.isoParse(s)) : null;
   const fmtParse = d3.utcParse(FMT);
   const parse = s => fmtParse(s) ?? iso(s);
+  // A number goes through "parse" as text ("%Y" reads 2013); failing that, a
+  // whole number from 1000 to 2999 is a year, as to_records() writes a year
+  // column, never 2,013 ms after 1970 (#119). Other numbers stay milliseconds.
+  const yearOf = v => Number.isInteger(v) && v >= 1000 && v <= 2999 ? new Date(Date.UTC(v, 0, 1)) : null;
+  const when = v => typeof v === "string" ? parse(v)
+    : typeof v === "number" ? (parse(String(v)) ?? yearOf(v) ?? v) : v;
   const src = data.datasets?.[scene.dataset] || [];
   // "time", "number" or "label": what x is. Labels keep the rows' order.
   const KIND = cfg.parse !== null ? "time"
     : src.every(d => d[X] == null || (d[X] !== "" && !isNaN(+d[X]))) ? "number" : "label";
   const labels = KIND === "label" ? [...new Set(src.map(d => d[X]).filter(v => v != null).map(String))] : [];
-  const xOf = v => v == null ? null : KIND === "time" ? (typeof v === "string" ? parse(v) : v)
+  const xOf = v => v == null ? null : KIND === "time" ? when(v)
     : KIND === "number" ? +v : (labels.indexOf(String(v)) >= 0 ? labels.indexOf(String(v)) : null);
   let fmt = cfg.format ? d3.format(cfg.format) : null;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2902,6 +2909,12 @@ STORY.register("scene-wind-took-most-of-its", function draw(mount, data, scene) 
   const iso = s => /^\d{4}-\d\d-\d\dT/.test(s) ? (isoT(s) ?? d3.isoParse(s)) : null;
   const fmtParse = cfg.parse ? d3.utcParse(cfg.parse) : null;
   const parse = fmtParse ? (s => fmtParse(s) ?? iso(s)) : null;
+  // A number goes through "parse" as text ("%Y" reads 2013); failing that, a
+  // whole number from 1000 to 2999 is a year, as to_records() writes a year
+  // column, never 2,013 ms after 1970 (#119). Other numbers stay milliseconds.
+  const yearOf = v => Number.isInteger(v) && v >= 1000 && v <= 2999 ? new Date(Date.UTC(v, 0, 1)) : null;
+  const when = v => typeof v === "string" ? parse(v)
+    : typeof v === "number" ? (parse(String(v)) ?? yearOf(v) ?? v) : v;
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const src = data.datasets?.[scene.dataset] || [];
@@ -2909,7 +2922,7 @@ STORY.register("scene-wind-took-most-of-its", function draw(mount, data, scene) 
   // a label, placed in the order the rows give (month names, #116).
   const labels = parse || src.every(d => d[X] == null || (d[X] !== "" && !isNaN(+d[X]))) ? null
     : [...new Set(src.map(d => d[X]).filter(v => v != null).map(String))];
-  const xOf = v => parse ? (typeof v === "string" ? parse(v) : v)
+  const xOf = v => parse ? (v == null ? null : when(v))
     : labels ? (v == null || labels.indexOf(String(v)) < 0 ? null : labels.indexOf(String(v))) : +v;
   const raw = src
     .map(d => ({ x: xOf(d[X]), series: d[S], y: +d[Y] }))

@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 179.0,
-      "draft_seconds": 0.4,
-      "vet_seconds": 12.7,
+      "size_kb": 179.9,
+      "draft_seconds": 0.5,
+      "vet_seconds": 13.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -86,9 +86,9 @@
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 149.5,
-      "draft_seconds": 0.2,
-      "vet_seconds": 10.5,
+      "size_kb": 150.0,
+      "draft_seconds": 0.5,
+      "vet_seconds": 14.8,
       "vet": [
         {
           "name": "Renders correctly",
@@ -150,9 +150,9 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 162.4,
-      "draft_seconds": 0.6,
-      "vet_seconds": 16.8,
+      "size_kb": 163.3,
+      "draft_seconds": 2.0,
+      "vet_seconds": 20.1,
       "vet": [
         {
           "name": "Renders correctly",
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 177.9,
-      "draft_seconds": 0.4,
-      "vet_seconds": 11.0,
+      "size_kb": 178.8,
+      "draft_seconds": 0.6,
+      "vet_seconds": 12.6,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,9 +328,9 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 431.4,
-      "draft_seconds": 0.8,
-      "vet_seconds": 16.1,
+      "size_kb": 431.9,
+      "draft_seconds": 1.2,
+      "vet_seconds": 17.4,
       "vet": [
         {
           "name": "Renders correctly",

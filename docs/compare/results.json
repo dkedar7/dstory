@@ -14,17 +14,17 @@
       "claims": 3
     },
     "build_seconds": [
-      17.6,
-      17.6,
-      17.9
+      18.1,
+      20.1,
+      18.0
     ],
-    "build_median": 17.6,
+    "build_median": 18.1,
     "file": "dstory/britain-quit-coal.html",
-    "bytes": 499156,
-    "sha256": "fa03665bf0aa4ed40b2ef725e5bcde458dc37cdc6a553fa7900cab413e794891",
+    "bytes": 500105,
+    "sha256": "1969ade9252a1824663135f21723187a32238ec13c8bc22e80b1fd7b080cbf0f",
     "default": {
       "files": 1,
-      "bytes": 183286,
+      "bytes": 184235,
       "alone": {
         "sentences": 3,
         "charts": 0,
@@ -135,7 +135,7 @@
     ]
   },
   "axe": "4.14.1",
-  "built": "2026-12-25",
+  "built": "2026-12-26",
   "machine": "Windows, Python 3.10",
   "closeread": {
     "tool": "Closeread",

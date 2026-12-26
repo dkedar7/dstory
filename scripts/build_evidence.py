@@ -87,6 +87,10 @@ GROUPS = [
     ("prose", "A number in the prose is wrong",
      "Someone edits a headline or a sentence in data.json. The data and the registered "
      "claims are untouched."),
+    ("reported", "Wordings that got past the vetter once",
+     "Each of these passed dstory vet with no word when a bug report found it (#70 to #73), "
+     "or is a limit the closed-world number check (#75) names. They stay here so none can "
+     "come back unseen."),
     ("data", "The data changed after the prose was written",
      "A refreshed export, a corrected row, a value fixed by hand. The prose still says "
      "what it said."),
@@ -259,6 +263,43 @@ def c_claim_scene_typo(ctx):
         if c.get("scene") == "scene-trend":
             c["scene"] = "scene-trned"
     ctx.edit_prose("scene-trend", "tripled", "quintupled")
+
+
+# Wordings from bug reports (#70 to #73) and the limits #75 names (#75, milestone 3).
+def c_plummeted(ctx): ctx.edit_prose("scene-shift", "Japan rose 25%", "Japan plummeted 25%")
+def c_surged(ctx):    ctx.edit_prose("scene-trend", "rose 17% from 2002", "surged 71% from 2002")
+def c_signed(ctx):    ctx.edit_prose("scene-shift", "it rose 14%", "+41%")
+def c_doubling(ctx):  ctx.edit_prose("scene-trend", "Tonnes per person tripled",
+                                     "A doubling of tonnes per person")
+def c_pct_of(ctx):    ctx.edit_prose("scene-trend", "tripled between 2000 and 2023",
+                                     "is now 500% of its 2000 level")
+def c_grew_to(ctx):   ctx.edit_prose("scene-trend", "tripled between 2000 and 2023",
+                                     "grew to five times its 2000 level")
+def c_what_it_was(ctx): ctx.edit_prose("scene-trend", "tripled between 2000 and 2023",
+                                       "is five times what it was in 2000")
+
+
+def c_no_scene(ctx):
+    # README's first compute_claim example has no scene=: nothing ties the
+    # claims to the headline they state (#71). Then the headline is edited.
+    # Each claim still names its dataset, as compute_claim(dataset=...) writes.
+    for c in ctx.story["claims"]:
+        sid = c.pop("scene", None)
+        if sid and isinstance(c.get("from"), dict):
+            c["from"].setdefault("dataset", ctx.scene(sid)["dataset"])
+    ctx.edit_prose("scene-trend", "tripled", "quintupled")
+
+
+def c_year_inside(ctx): ctx.edit_prose("scene-trend", "came in 2003", "came in 2005")
+def c_bare_level(ctx):  ctx.edit_prose("scene-shift", "between 1960 and 2023,",
+                                       "between 1960 and 2023, to 94 years,")
+
+
+def c_year_like(ctx):
+    s = ctx.scene("scene-trend")
+    add = " Some 1500 coal plants opened in those years."
+    ctx.show(s["commentary"], s["commentary"] + add)
+    s["commentary"] += add
 
 
 def c_row(ctx):       _set_row(ctx, "shift", {"source": "Coal"}, "end", 7.0)
@@ -636,6 +677,28 @@ CASES: list[Case] = [
     Case("wrong-stretch", "prose", "china", "A stretch of time longer than the data", c_stretch),
     Case("wrong-decimal-comma", "prose", "china",
          "A wrong level in a German story, written with a decimal comma", c_decimal_comma),
+    # --- wordings that got past the vetter once (#75, milestone 3)
+    Case("strong-verb-flip", "reported", "life",
+         "A flipped direction, with a strong verb: \"plummeted\" (#70)", c_plummeted),
+    Case("strong-verb-size", "reported", "china",
+         "A wrong size, with a strong verb: \"surged\" (#70)", c_surged),
+    Case("signed-percent", "reported", "life", "A wrong signed percent: \"+41%\" (#70)", c_signed),
+    Case("doubling", "reported", "china", "A false multiple as a noun: \"a doubling\" (#70)",
+         c_doubling),
+    Case("claims-without-scene", "reported", "china",
+         "Claims registered with no scene, then the headline is edited (#71)", c_no_scene),
+    Case("percent-of-level", "reported", "china",
+         "A false multiple as a percent of an earlier level (#72)", c_pct_of),
+    Case("grew-to-times", "reported", "china",
+         "A false multiple: \"grew to five times its level\" (#72)", c_grew_to),
+    Case("times-what-it-was", "reported", "china",
+         "A false multiple: \"five times what it was\" (#72)", c_what_it_was),
+    Case("wrong-year-inside-range", "reported", "china",
+         "A wrong year that is inside the data's range (#75)", c_year_inside),
+    Case("bare-wrong-level", "reported", "life",
+         "A wrong level in the headline, with no change word (#75)", c_bare_level),
+    Case("year-like-count", "reported", "china",
+         "A figure from nowhere that looks like a year: \"1500 coal plants\" (#75)", c_year_like),
     # --- the data changed under the prose
     Case("data-row-edited", "data", "electricity", "One data value changed", c_row),
     Case("superlative-broken", "data", "life", "A data change makes \"the biggest\" false", c_rank),

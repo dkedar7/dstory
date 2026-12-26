@@ -29,9 +29,21 @@ All notable changes to `dstory` are documented here. This project adheres to
     among 32). The line-reveal and bar-steps demos now carry claims, so their
     "tripled" and "fell 38%" are checked, and the gallery shows them as
     receipts.
-  - The vetter benchmark records each case's verdict under `--strict`: 9 of
-    the 19 noted cases are blocked, 61 of 74 in all (82%, against 52 without
-    it). A test builds those 9 with `strict=True` to confirm it.
+  - The vetter benchmark records each case's verdict under `--strict`: 12 of
+    the 23 noted cases are blocked, 71 of 85 in all (84%, against 59 without
+    it). A test builds those 12 with `strict=True` to confirm it.
+
+- **The vetter benchmark keeps every wording that once got past it** (#75,
+  milestone 3). A new table, "Wordings that got past the vetter once", has 11
+  cases from the bug reports #70 to #73 and the limits #75 named:
+  "plummeted" and "surged", a signed "+41%", "a doubling", "500% of its 2000
+  level", "grew to five times its level", "five times what it was", claims
+  registered with no scene, a wrong year inside the data's range, a wrong
+  level with no change word, and a figure from nowhere that looks like a year
+  ("1500 coal plants"). Seven are blocked and four noted, three of which
+  `--strict` blocks; none is missed. The wrong year is noted only because the
+  claim's text no longer appears on the page. The benchmark has 85 cases: 59 blocked,
+  23 noted, 3 missed, so 82 caught (96%).
 
 - **No page in the docs can fall behind the package** (#74, milestone 4).
   `tests/test_docs_fresh.py` checks every bundled story under `docs/`: it
@@ -130,6 +142,46 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **`dstory draft` took a month number for the measure** (#117). With
+  `store, year, month, orders`, the month (1 to 12) was the first numeric
+  column, so the story was "Total month held steady" and orders were left
+  out. On WHO's monthly measles counts it said "Total month fell 87%". A
+  date written in pieces is now one time axis: a year with a month (1 to 12,
+  or "Jan"), a quarter (1 to 4, or "Q1"), a month and a day, or an ISO week
+  becomes "Jan 2022", "Q1 2022", a day or a week, and `explain()` says so.
+  The same file now drafts "Total orders rose 53% between Jan 2022 and Dec
+  2025". A month number with no year is a month name; a week, quarter or day
+  number with nothing to join is a label ("Week 3"), never a measure; and one
+  beside a full date column is left out and named. A name counts only when
+  it is just the piece ("fiscal_quarter", "month_of_year", "qtr"), so
+  `days_late` or `months` stays a measure.
+
+- **`dstory draft` dropped rows with a blank category in silence** (#118).
+  Grouping by region left out every row with no region, and nothing said so:
+  a file whose total fell 53% was drafted as "Total sales rose 22%", and NYC's
+  crashes by borough, where the borough is often not recorded, rose 2.9%
+  instead of falling 18%. Those rows are now their own category, "Not
+  recorded", and `explain()` gives their count and share. When they add up
+  the others (a total row with no label), they are left out as a total row,
+  and `explain()` says that instead.
+
+- **A CSV with a space after each comma could not be drafted** (#120).
+  `year, region, sales` kept the spaces in its column names, and dstory's
+  own vetter blocked the draft: `table columns ["year","region","sales"]
+  differ from ["year"," region"," sales"]`. The text also had doubled spaces
+  ("In 2024,  North"). Files are now read without the space after each
+  separator, and `draft()` trims the spaces around column names and text
+  cells of a DataFrame, saying so in `explain()`. The vetter compares a Data
+  panel's column names without the spaces a page cannot show.
+
+- **`line-reveal` read whole-number years as milliseconds** (#119). With
+  `{"year": 2013}`, as `to_records()` writes a year column, the axis read
+  ".013 .014 .015", and `"parse": "%Y"` changed nothing because it only read
+  text. A number now goes through `parse` as text, and failing that a whole
+  number from 1000 to 2999 is a year. `small-multiples` (with a `parse`) and
+  `dot-timeline` had the same fault and read years the same way. Other
+  numbers are read as before.
+
 - **`build(scenes={"s1": "line-reveal"})` shipped a blank chart** (#108). The
   recipe's name was written to the scene file as its JavaScript, and the vet
   failed it as "line is not defined". A value that is just a recipe's name
@@ -147,7 +199,7 @@ All notable changes to `dstory` are documented here. This project adheres to
   compares Churn. The months keep the file's order when it runs once round
   the year, so a fiscal year from April stays April to March; otherwise they
   go January to December, and `explain()` says which. Beside a year column
-  they stay categories, compared year on year as before. Weekday names stay
+  they join it as one time axis (#117). Weekday names stay
   categories, but their bars keep the week's order instead of being ranked;
   the text still names the busiest day. A time column with too few periods
   for a line is drawn in time order too.

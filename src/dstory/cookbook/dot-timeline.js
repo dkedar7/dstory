@@ -24,12 +24,18 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const iso = s => /^\d{4}-\d\d-\d\dT/.test(s) ? (isoT(s) ?? d3.isoParse(s)) : null;
   const fmtParse = d3.utcParse(FMT);
   const parse = s => fmtParse(s) ?? iso(s);
+  // A number goes through "parse" as text ("%Y" reads 2013); failing that, a
+  // whole number from 1000 to 2999 is a year, as to_records() writes a year
+  // column, never 2,013 ms after 1970 (#119). Other numbers stay milliseconds.
+  const yearOf = v => Number.isInteger(v) && v >= 1000 && v <= 2999 ? new Date(Date.UTC(v, 0, 1)) : null;
+  const when = v => typeof v === "string" ? parse(v)
+    : typeof v === "number" ? (parse(String(v)) ?? yearOf(v) ?? v) : v;
   const highlight = new Set(cfg.highlight || []);
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const src = data.datasets?.[scene.dataset] || [];
   const rows = src
-    .map(d => ({ x: typeof d[X] === "string" ? parse(d[X]) : d[X], label: d[L] }))
+    .map(d => ({ x: d[X] == null ? null : when(d[X]), label: d[L] }))
     .filter(d => d.x != null && d.label != null)
     .sort((a, b) => a.x - b.x);
   if (!rows.length) {

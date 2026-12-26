@@ -146,9 +146,16 @@ Real exports are messy, and `draft` copes:
 - A stray typo or blank cell is dropped and named in `explain()`
   (`(cleaned) sales: read as numbers; 1 non-numeric value dropped ('abc')`),
   rather than aborting the draft.
+- Spaces after the commas (`year, region, sales`) are dropped from names and
+  values.
 - Time columns are recognised from their values: "Jan 2024", "2024 Q1" or
   "Q1 2024", evenly spaced years in a column with any name, and month names
   on their own ("Jan", "Feb"), kept in the file's order.
+- A date in pieces is one time axis: `year` with `month` (1 to 12 or "Jan"),
+  `quarter` (1 to 4 or "Q1"), `month` and `day`, or `week` (ISO weeks), never
+  "Total month" as the measure.
+- Rows with a blank category stay in the totals, as "Not recorded", and
+  `explain()` says how many there are and what share of the total they hold.
 - Daily rows are compared a whole month (or week) at a time, by the average
   day, never one day against another; `explain()` names any month cut short.
 
@@ -826,7 +833,10 @@ held to its data: each number in it must be a value there, or listed in
 Everything `dstory draft` writes passes `--strict`: a drafted scene that said a
 number nothing accounts for would be dropped, as a drafted claim that fails is.
 So does every story in the docs. On the [vetter benchmark](https://dkedar7.github.io/dstory/evidence/#strict),
-strict turns 9 of the 19 planted errors that are noted into blocks.
+strict turns 12 of the 23 planted errors that are noted into blocks. The
+benchmark also keeps every wording that once got past the vetter ("plummeted",
+"+41%", "grew to five times its level", claims with no scene), so none can
+come back unseen.
 
 ### Receipts: click a number, see where it comes from
 
@@ -887,13 +897,13 @@ is `docs/compare/index.html`.
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
 | Build time, median of 3 | 19 s | 18 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 487 KB (`--vendor`) |
+| As one file | 1,490 KB (`embed-resources: true`) | 488 KB (`--vendor`) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-25 by `scripts/build_compare.py`. The Closeread document
+Measured on 2026-12-26 by `scripts/build_compare.py`. The Closeread document
 was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:
