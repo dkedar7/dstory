@@ -425,6 +425,33 @@ def c_proof_list(ctx):
                   '"details.receipts-index")?.remove(), 300);')
 
 
+def c_no_scenes(ctx):
+    # What `dstory draft` wrote for hourly data before #129, and the vetter
+    # passed (#130): a title and a sources list.
+    n = len(ctx.story["scenes"])
+    ctx.show("the story's scene and its chart" if n == 1 else f"the story's {n} scenes and charts",
+             "every scene removed: a title and a sources list")
+    ctx.story["scenes"], ctx.story["claims"] = [], []
+
+
+def _vendor_failed(project: Path) -> None:
+    """The file `--vendor` writes when the CDN refuses every download: it is
+    marked as built to work offline, and its chart libraries are still CDN
+    links (#131). Simulated from the ordinary build, which loads them from
+    the CDN, so the case needs no network and no failing CDN."""
+    from dstory.bundle import VENDOR_MARKER
+    out = project / "dist" / "story.html"
+    html = out.read_text(encoding="utf-8")
+    assert 'src="https://cdn.jsdelivr.net/npm/d3@7"' in html and VENDOR_MARKER not in html
+    out.write_text(html.replace("<head>", "<head>\n  " + VENDOR_MARKER, 1), encoding="utf-8",
+                   newline="\n")
+
+
+def c_vendor_failed(ctx):
+    ctx.show("built with --vendor: d3 and scrollama inside the file, so it opens offline",
+             "the same build with the CDN refusing downloads: both left as CDN links")
+
+
 def c_overlap(ctx):
     ctx.show("the recipe as shipped", "two annotations added at the same spot")
     ctx.inject_js("scene-trend",
@@ -723,6 +750,11 @@ CASES: list[Case] = [
     Case("template-slot", "leftover", "life", "Unfilled template slots", c_slot),
     Case("no-source", "leftover", "electricity", "No source given anywhere", c_nosource),
     Case("no-alt-text", "leftover", "china", "A chart with no alt text", c_noalt),
+    Case("no-scenes", "leftover", "china",
+         "Every scene gone: a title and a sources list (#130)", c_no_scenes),
+    Case("vendor-download-failed", "leftover", "china",
+         "Built with --vendor while the CDN refused downloads: the \"offline\" file has no "
+         "charts offline (#131)", c_vendor_failed, after_build=_vendor_failed),
     # --- unsafe content
     Case("script-in-lang", "unsafe", "china", "Script injected through meta.lang", c_lang),
     Case("javascript-url", "unsafe", "china", "A javascript: link as a source URL", c_jsurl),

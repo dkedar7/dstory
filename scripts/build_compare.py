@@ -546,8 +546,10 @@ def write_page(res: dict[str, Any]) -> None:
          f"<code>embed-resources: true</code>: {_kb(c['bytes'])}.",
          f"<code>--vendor</code>: {_kb(d['bytes'])}."),
         ("That file, opened with no network", _offline_cell(c["seen"]),
-         _offline_cell(d["seen"]) + " Those are the theme's web fonts: without them the system's "
-         "fonts stand in. Putting the fonts in the file is planned."),
+         _offline_cell(d["seen"]) + (
+             " Those are the theme's web fonts: without them the system's fonts stand in."
+             if d["seen"]["desktop"]["asked_network_for"] else
+             " The theme's fonts are in the file too (since 0.18).")),
         ("On a 390 px phone",
          _phone_cell(c["seen"], "The figures are pictures, so their labels shrink with them "
                                 "(calculated; see the notes). Without the style line in the "

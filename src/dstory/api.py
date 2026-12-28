@@ -58,6 +58,12 @@ class BuildResult:
                 f"{self.bundle.size_bytes / 1024:.1f} KB, vet={verdict})")
 
 
+# Bundle warnings build() passes on as Python warnings, besides mistyped keys
+# and dangling claims: a library or font not downloaded, a file not found.
+_SAID_WARNINGS = ("Vendor:", "Hero image not found", "Image file not found",
+                  "Local reference survived bundling")
+
+
 def build(
     story: Union[Story, dict[str, Any], str, Path],
     path: Union[str, Path, None] = None,
@@ -188,10 +194,20 @@ def build(
 
     # Mistyped scene/step keys ("headine", "alt_text") never reach the page (#34),
     # and a claim whose `scene` names no scene checks nothing (#89).
+    # With vendor=True, a library or the fonts that could not be downloaded
+    # (#131), and any file the page names that is not there, are said too:
+    # the author asked for a file that stands on its own.
     from .vet import DANGLING_CLAIM_NOTE
     for hint in bundle_result.warnings:
-        if "(did you mean " in hint or hint.startswith(DANGLING_CLAIM_NOTE):
+        if ("(did you mean " in hint or hint.startswith(DANGLING_CLAIM_NOTE)
+                or hint.startswith(_SAID_WARNINGS)):
             warnings.warn(hint, UserWarning, stacklevel=2)
+    if vendor and bundle_result.remote:
+        warnings.warn(
+            f"vendor=True, but the charts still load their libraries from "
+            f"{' and '.join(bundle_result.remote)}: offline, {bundle_result.out.name} shows no "
+            "charts (result.bundle.offline is False). Check the network and build again.",
+            UserWarning, stacklevel=2)
 
     report: Optional[Report] = None
     if vet:

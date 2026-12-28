@@ -158,6 +158,11 @@ Real exports are messy, and `draft` copes:
   `explain()` says how many there are and what share of the total they hold.
 - Daily rows are compared a whole month (or week) at a time, by the average
   day, never one day against another; `explain()` names any month cut short.
+- Readings taken through the day (a meter, a sensor, web traffic) are
+  compared a whole day at a time, by the day's total or average, once there
+  are three whole days; a first or last day with fewer readings is left out
+  as partial. With fewer days, each reading keeps its time ("between 00:00
+  on May 2, 2026 and 23:00 on May 2, 2026").
 
 The same thing from Python, with a DataFrame:
 
@@ -623,8 +628,9 @@ yours to `.dstory-backup/`. `--no-upgrade` on `dstory bundle` (or
 
 ## Works with no network: `--vendor`
 
-*Vizzu is inlined since 0.17. In 0.16 and earlier `--vendor` inlines D3,
-scrollama and Motion, and a Vizzu scene still needs the network.*
+*Vizzu is inlined since 0.17, the theme's fonts since 0.18. In 0.16 and
+earlier `--vendor` inlines D3, scrollama and Motion, and a Vizzu scene still
+needs the network.*
 
 A story is one HTML file, but by default that file loads its chart libraries
 from a CDN, and `dstory draft` and `dstory bundle` say so when they write
@@ -643,15 +649,30 @@ dstory.build(df, "sales", vendor=True)
   (about 615 KB more), so the animated scene draws and morphs with Wi-Fi
   off. This includes the opener `dstory draft` writes, which an offline
   build used to drop. A story with no Vizzu scene gets no Vizzu at all.
-- `dstory bundle` lists what went in:
-  `inlined: 2 styles, 2 scripts, 0 images, d3@7, scrollama, motion@10, vizzu 0.18.0 (wasm)`.
-- The libraries are downloaded when you bundle, once per session, so
-  bundling needs the network even though reading does not. If Vizzu cannot
-  be downloaded, the bundle says so and keeps the CDN loader.
+- The theme's web fonts are inlined, with only the character sets the
+  story's text uses: about 190 KB for a story in English (three families),
+  more when the text also has Greek, Cyrillic or Vietnamese letters. A
+  variable font's weights share one file, which goes in once.
+- `dstory bundle` lists what went in and says whether the file stands alone:
 
-Still fetched for now: the theme's web fonts, from Google Fonts. Without
-them the system's fonts stand in. Inlining them, and a check that says
-"self-contained" or lists what is not, are the next milestone (#30).
+  ```text
+  inlined: 2 styles, 2 scripts, 0 images, d3@7, scrollama, motion@10, vizzu 0.18.0 (wasm), 3 font files
+  ✓ Self-contained: works with no network.
+  ```
+
+- The libraries and fonts are downloaded when you bundle, once per session,
+  so bundling needs the network even though reading does not. Each download
+  is tried three times.
+- **If a chart library still cannot be downloaded,** the file keeps its CDN
+  reference and the command names what is missing ("✗ Not self-contained:
+  the charts still load their libraries from cdn.jsdelivr.net...").
+  `dstory draft`, `bundle` and `build` then exit 1, since offline that file
+  would show no charts. `build(..., vendor=True)` warns,
+  `result.bundle.offline` is `False`, and `dstory vet` fails the file: a
+  `--vendor` file records that it was asked to work offline, so the check
+  works on the file alone, even where the reader's network would hide it.
+- If only the fonts cannot be downloaded, the command warns and goes on.
+  Offline, the system's fonts stand in; the charts are not affected.
 
 A file that was not built with `--vendor` and is opened with no network
 shows each Vizzu scene's `alt` text and "(The animated chart needs an
@@ -1225,7 +1246,8 @@ What the authoring tools answer:
   `fidelity` names the claim, `bundle_story` refuses the story and `vet_story`
   fails it on that claim until they agree.
 - **`self_contained` is true only when the file loads nothing from the
-  network.** Without `vendor` it is false, and `remote` lists the hosts.
+  network.** Without `vendor` it is false, `remote` lists the hosts the
+  charts load from and `remote_fonts` the host of the web fonts.
 
 The tools write the same `data.json` and `scenes/<id>.js` an author edits by
 hand, so a story an assistant started can be finished in an editor, and the

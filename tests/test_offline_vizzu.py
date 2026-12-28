@@ -29,6 +29,14 @@ ROOT = Path(__file__).resolve().parent.parent
 FAKE_JS = b"class V{static options(o){V.o=o}}/* wasmUrl */export{V as default};"
 FAKE_WASM = b"\0asm\x01\0\0\0"
 CDN_IMPORT = 'import Vizzu from "https://cdn.jsdelivr.net/npm/vizzu@0.18/dist/vizzu.min.js"'
+# What Google Fonts answers, cut down: one face in two character sets (#30).
+FAKE_FONTS_CSS = b"""/* cyrillic */
+@font-face { font-family: 'Inter Tight'; font-style: normal; font-weight: 400;
+  src: url(https://fonts.gstatic.com/s/t/cyrillic.woff2) format('woff2'); unicode-range: U+0400-045F; }
+/* latin */
+@font-face { font-family: 'Inter Tight'; font-style: normal; font-weight: 400;
+  src: url(https://fonts.gstatic.com/s/t/latin.woff2) format('woff2'); unicode-range: U+0000-00FF; }
+"""
 
 LONG = [{"year": y, "source": s, "value": v}
         for y, vals in (("2019", (40, 300, 90)), ("2024", (120, 150, 110)))
@@ -74,6 +82,10 @@ def cdn(monkeypatch):
             return state.wasm, headers
         if "vizzu" in url:
             return state.js, headers
+        if "fonts.googleapis.com/" in url:
+            return FAKE_FONTS_CSS, {}
+        if url.endswith(".woff2"):
+            return b"wOF2 a font", {}
         return b"/* a library */", {}
 
     monkeypatch.setattr(bundle_mod, "_fetch_bytes", fetch)
@@ -93,11 +105,13 @@ def test_vendor_puts_vizzu_and_its_wasm_in_the_file(cdn, tmp_path):
     assert "https://cdn.jsdelivr.net/npm/vizzu@0.18.7/dist/cvizzu.wasm" in cdn.calls
     assert 'data-vendored="https://cdn.jsdelivr.net/npm/vizzu@0.18.7/dist/vizzu.min.js"' in html
     assert "<!-- Vizzu 0.18.7 (Apache-2.0, https://github.com/vizzuhq/vizzu-lib)" in html
-    # Nothing a browser would fetch is left, bar the fonts (milestone 2).
+    # Nothing a browser would fetch is left, the fonts included (#30, milestone 2).
     assert CDN_IMPORT not in html
     assert not re.search(r'<script\b[^>]*\bsrc="https?://', html)
     assert not re.search(r'\bfrom\s+"https?://', html)
-    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10", "vizzu 0.18.7 (wasm)"]
+    assert "fonts.gstatic.com" not in html and res.bundle.offline
+    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10", "vizzu 0.18.7 (wasm)",
+                                   "1 font file"]
     assert not [w for w in res.bundle.warnings if "Vendor" in w or "Vizzu" in w], res.bundle.warnings
 
 
@@ -106,7 +120,7 @@ def test_a_story_with_no_vizzu_scene_gets_no_vizzu_at_all(cdn, tmp_path):
     html = res.html.read_text(encoding="utf-8")
     assert not [u for u in cdn.calls if "vizzu" in u]
     assert "import Vizzu" not in html and "application/wasm" not in html
-    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10"]
+    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10", "1 font file"]
     with_vizzu = build(story(VIZZU_SCENE, PLAIN_SCENE), tmp_path / "q", vendor=True)
     assert with_vizzu.bundle.size_bytes > res.bundle.size_bytes
 
@@ -130,17 +144,18 @@ def test_a_download_that_fails_keeps_the_cdn_loader_and_says_so(cdn, tmp_path, b
         setattr(cdn, k, v)
     res = build(story(VIZZU_SCENE), tmp_path / "p", vendor=True)
     html = res.html.read_text(encoding="utf-8")
-    assert CDN_IMPORT in html and "base64" not in html        # all of it or none of it
+    assert CDN_IMPORT in html and "javascript;base64" not in html and "wasm;base64" not in html  # all or none
     warning = [w for w in res.bundle.warnings if "Vizzu could not be inlined" in w]
     assert len(warning) == 1 and why in warning[0] and "still need network" in warning[0]
-    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10"]
+    assert res.bundle.vendored == ["d3@7", "scrollama", "motion@10", "1 font file"]
+    assert not res.bundle.offline and res.bundle.remote == ["cdn.jsdelivr.net"]
 
 
 def test_a_cdn_that_names_no_version_still_gets_a_matching_wasm(cdn, tmp_path):
     cdn.version = ""
     res = build(story(VIZZU_SCENE), tmp_path / "p", vendor=True)
     assert "https://cdn.jsdelivr.net/npm/vizzu@0.18/dist/cvizzu.wasm" in cdn.calls
-    assert res.bundle.vendored[-1] == "vizzu 0.18 (wasm)"
+    assert res.bundle.vendored[-2:] == ["vizzu 0.18 (wasm)", "1 font file"]
 
 
 def test_a_loader_an_author_rewrote_is_left_alone_with_a_warning(cdn, tmp_path):
@@ -210,7 +225,7 @@ def test_build_from_a_dataframe_keeps_the_opener_with_vendor(cdn, tmp_path):
     data = json.loads((res.project / "data.json").read_text(encoding="utf-8"))
     assert data["scenes"][0]["id"] == "scene-opener" and data["scenes"][0]["kind"] == "vizzu"
     assert "data:application/wasm;base64," in res.html.read_text(encoding="utf-8")
-    assert res.bundle.vendored[-1] == "vizzu 0.18.7 (wasm)"
+    assert res.bundle.vendored[-2:] == ["vizzu 0.18.7 (wasm)", "1 font file"]
 
 
 def test_the_cli_keeps_the_opener_and_names_what_it_inlined(cdn, tmp_path):
@@ -328,11 +343,17 @@ def _plays(page, sid, mode):
     assert page.locator(f'[data-mount="{sid}"] .scene__fallback').count() == 0
 
 
+FONTS_LOADED_JS = """async () => { await document.fonts.ready;
+  return [...document.fonts].filter(f => f.status === 'loaded')
+                            .map(f => f.family.replace(/["']/g, '')); }"""
+
+
 def _only_fonts(refused, console):
-    """Until fonts are inlined too (milestone 2), the stylesheet of the web
-    fonts is the one thing a vendored story still asks the network for."""
-    assert not [u for u in refused if "fonts.googleapis" not in u and "fonts.gstatic" not in u], refused
-    assert len(console) <= len(refused), console              # one "failed to load" per refusal
+    """Since the fonts went in too (#30, milestone 2), a vendored story asks
+    the network for nothing at all. (The name is from when the web fonts
+    were the one thing it still asked for.)"""
+    assert refused == [], refused
+    assert console == [], console
 
 
 @pytest.mark.parametrize("mode", ["scroll", "slides"])
@@ -344,6 +365,9 @@ def test_offline_the_drafted_opener_plays(pw, tmp_path, mode):
     page, errors, console, refused = _watch_offline(pw, res.html)
     _plays(page, "scene-opener", mode)
     _only_fonts(refused, console)
+    # The theme's own fonts draw the text with Wi-Fi off, not the system's (#30).
+    loaded = page.evaluate(FONTS_LOADED_JS)
+    assert {"Fraunces", "Inter Tight"} <= set(loaded), loaded
     assert not errors, errors
     page.close()
 

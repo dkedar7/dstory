@@ -562,6 +562,7 @@ class _Drafter:
         self.totals: set[Any] = set()     # columns of a melted table that sum the others
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
         self.daily = False                # time labels are calendar days
+        self.intraday = False             # time labels are times of day (#129)
         self.rate_scale: Optional[float] = None   # set by _plan; see #111
         # How line and panel recipes read the time axis: ISO dates, or None for
         # labels drawn in row order (month names without a year, #116).
@@ -937,6 +938,19 @@ class _Drafter:
                 else pd.to_datetime(s))
         if getattr(keys.dt, "tz", None) is not None:
             keys = keys.dt.tz_localize(None)
+        if bool((keys != keys.dt.normalize()).any()):
+            # Readings with a time of day (meters, sensors, web traffic): two
+            # readings of one day are two points, not one date (#129).
+            self.daily = self.intraday = True
+            secs = bool((keys.dt.second != 0).any())
+            fmt = "%Y-%m-%dT%H:%M:%S" if secs else "%Y-%m-%dT%H:%M"
+            clock = "%H:%M:%S" if secs else "%H:%M"
+            self.x_parse = fmt
+            one_day = keys.dt.normalize().nunique() == 1
+            self.axis_label = ((lambda k: k.strftime(clock)) if one_day
+                               else (lambda k: f"{k:%b} {k.day} {k.strftime(clock)}"))
+            return (keys, (lambda k: k.strftime(fmt)),
+                    (lambda k: f"{k.strftime(clock)} on {k:%b} {k.day}, {k.year}"))
         jan1 = bool(((keys.dt.month == 1) & (keys.dt.day == 1)).all())
         first = bool((keys.dt.day == 1).all())
         if jan1:
@@ -947,6 +961,63 @@ class _Drafter:
             self.daily = True
             label = lambda k: f"{k.strftime('%b')} {k.day}, {k.year}"  # noqa: E731
         return keys, (lambda k: k.strftime("%Y-%m-%d")), label
+
+    def _whole_days(self, work, T: str, C: Optional[str], M: str, additive: bool, label, iso):
+        """Readings taken through the day are compared a whole day at a time
+        once there are three whole days or more (#129), as #115 does for days
+        in weeks: 08:00 on one day against 19:00 a week later is the time of
+        day, not a change. A day's value is its total for an additive measure
+        (visits, kWh), else its average (a temperature). On a regular clock
+        (most days have the same number of readings), a first or last day with
+        fewer is partial and left out. With fewer than three whole days the
+        readings stay as they are, labelled with their time.
+        Returns (work, label, iso)."""
+        pd = self.pd
+        days = work["__t"].dt.normalize()
+        stamps = work.groupby(days)["__t"].nunique()
+        if len(stamps) == 1:
+            d0 = stamps.index[0]
+            self.time_notes.append(
+                f"(note) {T}: {len(work['__t'].unique())} readings on {d0:%b} {d0.day}, "
+                f"{d0.year}, so the story runs by time of day")
+            return work, label, iso
+        full = int(stamps.mode().iloc[0])
+        regular = full > 1 and float((stamps == full).mean()) >= 0.6
+        partial = []
+        if regular:
+            for at in (0, -1):
+                if int(stamps.iloc[at]) < full:
+                    partial.append(stamps.index[at])
+        whole = [d for d in stamps.index if d not in partial]
+        if len(whole) < 3:
+            self.time_notes.append(
+                f"(note) {T}: {len(work['__t'].unique())} readings over {len(stamps)} days, "
+                "too few whole days to compare a day at a time, so each reading is "
+                "labelled with its time")
+            return work, label, iso
+        keep = days.isin(whole)
+        work = work[keep].copy()
+        work["__t"] = days[keep]
+        by = ["__t"] + ([C] if C else [])
+        out = work.groupby(by)[M].agg("sum" if additive else "mean").reset_index()
+        top = float(out[M].abs().max()) if len(out) else 0.0
+        out[M] = out[M].round(1 if top >= 10 else 3)
+        self.intraday = False
+        self.x_parse = "%Y-%m-%d"
+        self.axis_label = None
+        label = lambda k: f"{k:%b} {k.day}, {k.year}"  # noqa: E731
+        iso = lambda k: k.strftime("%Y-%m-%d")         # noqa: E731
+        each = f"{full} a day" if regular else "a varying number a day"
+        how = "its total" if additive else "its average"
+        first, last = whole[0], whole[-1]
+        note = (f"(note) {T}: readings through the day ({each}), so each whole day is "
+                f"compared by {how} ({label(first)} to {label(last)}), not one reading "
+                "against another")
+        if partial:
+            note += "; left out as partial: " + ", ".join(
+                f"{label(d)} ({int(stamps[d])} of {full} readings)" for d in partial)
+        self.time_notes.append(note)
+        return out, label, iso
 
     def _whole_periods(self, work, T: str, C: Optional[str], M: str, additive: bool, label):
         """Daily rows over weeks or months are compared a whole month (or week)
@@ -1071,8 +1142,8 @@ class _Drafter:
             f"\"{self._mname(M)}\" (pass agg=\"{other}\" / --agg {other} to change)")
 
     def _at(self, label: str) -> str:
-        """'in 2024', 'in Mar 2024', 'on Mar 2, 2024'."""
-        return f"{'on' if self.daily else 'in'} {label}"
+        """'in 2024', 'in Mar 2024', 'on Mar 2, 2024', 'at 08:00 on Mar 2, 2024'."""
+        return f"{'at' if self.intraday else 'on' if self.daily else 'in'} {label}"
 
     # ----- claims -----
 
@@ -1318,14 +1389,16 @@ class _Drafter:
             p1 = _pct_str(s1 * 100)
             if len(tied) < len(shares):
                 p1, p2 = _pct_pair(s1 * 100, shares[len(tied)][1] * 100)
+            when1 = self._at(t1)              # "In 2024", "On May 7, 2026" (#129)
+            when1 = when1[:1].upper() + when1[1:]
             if len(tied) == len(shares):
-                head = f"In {t1}, {group(tied)} made up equal parts of the total: {p1}% each"
+                head = f"{when1}, {group(tied)} made up equal parts of the total: {p1}% each"
             elif len(tied) > 1:
-                head = (f"In {t1}, {group(tied)} "
+                head = (f"{when1}, {group(tied)} "
                         + ("made up the largest parts of the total" if len(tied) <= 3
                            else "tie for the largest part of the total") + f": {p1}% each")
             else:
-                head = f"In {t1}, {lead} made up {p1}% of the total"
+                head = f"{when1}, {lead} made up {p1}% of the total"
             frame2["headline"] = self._share_claim("c-opener-lead", head, s1, sid,
                                                    share_src(lead, 1))
             if len(tied) < len(shares):
@@ -1787,7 +1860,7 @@ class _Drafter:
         total = sum(v for _, v in vals)
         shares = [(lab, v / total) for lab, v in vals]
         (lead, s1) = shares[0]
-        when = f"In {period}, " if period else ""
+        when = (self._at(period)[:1].upper() + self._at(period)[1:] + ", ") if period else ""
         def src(lab, rank):
             return {"op": "share", "part": {"sum": M, "where": {C: lab}}, "whole": {"sum": M},
                     "rank": {"by": C, "is": rank}}
@@ -2119,7 +2192,9 @@ class _Drafter:
         if T is not None:
             keys, iso, label = self._time_keys(work[T.name], T.detail)
             work["__t"] = keys
-            if self.daily:
+            if self.intraday:
+                work, label, iso = self._whole_days(work, T.name, C, M, additive, label, iso)
+            if self.daily and not self.intraday:
                 work, label = self._whole_periods(work, T.name, C, M, additive, label)
                 if self.per_day:
                     role[M].detail = "averaged per day of each period"
@@ -2293,6 +2368,15 @@ class _Drafter:
             "datasets": {k: v for k, v in self.datasets.items() if k in used},
         }
         story = self._self_vet(story)
+        if not story["scenes"]:
+            # A page with a title and no chart is not a story, and vet used
+            # to pass it (#129, #130): say what happened instead of writing it.
+            why = [r for r in self.reasons if r.startswith(("(dropped)", "(skipped)"))]
+            raise ValueError(
+                "draft() wrote no scene that passes its own checks, so there is no story to "
+                "write. " + (" ".join(why[:4]) + " " if why else "")
+                + "This is a dstory bug: please report it at "
+                "https://github.com/dkedar7/dstory/issues with the file's first rows.")
         Story.model_validate(story)
         numbered = []
         n = 0

@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 190.2,
+      "size_kb": 190.7,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 158.2,
+      "size_kb": 158.7,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 156.2,
+      "size_kb": 156.7,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 160.5,
+      "size_kb": 161.0,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 208.4,
+      "size_kb": 208.9,
       "scenes": 4,
       "claims": 3
     },
@@ -52,7 +52,7 @@
       "title": "Britain's power, up close",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a focus scene over a matplotlib chart",
-      "size_kb": 217.1,
+      "size_kb": 217.6,
       "scenes": 4,
       "claims": 3
     }
@@ -901,6 +901,36 @@
         "Accessibility & ethics (static): 1 chart mount(s) have no aria-label — set scene.alt to describe each chart for screen readers."
       ],
       "strict": "noted"
+    },
+    {
+      "id": "no-scenes",
+      "group": "leftover",
+      "base": "china",
+      "error": "Every scene gone: a title and a sources list (#130)",
+      "before": "the story's scene and its chart",
+      "after": "every scene removed: a title and a sources list",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Renders correctly: The story has no scenes, so a reader sees only its title and sources. Add a scene to data.json (`dstory scene <project> <id>`), or build from data with `dstory draft`."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "vendor-download-failed",
+      "group": "leftover",
+      "base": "china",
+      "error": "Built with --vendor while the CDN refused downloads: the \"offline\" file has no charts offline (#131)",
+      "before": "built with --vendor: d3 and scrollama inside the file, so it opens offline",
+      "after": "the same build with the CDN refusing downloads: both left as CDN links",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "dstory vet failed it",
+      "said": [
+        "Renders correctly: Bundled with --vendor to work offline, but the charts still load their libraries from cdn.jsdelivr.net and unpkg.com: opened with no network, the file shows no charts. Bundle again with the network up (`dstory bundle <project> --vendor`)."
+      ],
+      "strict": "blocked"
     },
     {
       "id": "script-in-lang",

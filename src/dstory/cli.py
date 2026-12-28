@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import re
 import sys
+import warnings
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
@@ -99,8 +101,9 @@ def init(slug: str, theme: str, audience: str, mode: str, title: str, overwrite:
 @click.option("--no-validate", is_flag=True, help="Skip data.json schema validation before bundling.")
 @click.option("--vendor", is_flag=True,
               help="Inline the CDN runtime libs (d3, scrollama, Motion, and Vizzu with "
-                   "its WebAssembly when a scene uses it) so the charts work with no "
-                   "network. Needs network now; adds ~300 KB, ~900 KB with Vizzu.")
+                   "its WebAssembly when a scene uses it) and the theme's fonts, so the "
+                   "file works with no network. Needs network now; adds ~450 KB, ~1 MB "
+                   "with Vizzu. Exits 1 if a library could not be downloaded.")
 @click.option("--no-check-claims", is_flag=True,
               help="Bundle even when a claim's text contradicts its value.")
 @click.option("--no-a11y-extras", is_flag=True,
@@ -144,10 +147,11 @@ def bundle(slug: str, no_validate: bool, vendor: bool, no_check_claims: bool,
                   f"{result.inlined_images} images{libs}")
     for w in result.warnings:
         console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}")
-    if not vendor:                    # with --vendor, a library that could not be fetched has its own warning
-        _say_if_it_needs_the_network(result, f"dstory bundle {slug} --vendor")
+    offline = _say_if_it_works_offline(result, vendor, f"dstory bundle {slug} --vendor")
     if not result.self_contained:
         console.print(f"[red]{CROSS} The bundle is not self-contained[/red] (see above).")
+        sys.exit(1)
+    if not offline:
         sys.exit(1)
 
 
@@ -182,6 +186,52 @@ def _data_json_problems(slug: str, error: Exception) -> list[str]:
         found = f" (found {err['got']!r})" if "got" in err else ""
         lines.append(f"{err['field']}: {err['message']}{found}")
     return lines
+
+
+@contextmanager
+def _said_by_the_command():
+    """build() repeats some bundle warnings as Python warnings, for a
+    notebook. The commands print those themselves, in their own words, so
+    they are not said twice (once more as a raw warning on stderr)."""
+    with warnings.catch_warnings():
+        warnings.filterwarnings(
+            "ignore", category=UserWarning,
+            message=r"(Vendor: |vendor=True, but |Hero image not found|Image file not found"
+                    r"|Local reference survived)")
+        yield
+
+
+def _say_if_it_works_offline(result, vendor: bool, how: str, *, warn: bool = False) -> bool:
+    """After a bundle: without `--vendor`, the usual line when the charts
+    need the network. With `--vendor`, which asks for a file that works
+    offline, the verdict (#131, #30): "Self-contained", or what still loads
+    from the network. False when a chart library is still on a CDN: offline,
+    that file has no charts, so the command exits 1. Fonts left on Google
+    only warn: the text falls back to system fonts. `warn` prints the
+    download failures too, for commands that do not list the warnings."""
+    if not vendor:
+        _say_if_it_needs_the_network(result, how)
+        return True
+    if warn:
+        for w in result.warnings:
+            if w.startswith("Vendor:"):
+                console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}", soft_wrap=True)
+    remote = list(getattr(result, "remote", None) or [])
+    fonts = list(getattr(result, "remote_fonts", None) or [])
+    if remote:
+        console.print(f"[red]{CROSS} Not self-contained:[/red] "
+                      + escape(f"the charts still load their libraries from {' and '.join(remote)}, "
+                               "so offline the file shows no charts. Check the network and run the "
+                               f"same command again ({how})."), soft_wrap=True, highlight=False)
+        return False
+    if fonts:
+        console.print(f"  [yellow]{WARN}[/yellow] "
+                      + escape(f"The fonts still load from {' and '.join(fonts)}: offline, the "
+                               "text falls back to system fonts. The charts work with no network."),
+                      soft_wrap=True, highlight=False)
+    elif result.self_contained:
+        console.print(f"[green]{CHECK}[/green] Self-contained: works with no network.")
+    return True
 
 
 def _say_if_it_needs_the_network(result, how: str) -> None:
@@ -251,7 +301,7 @@ def _print_report(report, name: str) -> bool:
     table.add_column("Issues / Notes")
 
     for d in report.dimensions:
-        if d.skipped:
+        if d.skipped and d.passed:
             status = "[yellow]skipped[/yellow]"
         else:
             status = f"[green]{CHECK}[/green]" if d.passed else f"[red]{CROSS}[/red]"
@@ -292,7 +342,8 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
 @click.option("--source", default=None, help="Data citation, shown under each chart.")
 @click.option("--max-scenes", default=5, show_default=True, help="Cap on drafted scenes.")
 @click.option("--vendor", is_flag=True,
-              help="Inline the runtime libs, Vizzu included, so the charts work with no network.")
+              help="Inline the runtime libs, Vizzu included, and the theme's fonts, so the "
+                   "file works with no network.")
 @click.option("--no-opener", is_flag=True,
               help="Skip the animated Vizzu opener.")
 @click.option("--compare", default="auto", show_default=True,
@@ -389,28 +440,37 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
                           f"in {escape(str(target / 'data'))}", soft_wrap=True)
             for note in written.notes:
                 console.print(f"  {escape(note)}", soft_wrap=True, highlight=False)
-            result = build(story_md, target / "story", vendor=vendor, vet=not no_vet,
-                           browser=False if no_browser else None, receipts=not no_receipts)
+            with _said_by_the_command():
+                result = build(story_md, target / "story", vendor=vendor, vet=not no_vet,
+                               browser=False if no_browser else None, receipts=not no_receipts)
         else:
-            result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=not no_vet,
-                           browser=False if no_browser else None, overwrite=True,
-                           receipts=not no_receipts)
+            with _said_by_the_command():
+                result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=not no_vet,
+                               browser=False if no_browser else None, overwrite=True,
+                               receipts=not no_receipts)
     except (FileNotFoundError, ValueError) as e:
         console.print(f"[red]{CROSS} Build failed:[/red] {escape(str(e))}", soft_wrap=True)
         sys.exit(1)
     console.print(f"[green]{CHECK}[/green] Wrote {escape(str(result.html))} ({result.bundle.size_bytes/1024:.1f} KB)",
                   soft_wrap=True)
+    again = (f"dstory build {story_md} --vendor" if story_md is not None
+             else f"dstory bundle {target} --vendor")
+    offline = True
+    if vendor:                       # the verdict before the report, so a blocked vet still shows why
+        offline = _say_if_it_works_offline(result.bundle, vendor, again, warn=True)
     if result.report is not None and not _print_report(result.report, result.html.name):
+        sys.exit(1)
+    if not offline:
         sys.exit(1)
     if story_md is not None:
         console.print(f"  Edit {escape(str(story_md))}, then: dstory build {escape(str(story_md))}",
                       soft_wrap=True)
         if not vendor:
-            _say_if_it_needs_the_network(result.bundle, f"dstory build {story_md} --vendor")
+            _say_if_it_needs_the_network(result.bundle, again)
         return
     console.print(f"  Edit {escape(str(target / 'data.json'))}, then: dstory bundle {escape(str(target))}")
     if not vendor:
-        _say_if_it_needs_the_network(result.bundle, f"dstory bundle {target} --vendor")
+        _say_if_it_needs_the_network(result.bundle, again)
     if not source:
         # The vet report asks for a citation in data.json; from the command
         # line it is one flag away.
@@ -424,7 +484,8 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
 @click.option("--out", "-o", "out", default=None,
               help="Project directory to write (default: a folder named after the file).")
 @click.option("--vendor", is_flag=True,
-              help="Inline the chart libraries, so the file works with no network.")
+              help="Inline the chart libraries and the theme's fonts, so the file works "
+                   "with no network.")
 @click.option("--no-receipts", is_flag=True,
               help="Leave the numbers as plain text: no link to the rows behind each one.")
 @click.option("--no-vet", is_flag=True, help="Skip vetting the story.")
@@ -467,9 +528,10 @@ def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_ve
                       f"dstory draft {escape(source.name)}", soft_wrap=True)
         sys.exit(1)
     try:
-        result = build_story(source, Path(out) if out else None, vendor=vendor, vet=not no_vet,
-                             browser=False if no_browser else None, receipts=not no_receipts,
-                             strict=True if strict else None)
+        with _said_by_the_command():
+            result = build_story(source, Path(out) if out else None, vendor=vendor, vet=not no_vet,
+                                 browser=False if no_browser else None, receipts=not no_receipts,
+                                 strict=True if strict else None)
     except MarkdownError as e:
         console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True, highlight=False)
         sys.exit(1)
@@ -486,7 +548,12 @@ def build(story_md: str, out: str | None, vendor: bool, no_receipts: bool, no_ve
                   f"({result.bundle.size_bytes/1024:.1f} KB)", soft_wrap=True)
     for w in result.bundle.warnings:       # an option a recipe does not read, a library not fetched
         console.print(f"  [yellow]{WARN}[/yellow] {escape(str(w))}", soft_wrap=True)
+    offline = True
+    if vendor:
+        offline = _say_if_it_works_offline(result.bundle, vendor, f"dstory build {source} --vendor")
     if result.report is not None and not _print_report(result.report, result.html.name):
+        sys.exit(1)
+    if not offline:
         sys.exit(1)
     console.print(f"  Edit {escape(str(source))}, then: dstory build {escape(str(source))}",
                   soft_wrap=True)

@@ -2687,3 +2687,31 @@ def test_the_internet_draft_passes_and_a_low_label_is_worded_as_low(tmp_path):
     rep = vet(res.html, data=tmp_path / "hand" / "data.json")
     said = " ".join(i for dim in rep.dimensions for i in dim.issues)
     assert "sits" in said and "below its chart" in said and "too long" not in said, said
+
+
+# ---- #129: readings through the day, drafted, in both modes ------------------
+# The x axis is "2026-05-02T08:00" when the readings keep their time: the line
+# and panel recipes must parse it, in scroll and slides, offline (#30).
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+def test_drafted_readings_through_the_day_draw_and_pass_vet(tmp_path, mode):
+    pytest.importorskip("playwright.sync_api")
+    pd = pytest.importorskip("pandas")
+    from dstory import draft
+    from dstory.vet import browser_available, vet
+    ok, why = browser_available()
+    if not ok:
+        pytest.skip(why)
+    hours = [12, 20, 26, 31, 44, 47, 35, 30, 33, 41, 38, 24]
+    tables = {
+        "one-day": pd.DataFrame({"time": [f"2026-05-02 {h:02d}:00" for h in range(24)],
+                                 "kwh": [round(3 + 2 * abs(12 - h) / 12, 2) for h in range(24)]}),
+        "a-week": pd.DataFrame([{"time": f"2026-05-{d:02d} {h:02d}:00", "store": s, "visits": k * v + d}
+                                for d in range(1, 8) for h, v in enumerate(hours, 8)
+                                for s, k in (("Airport", 1), ("Downtown", 2))]),
+    }
+    for name, df in tables.items():
+        d = draft(df, title=name, mode=mode, source="Synthetic")
+        res = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
+        rep = vet(res.html, data=tmp_path / name / "data.json", strict=True)
+        assert rep.passed, (name, mode, [i for dim in rep.dimensions for i in dim.issues])

@@ -241,8 +241,8 @@ def write_page(res: dict[str, Any]) -> None:
                    + (", and so are Vizzu and its WebAssembly, so the animated opener "
                       "plays offline too. Save the file, turn off Wi-Fi and open it"
                       if "vizzu" in s["charts"] else "")
-                   + ". Only the web fonts are fetched; without them "
-                   "the system's fonts stand in."
+                   + ". So are the theme's fonts (since 0.18): it asks the network for "
+                   "nothing."
                    if s["offline"] else
                    "Loads its chart libraries from a CDN; add <code>--vendor</code> to put them in the file.")
         csv_name = Path(s["csv"]).name
