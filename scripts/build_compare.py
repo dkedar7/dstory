@@ -546,8 +546,10 @@ def write_page(res: dict[str, Any]) -> None:
          f"<code>embed-resources: true</code>: {_kb(c['bytes'])}.",
          f"<code>--vendor</code>: {_kb(d['bytes'])}."),
         ("That file, opened with no network", _offline_cell(c["seen"]),
-         _offline_cell(d["seen"]) + " Those are the theme's web fonts: without them the system's "
-         "fonts stand in. Putting the fonts in the file is planned."),
+         _offline_cell(d["seen"]) + (
+             " Those are the theme's web fonts: without them the system's fonts stand in."
+             if d["seen"]["desktop"]["asked_network_for"] else
+             " The theme's fonts are in the file too (since 0.18).")),
         ("On a 390 px phone",
          _phone_cell(c["seen"], "The figures are pictures, so their labels shrink with them "
                                 "(calculated; see the notes). Without the style line in the "
@@ -688,7 +690,6 @@ it, with code blocks, equations, citations and everything else Quarto renders.</
 <li>Focus effects: zoom into part of a figure, pan across it, highlight lines of code or text as
 the reader scrolls. Scroll progress is available to Observable code.</li>
 <li>It is a Quarto document, so it can be a page of a Quarto website or book.</li>
-<li>Its one-file build asks the network for nothing. dstory's still fetches its fonts.</li>
 </ul>
 </div>
 <div>
@@ -703,7 +704,10 @@ a table a screen reader can use.</li>
 </ul>
 </div>
 </div>
-<p>dstory does not have Markdown authoring or focus effects yet. Both are planned.</p>
+<p>Since 0.18 dstory also takes a story written in Markdown (<code>dstory build story.md</code>,
+with each number written from the data) and has focus scenes (zoom, pan and highlight over one
+figure as the reader scrolls). Neither goes as far as Quarto's: dstory's Markdown has no code
+blocks, equations or citations, and its focus scenes do not highlight lines of code or text.</p>
 
 <h2>How this was measured</h2>
 <ul>

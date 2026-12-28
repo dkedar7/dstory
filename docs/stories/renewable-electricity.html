@@ -797,7 +797,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-27", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-28", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -3783,43 +3783,17 @@ window.__DSTORY_RECEIPTS__ = [{"claim": "c-shift", "scene": "scene-shift", "fiel
   const noteOf = {};            // claim id -> its footnote number, in reading order
   MARKS.forEach(m => { if (!noteOf[m.claim]) noteOf[m.claim] = Object.keys(noteOf).length + 1; });
   let index = null;
+  const indexTitle = (n) =>
+    `How the ${n === 1 ? "number" : `${n} numbers`} in this story ${n === 1 ? "was" : "were"} checked`;
   function buildIndex() {
     if (index || !Object.keys(noteOf).length) return;
     const host = document.querySelector(".outro__inner");
     if (!host) return;
     const ids = Object.keys(noteOf);
-    const n = ids.length;
     const list = h("ol", { class: "receipts-index__list" });
-    for (const id of ids) {
-      const claim = claimOf(id);
-      const r = claim ? compute(claim) : null;
-      const li = h("li", { id: `receipt-note-${noteOf[id]}`, "data-receipt-note": String(noteOf[id]) });
-      li.append(h("span", { class: "receipts-index__said" }, (claim && claim.text) || id));
-      if (r && r.value !== null) {
-        const eq = equation(r, "");
-        const bits = r.parts.map(p => {
-          const span = h("span", {});
-          span.append(`${NAMES[p.name] || p.name}: `, ...operandLabel(p, r.rows.length), ` = ${num(p.got.value)}`);
-          return span;
-        });
-        const math = h("span", { class: "receipts-index__math" });
-        if (eq) math.append(eq, ". ");
-        bits.forEach((b, j) => { if (j) math.append("; "); math.append(b); });
-        math.append(".");
-        const rk = ranking(claim, r);
-        if (rk) {
-          const where = rk.pos > 0 ? ordinal(rk.pos) : rk.pos === -1 ? "last" : ordinal(rk.scored.length + rk.pos + 1);
-          math.append(` ${rk.me} ranks ${where} of ${rk.scored.length} by ${rk.by}.`);
-        }
-        li.append(" ", math);
-      }
-      const proof = h("button", { type: "button", class: "receipts-index__proof" }, "Show the proof");
-      arm(proof, id, false);
-      li.append(" ", proof);
-      list.append(li);
-    }
+    for (const id of ids) list.append(indexEntry(id));
     index = h("details", { class: "receipts-index", "data-receipts-index": "" },
-      h("summary", {}, `How the ${n === 1 ? "number" : `${n} numbers`} in this story ${n === 1 ? "was" : "were"} checked`),
+      h("summary", {}, indexTitle(ids.length)),
       h("p", { class: "receipts-index__lede" },
         "Each figure below is worked out again from the data inside this page. In print, "
         + "each one is a numbered footnote."),
@@ -3829,6 +3803,46 @@ window.__DSTORY_RECEIPTS__ = [{"claim": "c-shift", "scene": "scene-shift", "fiel
     index.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") e.stopPropagation(); });
     const credits = host.querySelector(".outro__credits");
     host.insertBefore(index, credits || null);
+  }
+  // A figure a custom scene hands over (STORY.receipt) joins the list too:
+  // it is a checked number like any other.
+  function noteFor(id) {
+    if (!noteOf[id]) {
+      noteOf[id] = Object.keys(noteOf).length + 1;
+      if (index) {
+        index.querySelector(".receipts-index__list").append(indexEntry(id));
+        index.querySelector("summary").textContent = indexTitle(Object.keys(noteOf).length);
+      } else buildIndex();
+    }
+    return noteOf[id];
+  }
+  function indexEntry(id) {
+    const claim = claimOf(id);
+    const r = claim ? compute(claim) : null;
+    const li = h("li", { id: `receipt-note-${noteOf[id]}`, "data-receipt-note": String(noteOf[id]) });
+    li.append(h("span", { class: "receipts-index__said" }, (claim && claim.text) || id));
+    if (r && r.value !== null) {
+      const eq = equation(r, "");
+      const bits = r.parts.map(p => {
+        const span = h("span", {});
+        span.append(`${NAMES[p.name] || p.name}: `, ...operandLabel(p, r.rows.length), ` = ${num(p.got.value)}`);
+        return span;
+      });
+      const math = h("span", { class: "receipts-index__math" });
+      if (eq) math.append(eq, ". ");
+      bits.forEach((b, j) => { if (j) math.append("; "); math.append(b); });
+      math.append(".");
+      const rk = ranking(claim, r);
+      if (rk) {
+        const where = rk.pos > 0 ? ordinal(rk.pos) : rk.pos === -1 ? "last" : ordinal(rk.scored.length + rk.pos + 1);
+        math.append(` ${rk.me} ranks ${where} of ${rk.scored.length} by ${rk.by}.`);
+      }
+      li.append(" ", math);
+    }
+    const proof = h("button", { type: "button", class: "receipts-index__proof" }, "Show the proof");
+    arm(proof, id, false);
+    li.append(" ", proof);
+    return li;
   }
   // Print: the list opens, so every footnote has its arithmetic on paper.
   let wasOpen = null;
@@ -3852,6 +3866,7 @@ window.__DSTORY_RECEIPTS__ = [{"claim": "c-shift", "scene": "scene-shift", "fiel
     const claim = claimOf(claimId);
     if (!supported || !(el instanceof Element) || !claim || !claim.from) return false;
     arm(el, claimId);
+    el.dataset.receiptNote = String(noteFor(claimId));
     return true;
   }
   window.STORY = window.STORY || {};

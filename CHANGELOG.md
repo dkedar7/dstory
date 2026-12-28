@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-28
+
 ### Added
 
 - **Strict vetting: a number nothing accounts for fails** (#75, milestone 2).
@@ -30,7 +32,7 @@ All notable changes to `dstory` are documented here. This project adheres to
     "tripled" and "fell 38%" are checked, and the gallery shows them as
     receipts.
   - The vetter benchmark records each case's verdict under `--strict`: 12 of
-    the 23 noted cases are blocked, 72 of 86 in all (84%, against 60 without
+    the 23 noted cases are blocked, 74 of 88 in all (84%, against 62 without
     it). A test builds those 12 with `strict=True` to confirm it.
 
 - **Receipts in slide decks, for rankings, at the end of the story and on
@@ -67,9 +69,9 @@ All notable changes to `dstory` are documented here. This project adheres to
   level with no change word, and a figure from nowhere that looks like a year
   ("1500 coal plants"). Seven are blocked and four noted, three of which
   `--strict` blocks; none is missed. The wrong year is noted only because the
-  claim's text no longer appears on the page. With the receipts case below,
-  the benchmark has 86 cases: 60 blocked, 23 noted, 3 missed, so 83 caught
-  (97%).
+  claim's text no longer appears on the page. With the receipts case below
+  and the two from #130 and #131, the benchmark has 88 cases: 62 blocked, 23
+  noted, 3 missed, so 85 caught (97%).
 
 - **No page in the docs can fall behind the package** (#74, milestone 4).
   `tests/test_docs_fresh.py` checks every bundled story under `docs/`: it
@@ -155,6 +157,29 @@ All notable changes to `dstory` are documented here. This project adheres to
     answers to five mistakes (`scripts/build_markdown_example.py`; a test
     holds every answer on the page to what dstory says today).
 
+- **`--vendor` files are fully offline, and say so** (#30, milestone 2).
+  - The theme's web fonts are inlined too, with only the character sets the
+    story's text uses: 70 to 250 KB for a story in English, by theme
+    (editorial-noir, the default, 188 KB). Greek, Cyrillic
+    or Vietnamese letters bring their own set. A variable font's weights
+    share one file, which goes in once. Opened with every network request
+    refused, a vendored story asks for nothing; it used to ask Google for its
+    fonts. The side by side with Closeread says so: dstory's one file is now
+    746 KB (warm-print's fonts are 246 KB of it) and, like Closeread's, asks
+    the network for nothing.
+  - `dstory draft --vendor`, `dstory bundle --vendor` and `dstory build
+    --vendor` end with a verdict: "✓ Self-contained: works with no network.",
+    or what still loads from where.
+  - `BundleResult` has `offline` (nothing loaded, no file needed) and
+    `remote_fonts`. The MCP tools' `self_contained` counts the fonts too and
+    adds `remote_fonts` when they are not inlined.
+  - A `--vendor` file records that it was asked to work offline. `dstory vet`
+    fails one that still loads a chart library from a CDN, from the file
+    alone, even where the reader's network would hide the problem. Fonts left
+    on Google are a note. The vetter benchmark has the case
+    (`vendor-download-failed`, blocked), and one for a story with no scenes
+    (`no-scenes`, blocked, #130).
+
 ### Changed
 
 - A story that names no source gets one note from `dstory vet`, not one per
@@ -175,6 +200,42 @@ All notable changes to `dstory` are documented here. This project adheres to
   same of "the table".
 
 ### Fixed
+
+- **Readings taken through the day made an empty page or a false headline**
+  (#129). `dstory draft` dropped the time from timestamps, so the 12
+  readings of one day became one date. A claim then added up a whole day
+  against a single reading. With one series, the only scene failed the
+  drafter's own check and an empty story was written. With two stores, the
+  08:00 reading on May 1 was compared with the 19:00 reading on May 7 as
+  "Airport doubled", though every day was the same.
+  - Three whole days or more are now compared a day at a time, by each
+    day's total (visits, kWh) or average (a temperature): "Visits held
+    steady, a 0% change between May 1, 2026 and May 7, 2026". On a regular
+    clock, a first or last day with fewer readings is left out as partial,
+    and `explain()` says so.
+  - With fewer days, each reading keeps its time: "Kwh fell 3.4% between
+    00:00 on May 2, 2026 and 23:00 on May 2, 2026".
+  - A day is now "On May 7, 2026" in the opener and the waffle, not "In May
+    7, 2026".
+  - If every scene ever fails the drafter's own checks, `draft` stops with
+    the reasons and exits 1, and no page is written.
+
+- **The vetter passed a story with no scenes** (#130). A title and a sources
+  list were "safe to deliver": the browser check counted the page's own
+  `<section>`s as scenes. The count now covers only the story's scenes, and
+  "Renders correctly" fails a story whose data.json has none, in the static
+  pass too. `dstory vet` marks that dimension ✗ even when the browser checks
+  were skipped.
+
+- **`--vendor` said nothing when a library could not be downloaded** (#131).
+  The file kept the CDN reference, had no charts offline, and the command
+  exited 0. Each download is now tried three times. If a chart library still
+  fails, `dstory draft`, `bundle` and `build` name it ("✗ Not
+  self-contained: the charts still load their libraries from
+  cdn.jsdelivr.net...") and exit 1. `build(..., vendor=True)` warns, and
+  `result.bundle.offline` is False. `dstory vet` fails the file (see above).
+  `build()` also passes on "Hero image not found" and "Image file not found"
+  as warnings; it used to keep them in `result.bundle.warnings` only.
 
 - **The opener called a tied part "next"** (#127). With Gadget and Widget
   both at 140 units, the second frame said "In Q1 2024, Gadget made up 42% of

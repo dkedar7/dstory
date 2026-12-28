@@ -255,9 +255,10 @@ def make_server(root: str | Path = "."):
         vendored, warnings}.
 
         `self_contained` is true only when the file needs nothing else: no local
-        file and no script from the network. Without vendor=true the charts load
-        d3 and scrollama from a CDN: `remote` lists the hosts, `self_contained`
-        is false and `hint` says how to fix it. If a claim contradicts its
+        file, no script and no web font from the network. Without vendor=true
+        the charts load d3 and scrollama from a CDN: `remote` lists the hosts,
+        `remote_fonts` the fonts' host, `self_contained` is false and `hint`
+        says how to fix it. vendor=true inlines the libraries and the fonts. If a claim contradicts its
         value, nothing is written and the result lists the drift ({"bundled":
         false, "claim_drift": [...]}); a data.json the schema refuses comes back
         as {"bundled": false, "errors": [...]}. With strict=true, a number or a

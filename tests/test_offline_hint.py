@@ -27,6 +27,12 @@ def cdn(monkeypatch):
             return b"\0asm\x01\0\0\0", {}
         if "vizzu" in url:
             return b"class V{static options(o){V.o=o}}/* wasmUrl */export{V as default};", {"x-jsd-version": "0.18.7"}
+        if "fonts.googleapis.com/" in url:
+            return (b"/* latin */ @font-face { font-family: 'Inter Tight'; font-weight: 400; "
+                    b"src: url(https://fonts.gstatic.com/s/t/latin.woff2) format('woff2'); "
+                    b"unicode-range: U+0000-00FF; }"), {}
+        if url.endswith(".woff2"):
+            return b"wOF2 a font", {}
         return b"/* a library */", {}
     monkeypatch.setattr(bundle_mod, "_fetch_bytes", fetch)
 

@@ -2435,11 +2435,14 @@ def check_editorial(html: str, data: dict[str, Any]) -> Dimension:
     return r
 
 
-_VENDORED_SCRIPT = re.compile(r"<script\b[^>]*\bdata-vendored=[^>]*>.*?</script>", re.I | re.S)
+# A library (<script>) or the theme's fonts (<style>, base64 that can spell
+# "3d" or "webgl" by chance) inlined by `bundle --vendor`.
+_VENDORED_SCRIPT = re.compile(r"<(script|style)\b[^>]*\bdata-vendored=[^>]*>.*?</\1>", re.I | re.S)
 
 
 def _strip_vendored(html: str) -> str:
-    """Drop third-party library blocks inlined by `dstory bundle --vendor`."""
+    """Drop third-party blocks inlined by `dstory bundle --vendor`: library
+    scripts and the web fonts' stylesheet."""
     return _VENDORED_SCRIPT.sub("", html)
 
 
@@ -2668,7 +2671,9 @@ def check_static_a11y(html: str, data: dict[str, Any]) -> Dimension:
 
 BROWSER_AUDIT_JS = r"""
 (() => {
-  const sceneEls = Array.from(document.querySelectorAll('[data-scene], .scene, .step, section'));
+  // The page template has <section>s of its own (the title block, Sources &
+  // Methodology), so only a story's scenes count here (#130).
+  const sceneEls = Array.from(document.querySelectorAll('[data-scene], .scene, .step'));
   const sampleSelectors = ['p', 'h1', 'h2', '.commentary'];
   const colorSamples = [];
   for (const sel of sampleSelectors) {
@@ -4266,6 +4271,34 @@ def browser_available() -> tuple[bool, str]:
     return _BROWSER_STATUS
 
 
+def check_offline(html_text: str) -> tuple[list[str], list[str]]:
+    """(issues, notes) for a file bundled with `--vendor`, which asks for a
+    file that works with no network (#131, #30). A chart library still
+    loaded from a CDN fails: offline, the file has no charts, and a reader
+    with the network up would never show it, so the browser check cannot
+    catch it. Fonts still loaded from Google are a note: offline, the text
+    falls back to system fonts. A file bundled without `--vendor` is not
+    judged here; `dstory bundle` says that it needs the network."""
+    from .bundle import VENDOR_MARKER, _remote_script_hosts, _remote_style_hosts
+
+    if VENDOR_MARKER not in html_text:
+        return [], []
+    issues, notes = [], []
+    scripts = _remote_script_hosts(html_text)
+    if scripts:
+        issues.append(
+            f"Bundled with --vendor to work offline, but the charts still load their libraries "
+            f"from {' and '.join(scripts)}: opened with no network, the file shows no charts. "
+            "Bundle again with the network up (`dstory bundle <project> --vendor`).")
+    fonts = _remote_style_hosts(html_text)
+    if fonts:
+        notes.append(
+            f"Bundled with --vendor, but the fonts still load from {' and '.join(fonts)}: "
+            "offline, the text falls back to system fonts. Bundle again with the network up "
+            "to inline them.")
+    return issues, notes
+
+
 def vet(
     html: str | Path,
     *,
@@ -4310,6 +4343,14 @@ def vet(
     for note in figure_notes:
         a11y.note(note)
 
+    # A story with no scenes is a title and a sources list: nothing to read.
+    # The check needs no browser, so the static pass makes it too (#130).
+    scenes = data_obj.get("scenes") if isinstance(data_obj, dict) else None
+    no_scenes = None if scenes else (
+        "The story has no scenes, so a reader sees only its title and sources. "
+        "Add a scene to data.json (`dstory scene <project> <id>`), or build from "
+        "data with `dstory draft`.")
+
     skip_reason = "browser=False"
     if browser is None:
         browser, why = browser_available()
@@ -4332,6 +4373,15 @@ def vet(
         renders.note(f"Skipped ({skip_reason}). Charts were NOT checked in a browser.")
         visual  = Dimension("Visual quality", skipped=True)
         visual.note(f"Skipped ({skip_reason}).")
+    if no_scenes:
+        # One plain message instead of "no scenes in DOM" at every viewport.
+        renders.issues[:] = [i for i in renders.issues if not i.endswith("no scenes in DOM.")]
+        renders.fail(no_scenes)
+    offline_issues, offline_notes = check_offline(html_text)
+    for issue in offline_issues:
+        renders.fail(issue)
+    for note in offline_notes:
+        renders.note(note)
 
     report = Report(
         html_path=str(html_path),
