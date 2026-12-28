@@ -1,7 +1,8 @@
 """Bundle a story project into a single self-contained HTML file.
 
 Inlines local CSS/JS, embeds data.json as window.__STORY_DATA__, base64-encodes
-referenced images. CDN-hosted assets are left as external references.
+referenced images. CDN-hosted libraries and web fonts are left as external
+references, unless `vendor=True` inlines them too.
 
 This is the Python equivalent of the old `bundle_story.sh` — same regex strategy
 but with a tighter, testable interface and a typed result.
@@ -36,6 +37,16 @@ class BundleResult:
     # (["cdn.jsdelivr.net", "unpkg.com"] without `vendor=True`). While this
     # is not empty the charts need the network.
     remote: list[str] = field(default_factory=list)
+    # Hosts the file still loads stylesheets or fonts from (the theme's web
+    # fonts at fonts.googleapis.com without `vendor=True`). Offline, the text
+    # falls back to system fonts; the charts are not affected (#30).
+    remote_fonts: list[str] = field(default_factory=list)
+
+    @property
+    def offline(self) -> bool:
+        """True when the file loads nothing from the network and needs no
+        other file: it works opened from an email attachment with Wi-Fi off."""
+        return self.self_contained and not self.remote and not self.remote_fonts
 
     @property
     def self_contained(self) -> bool:
@@ -72,7 +83,12 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 no network. A story with a vizzu scene also gets Vizzu and
                 its WebAssembly inlined (about 615 KB more), so the animated
                 scene plays offline too; a story without one gets no Vizzu
-                at all. Requires network at bundle time; adds ~300 KB.
+                at all. The theme's web fonts are inlined too, only the
+                character sets the story's text uses (70 to 250 KB for
+                Latin). Requires network at bundle time; adds ~300 KB plus
+                the fonts. A library that cannot be downloaded (after two
+                retries) stays a CDN reference and is named in `warnings`;
+                `offline` is then False and `dstory vet` fails the file.
                 Theme fonts still come from Google Fonts for now.
         check_claims: if True (default), run the static claim cross-check
                 and raise ClaimDriftError when a claim's text contradicts its
@@ -382,6 +398,12 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     vendored: list[str] = []
     if vendor:
         html = _vendor_remote_scripts(html, raw_data, warnings, vendored)
+        html = _vendor_google_fonts(html, json.dumps(raw_data, ensure_ascii=False),
+                                    warnings, vendored)
+        # The file says it was asked to work offline, so `dstory vet` can
+        # fail one that still loads a library from a CDN (#131, #30).
+        if "<head>" in html:
+            html = html.replace("<head>", "<head>\n  " + VENDOR_MARKER, 1)
 
     # 9. Anything we inline (<script src>, stylesheet <link>, <img src>) that
     # still points at a local file means the inlining regexes missed it (odd
@@ -418,6 +440,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         warnings=warnings,
         vendored=vendored,
         remote=_remote_script_hosts(html),
+        remote_fonts=_remote_style_hosts(html),
     )
 
 
@@ -658,13 +681,29 @@ _MOTION_BRIDGE = (
 _FETCHED: dict[str, tuple[bytes, dict[str, str]]] = {}
 
 
+# Google Fonts serves WOFF2, the smallest format, only to a browser it knows.
+_FONTS_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+_RETRY_DELAYS = (0.5, 1.5)   # a CDN that answers 403 or times out once often answers the next time
+
+
 def _fetch_bytes(url: str, timeout: float = 30.0) -> tuple[bytes, dict[str, str]]:
-    """(the bytes at `url`, its response headers in lower case)."""
+    """(the bytes at `url`, its response headers in lower case). Tries
+    three times before it gives up (#131); a failure is not cached."""
     if url not in _FETCHED:
+        import time
         import urllib.request
-        req = urllib.request.Request(url, headers={"User-Agent": "dstory-bundler"})
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            _FETCHED[url] = (resp.read(), {k.lower(): v for k, v in resp.headers.items()})
+        ua = _FONTS_UA if "fonts.googleapis.com/" in url else "dstory-bundler"
+        req = urllib.request.Request(url, headers={"User-Agent": ua})
+        for attempt in range(len(_RETRY_DELAYS) + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    _FETCHED[url] = (resp.read(), {k.lower(): v for k, v in resp.headers.items()})
+                break
+            except Exception:
+                if attempt == len(_RETRY_DELAYS):
+                    raise
+                time.sleep(_RETRY_DELAYS[attempt])
     return _FETCHED[url]
 
 
@@ -788,6 +827,116 @@ def _vendor_remote_scripts(html: str, raw_data: dict, warnings: list[str],
             vendored.append(f"vizzu {version} (wasm)".replace("  ", " "))
 
     return html
+
+
+VENDOR_MARKER = '<meta name="dstory-vendor" content="offline">'
+
+_FONTS_LINK_RE = re.compile(
+    r'<link\b[^>]*\bhref="(?P<href>https://fonts\.googleapis\.com/[^"]+)"[^>]*>\s*', re.IGNORECASE)
+_FONTS_PRECONNECT_RE = re.compile(
+    r'<link\b(?=[^>]*\brel="preconnect")[^>]*\bhref="https://fonts\.(?:googleapis|gstatic)\.com/?"'
+    r'[^>]*>\s*', re.IGNORECASE)
+_FONT_FACE_RE = re.compile(r"(?:/\*\s*(?P<subset>[\w-]+)\s*\*/\s*)?(?P<body>@font-face\s*\{[^}]*\})")
+
+
+def _unicode_ranges(spec: str) -> list[tuple[int, int]]:
+    """[(0x0, 0xFF), (0x131, 0x131)] for "U+0000-00FF, U+0131"."""
+    out = []
+    for part in spec.split(","):
+        m = re.fullmatch(r"\s*U\+([0-9A-Fa-f?]+)(?:-([0-9A-Fa-f]+))?\s*", part)
+        if not m:
+            continue
+        lo = m.group(1)
+        if "?" in lo:                                  # U+4?? is a range of its own
+            out.append((int(lo.replace("?", "0"), 16), int(lo.replace("?", "F"), 16)))
+        else:
+            out.append((int(lo, 16), int(m.group(2) or lo, 16)))
+    return out
+
+
+def _vendor_google_fonts(html: str, text: str, warnings: list[str],
+                         vendored: list[str]) -> str:
+    """Inline the theme's Google Fonts stylesheet and its WOFF2 files (#30).
+
+    Only the character sets the story's text uses go in (Google splits each
+    font into Latin, Latin Extended, Cyrillic, Greek, Vietnamese...), so a
+    story in English carries 70 to 250 KB of fonts, by theme. A variable font's
+    weights share one file, which goes in once. If anything cannot be
+    downloaded the link stays, with a warning: offline, the text then falls
+    back to system fonts, and the charts are not affected."""
+    import html as htmllib
+
+    links = [m for m in _FONTS_LINK_RE.finditer(html)
+             if re.search(r'\brel="stylesheet"', m.group(0), flags=re.IGNORECASE)]
+    if not links:
+        return html
+    used = {ord(c) for c in text} | set(range(0x20, 0x7F))
+    files = 0
+    for m in links:
+        href = htmllib.unescape(m.group("href"))
+        try:
+            css = _fetch_bytes(href)[0].decode("utf-8")
+            faces = []          # [declarations, url, weights] per font file
+            by_url: dict[str, list] = {}
+            for face in _FONT_FACE_RE.finditer(css):
+                body = face.group("body")
+                rng = re.search(r"unicode-range:\s*([^;}]+)", body)
+                if rng and not any(lo <= cp <= hi for lo, hi in _unicode_ranges(rng.group(1))
+                                   for cp in used):
+                    continue
+                src = re.search(r"url\((https://[^)\s]+)\)", body)
+                if not src:
+                    continue
+                weight = (re.search(r"font-weight:\s*([^;}]+)", body) or [None, "400"])[1].strip()
+                if src.group(1) in by_url:
+                    by_url[src.group(1)][2].append(weight)
+                    continue
+                entry = [body, src.group(1), [weight]]
+                by_url[src.group(1)] = entry
+                faces.append(entry)
+            if not faces:
+                raise ValueError("the stylesheet has no @font-face for this story's text")
+            blocks = []
+            for body, url, weights in faces:
+                data, _ = _fetch_bytes(url)
+                mime = "font/woff2" if url.endswith(".woff2") else (
+                    mimetypes.guess_type(url)[0] or "font/ttf")
+                body = body.replace(url, f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}")
+                nums = sorted({int(w) for w in weights if w.isdigit()})
+                if len(nums) > 1:                     # one variable file serves every weight
+                    body = re.sub(r"font-weight:\s*[^;}]+", f"font-weight: {nums[0]} {nums[-1]}", body, count=1)
+                blocks.append(body)
+        except Exception as e:
+            warnings.append(f"Vendor: could not inline the theme's web fonts ({e}) — left as "
+                            "a link to fonts.googleapis.com; offline, the text falls back to "
+                            "system fonts.")
+            continue
+        families = sorted(set(re.findall(r"font-family:\s*'([^']+)'", " ".join(blocks))))
+        style = (f'<style data-vendored="{htmllib.escape(href, quote=True)}">\n'
+                 f"/* {', '.join(families)}: Google Fonts, each under its own open licence "
+                 "(SIL OFL or Apache 2.0), inlined by `dstory bundle --vendor`. */\n"
+                 + "\n".join(blocks) + "\n</style>\n")
+        html = html.replace(m.group(0), style, 1)
+        files += len(blocks)
+    if files:
+        html = _FONTS_PRECONNECT_RE.sub("", html)
+        vendored.append(f"{files} font file{'s' if files != 1 else ''}")
+    return html
+
+
+def _remote_style_hosts(html: str) -> list[str]:
+    """Hosts the bundled file loads stylesheets or fonts from when it is
+    opened: a `<link rel="stylesheet" href="https://...">`, or an `@import`
+    or `url(https://...)` in a `<style>` block. A link to a page is not a load."""
+    hosts: set[str] = set()
+    for m in re.finditer(r"<link\b[^>]*>", html, flags=re.IGNORECASE):
+        tag = m.group(0)
+        if re.search(r'\brel="stylesheet"', tag, flags=re.IGNORECASE):
+            hosts.update(re.findall(r'\bhref="https?://([^/"]+)', tag, flags=re.IGNORECASE))
+    for m in re.finditer(r"<style\b[^>]*>([\s\S]*?)</style>", html, flags=re.IGNORECASE):
+        hosts.update(re.findall(r"""(?:@import\s+(?:url\()?|url\()\s*["']?https?://([^/"')\s]+)""",
+                                m.group(1)))
+    return sorted(hosts)
 
 
 def _remote_script_hosts(html: str) -> list[str]:

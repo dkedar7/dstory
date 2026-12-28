@@ -236,10 +236,10 @@ def test_a_drafted_scene_that_says_a_stray_number_is_dropped(monkeypatch):
 
     monkeypatch.setattr(draft_mod._Drafter, "_trend_text", noisy)
     df = pd.DataFrame({"year": [2020, 2021, 2022, 2023], "sales": [10, 14, 13, 20]})
-    d = dstory.draft(df, title="Sales")
-    assert "scene-trend" not in [s["id"] for s in d.story["scenes"]]
-    assert any(r.startswith("(dropped) scene-trend: it says \"9,999\"") for r in d.reasons), \
-        d.reasons
+    # The trend is this table's only scene, so dropping it leaves no story:
+    # draft() says so, with the reason, instead of writing an empty page (#129).
+    with pytest.raises(ValueError, match='\\(dropped\\) scene-trend: it says "9,999"'):
+        dstory.draft(df, title="Sales")
 
 
 # ---- in a real browser ------------------------------------------------------

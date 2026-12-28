@@ -83,17 +83,24 @@ def _network(bundle: Any) -> dict[str, Any]:
     says that no local file reference survived. A file bundled without
     `vendor` loads d3 and scrollama from a CDN and shows no charts offline,
     and it was reported `self_contained: true`. Here it is true only when the
-    file also loads no script from the network."""
+    file also loads no script from the network, and, since #30's fonts
+    milestone, no web font either (`remote_fonts`)."""
     remote = list(getattr(bundle, "remote", None) or [])
+    fonts = list(getattr(bundle, "remote_fonts", None) or [])
     out: dict[str, Any] = {
-        "self_contained": bool(bundle.self_contained) and not remote,
+        "self_contained": bool(bundle.self_contained) and not remote and not fonts,
         "remote": remote,
         "vendored": list(getattr(bundle, "vendored", None) or []),
     }
+    if fonts:
+        out["remote_fonts"] = fonts
     if remote:
         out["hint"] = (f"The charts load their libraries from {' and '.join(remote)}, so the "
                        "file needs the network: opened offline it shows the text and no charts. "
                        "Call bundle_story with vendor=true for a file that works offline.")
+    elif fonts:
+        out["hint"] = (f"The fonts load from {' and '.join(fonts)}: offline, the text falls "
+                       "back to system fonts. Call bundle_story with vendor=true to inline them.")
     return out
 
 
