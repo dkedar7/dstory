@@ -1,19 +1,13 @@
 # dstory
 
-> Turn DataFrames into NYT-style scrollytelling and slide-deck data stories — one self-contained HTML file you can email, host, or present. Pure Python in, no JavaScript required.
+**Turn a pandas DataFrame into an interactive data story, in one HTML file.** NYT-style scrollytelling or slides that you can email, host or present, in Python, with no JavaScript required.
 
-**[📖 Documentation](https://dkedar7.github.io/dstory/)** ·
-**[▶ Live demo: *Ctrl-Alt-Reinvent — Microsoft, 1975–2025*](https://dkedar7.github.io/dstory/demo/)** — a 40-scene data essay built with dstory ·
-**[▶ Live stories](https://dkedar7.github.io/dstory/stories/)** — nine stories on public data, each the output of one `dstory draft` command, shown with its command, data and vet report ·
-**[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes ·
-**[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
-**[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured ·
-**[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built ·
-**[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** (on the site from the next release) — one Markdown file, the story it builds, and what happens when its data changes ·
-**[▶ A camera over your own chart](https://dkedar7.github.io/dstory/focus/)** (on the site from the next release) — a focus scene zooms, pans and highlights over one matplotlib chart as the reader scrolls ·
-**[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
-**[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
-**[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
+[![A scene from a dstory story: a bar chart of CO2 per person, headed The United States is still well ahead](https://raw.githubusercontent.com/dkedar7/dstory/main/docs/agent/scene-countries.png)](https://dkedar7.github.io/dstory/agent/)
+
+**[Documentation](https://dkedar7.github.io/dstory/)** ·
+**[Live demo](https://dkedar7.github.io/dstory/demo/)**, a 40-scene data essay on Microsoft, 1975 to 2025 ·
+**[Nine stories on public data](https://dkedar7.github.io/dstory/stories/)**, each from one `dstory draft` command ·
+[More examples](#more-examples)
 
 `dstory` is the deterministic infrastructure for data stories: a one-call builder, a single-file bundler, a 5-dimension vetter (renders / data fidelity / editorial integrity / visual / a11y), a brand system for your colors and typography, and pydantic schemas that surface authoring bugs at build time instead of delivery time.
 
@@ -39,6 +33,18 @@ Add `--mode slides` for a deck. Then edit `sales/data.json` and run
 [nine live stories on public data](#live-stories-on-public-data) show what
 that one command writes, each next to its command. The rest of this page covers authoring by
 hand.
+
+## More examples
+
+- **[▶ Bring your own figure](https://dkedar7.github.io/dstory/figures/)** — a matplotlib figure as a scene: one script, and the story it writes in three themes
+- **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included
+- **[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured
+- **[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built
+- **[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** (on the site from the next release) — one Markdown file, the story it builds, and what happens when its data changes
+- **[▶ A camera over your own chart](https://dkedar7.github.io/dstory/focus/)** (on the site from the next release) — a focus scene zooms, pans and highlights over one matplotlib chart as the reader scrolls
+- **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live
+- **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities
+- **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
 
 ## Who is this for?
 
