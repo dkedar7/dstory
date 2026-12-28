@@ -6,7 +6,7 @@
 
 **[Documentation](https://dkedar7.github.io/dstory/)** ·
 **[Live demo](https://dkedar7.github.io/dstory/demo/)**, a 40-scene data essay on Microsoft, 1975 to 2025 ·
-**[Nine stories on public data](https://dkedar7.github.io/dstory/stories/)**, each from one `dstory draft` command ·
+**[Live stories](https://dkedar7.github.io/dstory/stories/)**, nine stories on public data, each from one `dstory draft` command ·
 [More examples](#more-examples)
 
 `dstory` is the deterministic infrastructure for data stories: a one-call builder, a single-file bundler, a 5-dimension vetter (renders / data fidelity / editorial integrity / visual / a11y), a brand system for your colors and typography, and pydantic schemas that surface authoring bugs at build time instead of delivery time.
