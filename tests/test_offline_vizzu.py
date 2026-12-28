@@ -411,3 +411,23 @@ def test_the_vetter_passes_a_vendored_story_and_sees_its_chart(tmp_path):
     assert not res.report.skipped
     assert res.bundle.size_bytes < 1500 * 1024
     assert not [w for w in res.bundle.warnings if "over" in w and "target" in w]
+
+
+@pytest.mark.parametrize("theme, display, body", [
+    ("warm-print", "Source Serif 4", "Hanken Grotesk"),
+    ("tech-glow", "Hanken Grotesk", "JetBrains Mono"),
+])
+def test_offline_the_themes_own_fonts_are_in_the_file(pw, tmp_path, theme, display, body):
+    """#30, milestone 2: with the network refused, the theme's fonts are
+    there (document.fonts.check), so the text looks as designed offline."""
+    res = _vendored(build(story(PLAIN_SCENE, theme=theme), tmp_path / theme, vendor=True))
+    assert res.bundle.offline, (res.bundle.remote, res.bundle.remote_fonts)
+    page, errors, console, refused = _watch_offline(pw, res.html)
+    page.evaluate("document.fonts.ready")
+    page.wait_for_timeout(300)
+    for family in (display, body):
+        assert page.evaluate(f"document.fonts.check('16px \"{family}\"')"), (theme, family)
+        assert family in page.evaluate(FONTS_LOADED_JS), (theme, family)
+    _only_fonts(refused, console)
+    assert not errors, errors
+    page.close()

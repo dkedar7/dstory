@@ -27,7 +27,8 @@ dstory draft sales.csv            # -> sales/dist/story.html
 or, in a notebook, `dstory.build(pd.read_csv("sales.csv"), "sales")`.
 
 You get one HTML file to email or host (`--vendor` also inlines the chart
-libraries, so [the charts work with no network](#works-with-no-network---vendor)).
+libraries and the theme's fonts, so [the file works with no
+network](#works-with-no-network---vendor)).
 It picks the charts and writes the
 headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. A reader can click a number in a
