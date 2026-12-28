@@ -2435,11 +2435,14 @@ def check_editorial(html: str, data: dict[str, Any]) -> Dimension:
     return r
 
 
-_VENDORED_SCRIPT = re.compile(r"<script\b[^>]*\bdata-vendored=[^>]*>.*?</script>", re.I | re.S)
+# A library (<script>) or the theme's fonts (<style>, base64 that can spell
+# "3d" or "webgl" by chance) inlined by `bundle --vendor`.
+_VENDORED_SCRIPT = re.compile(r"<(script|style)\b[^>]*\bdata-vendored=[^>]*>.*?</\1>", re.I | re.S)
 
 
 def _strip_vendored(html: str) -> str:
-    """Drop third-party library blocks inlined by `dstory bundle --vendor`."""
+    """Drop third-party blocks inlined by `dstory bundle --vendor`: library
+    scripts and the web fonts' stylesheet."""
     return _VENDORED_SCRIPT.sub("", html)
 
 

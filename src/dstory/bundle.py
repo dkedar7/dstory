@@ -84,7 +84,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 its WebAssembly inlined (about 615 KB more), so the animated
                 scene plays offline too; a story without one gets no Vizzu
                 at all. The theme's web fonts are inlined too, only the
-                character sets the story's text uses (about 140 KB for
+                character sets the story's text uses (70 to 250 KB for
                 Latin). Requires network at bundle time; adds ~300 KB plus
                 the fonts. A library that cannot be downloaded (after two
                 retries) stays a CDN reference and is named in `warnings`;
@@ -860,7 +860,7 @@ def _vendor_google_fonts(html: str, text: str, warnings: list[str],
 
     Only the character sets the story's text uses go in (Google splits each
     font into Latin, Latin Extended, Cyrillic, Greek, Vietnamese...), so a
-    story in English carries about 140 KB of fonts. A variable font's
+    story in English carries 70 to 250 KB of fonts, by theme. A variable font's
     weights share one file, which goes in once. If anything cannot be
     downloaded the link stays, with a warning: offline, the text then falls
     back to system fonts, and the charts are not affected."""

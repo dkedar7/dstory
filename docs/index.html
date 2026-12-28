@@ -257,7 +257,7 @@ dstory bundle my-story --vendor
 dstory vet my-story/dist/story.html --data my-story/data.json</code></pre>
 
 <h2 id="markdown">Write the story in Markdown</h2>
-<p class="unreleased">Coming in 0.18: this is on <code>main</code> and not on PyPI yet.</p>
+<p class="unreleased">New in 0.18.</p>
 <p>A story can be one Markdown file. Front matter names the title, the theme and the data file;
 each <code>##</code> heading is a scene; a <code>::: chart</code> block draws the scene's chart
 with a cookbook recipe; and <code>{=...}</code> writes a number <strong>from the data</strong>
@@ -367,7 +367,7 @@ a scrolly scene, are not supported yet. matplotlib is not a dependency of dstory
 <code>build()</code> uses the one you drew the figure with.</p>
 
 <h2 id="focus">Focus scenes: a camera over a picture</h2>
-<p class="unreleased">Coming in 0.18: this is on <code>main</code> and not on PyPI yet.</p>
+<p class="unreleased">New in 0.18.</p>
 <p>A scene of kind <code>"focus"</code> holds one picture still beside its text and moves a camera
 over it as the reader scrolls. The picture is a figure of your own: a matplotlib chart, any SVG,
 or a photo. Each step can <code>zoom_to</code> a part, <code>pan_to</code> a point
@@ -398,7 +398,7 @@ vetter answers to three mistakes</p>
   <tr><td><code>bleed</code></td><td>Full-viewport cinematic moment.</td></tr>
   <tr><td><code>pinned</code></td><td>Central object pinned for one scroll-section, transformed by scroll progress (<code>onProgress</code>).</td></tr>
   <tr><td><code>custom</code></td><td>Chrome-free; the renderer owns the entire <code>&lt;section&gt;</code>. Kinetic typography, embedded interactives, anything.</td></tr>
-  <tr><td><code>focus</code></td><td>Coming in 0.18. One picture of your own, sticky beside stepping text; each step moves a camera over it: zoom, pan, highlight. See <a href="#focus">Focus scenes</a>.</td></tr>
+  <tr><td><code>focus</code></td><td>From 0.18. One picture of your own, sticky beside stepping text; each step moves a camera over it: zoom, pan, highlight. See <a href="#focus">Focus scenes</a>.</td></tr>
 </table>
 <p>Per scene: <code>width</code> (<code>narrow / default / wide / full</code>), <code>chrome: false</code>
 to drop the auto-generated headline/commentary elements, and <code>alt</code> for the
@@ -590,11 +590,11 @@ with the animated scene: save it, turn off Wi-Fi and open it.</p>
 <h2 id="cli-ref">CLI reference</h2>
 <table>
   <tr><td><code>dstory init</code></td><td>Scaffold a project — <code>--theme</code> (preset or TOML path), <code>--audience</code>, <code>--mode</code>, <code>--title</code>.</td></tr>
-  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). Coming in 0.18,
+  <tr><td><code>dstory scene</code></td><td>Add a scene script — <code>--from &lt;recipe&gt;</code> (cookbook) or <code>--kind</code> (blank stub). Wires index.html automatically. From 0.17, <code>--figure &lt;file&gt;</code> makes the scene show an SVG or PNG file instead: the file is copied into <code>figures/</code> and the scene is added to data.json (<code>--narrow &lt;file&gt;</code> adds a drawing for phones). From 0.18,
 <code>--kind focus --figure &lt;file&gt;</code> makes a <a href="#focus">focus scene</a> with two
 steps to start from and lists the parts of the picture a step can name. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
-  <tr><td><code>dstory build</code></td><td>Coming in 0.18. A story written as Markdown → project and <code>dist/story.html</code>, vetted. <code>--out</code> for the project folder, <code>--vendor</code> for offline, <code>--no-vet</code>, <code>--no-browser</code>, <code>--no-receipts</code>. <code>dstory draft data.csv --markdown</code> writes a <code>story.md</code> to start from.</td></tr>
+  <tr><td><code>dstory build</code></td><td>From 0.18. A story written as Markdown → project and <code>dist/story.html</code>, vetted. <code>--out</code> for the project folder, <code>--vendor</code> for offline, <code>--no-vet</code>, <code>--no-browser</code>, <code>--no-receipts</code>. <code>dstory draft data.csv --markdown</code> writes a <code>story.md</code> to start from.</td></tr>
   <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
   <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks, <code>--no-receipts</code> to leave the numbers in the text as plain text.</td></tr>
   <tr><td><code>dstory vet</code></td><td>5-dimension report — <code>--no-browser</code> for static checks only.</td></tr>

@@ -102,7 +102,7 @@ def init(slug: str, theme: str, audience: str, mode: str, title: str, overwrite:
 @click.option("--vendor", is_flag=True,
               help="Inline the CDN runtime libs (d3, scrollama, Motion, and Vizzu with "
                    "its WebAssembly when a scene uses it) and the theme's fonts, so the "
-                   "file works with no network. Needs network now; adds ~450 KB, ~1 MB "
+                   "file works with no network. Needs network now; adds ~300 KB plus the fonts (70 to 250 KB), ~1 MB "
                    "with Vizzu. Exits 1 if a library could not be downloaded.")
 @click.option("--no-check-claims", is_flag=True,
               help="Bundle even when a claim's text contradicts its value.")

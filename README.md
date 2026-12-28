@@ -9,8 +9,8 @@
 **[▶ Vetter benchmark](https://dkedar7.github.io/dstory/evidence/)** — errors planted in real-data stories, and what dstory said about each, misses included ·
 **[▶ Side by side with Closeread](https://dkedar7.github.io/dstory/compare/)** — one story built with Closeread on Quarto and with dstory, both live, with what a script measured ·
 **[▶ A session with the MCP server](https://dkedar7.github.io/dstory/agent/)** — twelve calls an AI assistant makes to `dstory mcp`, each with what was sent and what came back, and the story they built ·
-**[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** (on the site from the next release) — one Markdown file, the story it builds, and what happens when its data changes ·
-**[▶ A camera over your own chart](https://dkedar7.github.io/dstory/focus/)** (on the site from the next release) — a focus scene zooms, pans and highlights over one matplotlib chart as the reader scrolls ·
+**[▶ A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)** — one Markdown file, the story it builds, and what happens when its data changes ·
+**[▶ A camera over your own chart](https://dkedar7.github.io/dstory/focus/)** — a focus scene zooms, pans and highlights over one matplotlib chart as the reader scrolls ·
 **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live ·
 **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities ·
 **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
@@ -293,7 +293,7 @@ the released package.
 
 ## Write the story in Markdown
 
-*Coming in 0.18: on `main` now, not on PyPI yet.*
+*New in 0.18.*
 
 A story can be one Markdown file. Front matter names the title, the theme and
 the data file; each `##` heading is a scene; a `::: chart` block draws the
@@ -330,7 +330,7 @@ A CSV, TSV or JSON data file needs nothing beyond dstory itself; Excel and
 Parquet need `dstory[prep]`.
 
 **[A story written in Markdown](https://dkedar7.github.io/dstory/markdown/)**
-(on the site from the next release) is a 29-line file with three charts, shown next to the story
+is a 29-line file with three charts, shown next to the story
 it builds, with what it says after its data changes and what `dstory build`
 answers to five mistakes. In a checkout it is `docs/markdown/index.html`.
 
@@ -533,7 +533,7 @@ figure with.
 
 ## Focus scenes: a camera over a picture
 
-*Coming in 0.18: on `main` now, not on PyPI yet.*
+*New in 0.18.*
 
 A scene of kind `"focus"` holds one picture still beside its text and moves a
 camera over it as the reader scrolls. The picture is a figure of your own: a
@@ -577,7 +577,7 @@ that is neither a selector nor a box, a pan at scale 1 (where nothing can
 move), and a part named on a photo.
 
 **[A camera over your own chart](https://dkedar7.github.io/dstory/focus/)**
-(on the site from the next release) is one matplotlib chart of Britain's
+is one matplotlib chart of Britain's
 electricity and four steps, with what the camera shows at each step on three
 screens and what the vetter answers to three mistakes. In a checkout it is
 `docs/focus/index.html`.
@@ -616,7 +616,7 @@ you have them; a plain string is read as the name:
 ]
 ```
 
-Other commands: `dstory build story.md` (a story written as Markdown, coming in 0.18), `dstory draft data.csv` (a vetted story from a data file, zero config), `dstory themes` (the 8 brand presets), `dstory theme my-story warm-print` (re-theme a project), `dstory upgrade my-story` (bring a project's runtime up to date), `dstory recipes` (the cookbook), `dstory --help`.
+Other commands: `dstory build story.md` (a story written as Markdown, from 0.18), `dstory draft data.csv` (a vetted story from a data file, zero config), `dstory themes` (the 8 brand presets), `dstory theme my-story warm-print` (re-theme a project), `dstory upgrade my-story` (bring a project's runtime up to date), `dstory recipes` (the cookbook), `dstory --help`.
 
 **Upgrading dstory upgrades your projects.** A project keeps its own copy of
 `story.js` and `story.css`. After `pip install -U dstory`, the next
@@ -650,7 +650,8 @@ dstory.build(df, "sales", vendor=True)
   off. This includes the opener `dstory draft` writes, which an offline
   build used to drop. A story with no Vizzu scene gets no Vizzu at all.
 - The theme's web fonts are inlined, with only the character sets the
-  story's text uses: about 190 KB for a story in English (three families),
+  story's text uses: 70 to 250 KB for a story in English, by theme
+  (brutalist 70 KB, editorial-noir 188 KB, warm-print 246 KB),
   more when the text also has Greek, Cyrillic or Vietnamese letters. A
   variable font's weights share one file, which goes in once.
 - `dstory bundle` lists what went in and says whether the file stands alone:
@@ -937,19 +938,21 @@ is `docs/compare/index.html`.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 499 KB (`--vendor`) |
-| That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for its web fonts |
+| Build time, median of 3 | 19 s | 20 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 746 KB (`--vendor`, fonts included) |
+| That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for nothing |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-27 by `scripts/build_compare.py`. The Closeread document
-was written for the comparison and is in the repository
+Measured on 2026-12-28 by `scripts/build_compare.py` (the Closeread side on
+2026-12-27, so the two build times were not taken back to back). The
+Closeread document was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
 is a fair one. The page also lists what Closeread does that dstory does not:
-the story is a Markdown document, any chart library works, there are focus
-effects (zoom, pan, highlight), and its one-file build fetches nothing.
+any figure R, Python, Julia or Observable can draw, code blocks, equations
+and citations in the Markdown, focus effects on lines of code or text, and a
+page in a Quarto website or book.
 
 ## How is this different from…?
 
@@ -1035,7 +1038,7 @@ A `data.json` story is composed of scenes; each declares its `kind`:
 Every kind except `custom` shows the scene `headline` and `commentary` you write; `"chrome": false` hides them (and the source line) on `simple`, `scrolly` and `pinned` scenes. The vetter grades only text a reader can see, so hidden text is never scored or blocked on.
 - `vizzu` — animated data pivots declared as `frames[]`; supports rectangle/circle/line/area geometries × cartesian/polar coordinates × all channel combos. See [`references/vizzu-chart-gallery.md`](src/dstory/references/vizzu-chart-gallery.md) for the 40+ chart types this enables.
 - `custom` — chrome-free; the renderer owns the entire `<section>` mount. Use for kinetic typography, embedded interactives, full-bleed magazine layouts, anything the four-h2-then-mount pattern doesn't fit.
-- `focus` (coming in 0.18) — one picture of your own, sticky beside stepping text; each step moves a camera over it (zoom, pan, highlight). See [Focus scenes](#focus-scenes-a-camera-over-a-picture).
+- `focus` (from 0.18) — one picture of your own, sticky beside stepping text; each step moves a camera over it (zoom, pan, highlight). See [Focus scenes](#focus-scenes-a-camera-over-a-picture).
 
 From 0.17 any kind except `vizzu` can show a picture you already have in place of a chart script: `"figure": fig` in `build()`, or `"figure": "figures/trend.svg"` in data.json. See [Bring your own figure](#bring-your-own-figure).
 

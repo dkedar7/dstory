@@ -429,3 +429,15 @@ def test_the_cli_exits_1_with_the_reason_and_writes_no_page(tmp_path, monkeypatc
     r = CliRunner().invoke(cli, ["draft", "v.csv", "--no-vet"])
     assert r.exit_code == 1 and "no scene that passes its own checks" in " ".join(r.output.split())
     assert not (tmp_path / "v" / "dist" / "story.html").exists()
+
+
+def test_inlined_fonts_do_not_trip_the_3d_heuristic():
+    """Base64 font data spells "3d" now and then: the 3D note fired on every
+    vendored live story when the fonts went in, until the vetter skipped the
+    fonts' stylesheet as it skips inlined libraries."""
+    html = ('<html lang="en"><head><style data-vendored="https://fonts.googleapis.com/css2?x">'
+            "@font-face{src:url(data:font/woff2;base64,AB+3d/webgl+CD)}</style></head><body></body></html>")
+    r = vet_mod.check_static_a11y(html, {"meta": META, "scenes": []})
+    assert not [n for n in r.notes if "3D" in n], r.notes
+    own = html.replace(' data-vendored="https://fonts.googleapis.com/css2?x"', "")
+    assert [n for n in vet_mod.check_static_a11y(own, {"meta": META, "scenes": []}).notes if "3D" in n]

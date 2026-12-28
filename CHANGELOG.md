@@ -5,6 +5,8 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-28
+
 ### Added
 
 - **Strict vetting: a number nothing accounts for fails** (#75, milestone 2).
@@ -157,11 +159,14 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 - **`--vendor` files are fully offline, and say so** (#30, milestone 2).
   - The theme's web fonts are inlined too, with only the character sets the
-    story's text uses: about 190 KB for a story in English. Greek, Cyrillic
+    story's text uses: 70 to 250 KB for a story in English, by theme
+    (editorial-noir, the default, 188 KB). Greek, Cyrillic
     or Vietnamese letters bring their own set. A variable font's weights
     share one file, which goes in once. Opened with every network request
     refused, a vendored story asks for nothing; it used to ask Google for its
-    fonts.
+    fonts. The side by side with Closeread says so: dstory's one file is now
+    746 KB (warm-print's fonts are 246 KB of it) and, like Closeread's, asks
+    the network for nothing.
   - `dstory draft --vendor`, `dstory bundle --vendor` and `dstory build
     --vendor` end with a verdict: "✓ Self-contained: works with no network.",
     or what still loads from where.

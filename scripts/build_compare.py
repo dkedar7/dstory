@@ -690,7 +690,6 @@ it, with code blocks, equations, citations and everything else Quarto renders.</
 <li>Focus effects: zoom into part of a figure, pan across it, highlight lines of code or text as
 the reader scrolls. Scroll progress is available to Observable code.</li>
 <li>It is a Quarto document, so it can be a page of a Quarto website or book.</li>
-<li>Its one-file build asks the network for nothing. dstory's still fetches its fonts.</li>
 </ul>
 </div>
 <div>
@@ -705,7 +704,10 @@ a table a screen reader can use.</li>
 </ul>
 </div>
 </div>
-<p>dstory does not have Markdown authoring or focus effects yet. Both are planned.</p>
+<p>Since 0.18 dstory also takes a story written in Markdown (<code>dstory build story.md</code>,
+with each number written from the data) and has focus scenes (zoom, pan and highlight over one
+figure as the reader scrolls). Neither goes as far as Quarto's: dstory's Markdown has no code
+blocks, equations or citations, and its focus scenes do not highlight lines of code or text.</p>
 
 <h2>How this was measured</h2>
 <ul>

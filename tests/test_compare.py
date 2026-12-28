@@ -138,7 +138,9 @@ def test_the_page_reports_what_is_not_in_dstorys_favour():
     for e in noted:                                             # an error dstory did not stop
         assert "Built, with a note." in PAGE or "nothing is reported" in PAGE
     assert "What each does that the other does not" in PAGE
-    assert "does not have Markdown authoring or focus effects yet" in PAGE
+    # Since 0.18 dstory has both, and the page says how far each goes.
+    assert "does not have Markdown authoring or focus effects yet" not in PAGE
+    assert "has no code blocks, equations or citations" in " ".join(PAGE.split())
     assert D["seen"]["desktop"]["axe"]["incomplete"] == 0 or "could not judge" in PAGE
 
 
