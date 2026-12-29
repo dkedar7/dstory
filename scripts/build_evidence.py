@@ -1072,6 +1072,13 @@ def write_page(res: dict[str, Any]) -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dstory vetter benchmark: {n} planted errors</title>
 <meta name="description" content="{n} errors planted in correct data stories: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed.">
+<link rel="canonical" href="https://dkedar7.github.io/dstory/evidence/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dstory vetter benchmark: {n} planted errors">
+<meta property="og:description" content="{n} errors planted in correct data stories: {t['blocked']} blocked, {t['noted']} noted, {t['missed']} missed.">
+<meta property="og:url" content="https://dkedar7.github.io/dstory/evidence/">
+<meta property="og:image" content="https://dkedar7.github.io/dstory/agent/scene-countries.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {{ color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }}
   body {{ margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);

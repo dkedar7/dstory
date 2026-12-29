@@ -231,6 +231,13 @@ def write_page(res: dict[str, Any]) -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dstory: a matplotlib figure as a scene</title>
 <meta name="description" content="A {lines}-line Python script draws two matplotlib figures and passes them to dstory.build(). The page shows the script, the figures as matplotlib drew them, and the story a reader gets, live, in three themes.">
+<link rel="canonical" href="https://dkedar7.github.io/dstory/figures/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dstory: a matplotlib figure as a scene">
+<meta property="og:description" content="A {lines}-line Python script draws two matplotlib figures and passes them to dstory.build(). The page shows the script, the figures as matplotlib drew them, and the story a reader gets, live, in three themes.">
+<meta property="og:url" content="https://dkedar7.github.io/dstory/figures/">
+<meta property="og:image" content="https://dkedar7.github.io/dstory/agent/scene-countries.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {{ color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }}
   body {{ margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);
