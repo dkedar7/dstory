@@ -361,6 +361,11 @@ DOCS = sorted(glob.glob(str(ROOT / "docs" / "**" / "*.html"), recursive=True))
 CSVS = sorted(glob.glob(str(ROOT / "docs" / "**" / "*.csv"), recursive=True))
 
 
+# The focus example says one true number its data cannot check, so the page
+# shows a receipt of each kind (#76, milestone 3). Nothing else may.
+ON_PURPOSE = {"britain-up-close.html": [("scene 'mix'", ['"142"'])]}
+
+
 def test_every_story_in_the_docs_is_clean():
     seen = 0
     for path in DOCS:
@@ -368,7 +373,7 @@ def test_every_story_in_the_docs_is_clean():
         if not data:
             continue
         seen += 1
-        assert vet.unaccounted_numbers(data) == [], path
+        assert vet.unaccounted_numbers(data) == ON_PURPOSE.get(Path(path).name, []), path
     assert seen >= 6
 
 

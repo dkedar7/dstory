@@ -263,7 +263,10 @@ def test_keyboard_opens_it_and_focus_comes_back(pw, tmp_path):
     assert link.get_attribute("aria-expanded") == "true"
     page.keyboard.press("Escape")
     assert page.evaluate("document.activeElement.dataset.receiptKind") == "none"
-    assert link.get_attribute("aria-expanded") == "false"
+    # The dialog's close event, which resets aria-expanded, is a task queued
+    # after the Escape: wait for it (CI's runners are slower than a laptop).
+    page.wait_for_function("document.querySelector('.receipt-link--none')"
+                           ".getAttribute('aria-expanded') === 'false'", timeout=3000)
     page.close()
 
 
