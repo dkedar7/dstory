@@ -109,7 +109,8 @@ def draft_story(path: str, *, root: str | Path = ".", out: Optional[str] = None,
                 mode: str = "scroll", audience: str = "general-public",
                 source: Optional[str] = None, max_scenes: int = 5,
                 vendor: bool = False, opener: bool = True,
-                browser: Optional[bool] = None) -> dict[str, Any]:
+                browser: Optional[bool] = None,
+                measure: Optional[str] = None, dates: str = "auto") -> dict[str, Any]:
     """Draft, bundle and vet a story from a data file, like `dstory draft`."""
     from .api import build
     from .draft import draft
@@ -123,7 +124,8 @@ def draft_story(path: str, *, root: str | Path = ".", out: Optional[str] = None,
     if title is None:
         title = src.stem.replace("_", " ").replace("-", " ").strip().capitalize() or "Untitled story"
     d = draft(df, title=title, theme=theme, audience=audience, mode=mode,
-              max_scenes=max_scenes, source=source, opener=opener)
+              max_scenes=max_scenes, source=source, opener=opener, measure=measure,
+              dates=dates)
     result = build(d.story, target, scenes=d.scenes, vendor=vendor, vet=True,
                    browser=browser, overwrite=True)
     return {

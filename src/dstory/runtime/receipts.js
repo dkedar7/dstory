@@ -16,6 +16,12 @@
 // of the story lists every checked number, and print turns each figure into
 // a footnote whose arithmetic is printed at the end.
 //
+// Milestone 3: every other figure in those scenes, one no claim backs, has a
+// receipt too (window.__DSTORY_UNCHECKED__, from receipts.unchecked_marks).
+// It says whether the data in the page holds the number ("In the data", with
+// the row) or nothing checked it ("Not checked against the data"), so the
+// reader can tell a checked number from an unchecked one.
+//
 // Turn it off in data.json:  "meta": {"a11y": {"receipts": false}}
 // or per scene:              {"id": "s1", "a11y": {"receipts": false}}
 // or for the whole bundle:   dstory bundle my-story --no-receipts
@@ -24,6 +30,7 @@
   "use strict";
   if (window.__DSTORY_RECEIPTS_RT__) return;
   const MARKS = Array.isArray(window.__DSTORY_RECEIPTS__) ? window.__DSTORY_RECEIPTS__ : [];
+  const OTHERS = Array.isArray(window.__DSTORY_UNCHECKED__) ? window.__DSTORY_UNCHECKED__ : [];
   const dataOf = () => window.__STORY_DATA__ || null;
   const supported = typeof HTMLDialogElement === "function"
     && typeof HTMLDialogElement.prototype.showModal === "function";
@@ -405,6 +412,117 @@
     return true;
   }
 
+  // A number no claim backs (milestone 3): where the data holds it, or that
+  // nothing checked it.
+  function cellsOf(rows, idx, cols, scene) {
+    const panel = window.__DSTORY_DATA_PANEL__;
+    return (panel && scene) ? panel.cellText(rows, idx, cols, scene)
+      : cols.map(c => { const v = rows[idx] ? rows[idx][c] : ""; return v == null ? "" : String(v); });
+  }
+  function matchedTable(mark, rows, scene) {
+    const cols = [];
+    for (const i of mark.rows) for (const k of Object.keys(rows[i] || {})) if (!cols.includes(k)) cols.push(k);
+    const numeric = cols.map(c => mark.rows.every(i => rows[i] == null || rows[i][c] == null || typeof rows[i][c] === "number"));
+    const table = h("table", { class: "receipt__rows", "data-receipt-rows": mark.rows.join(",") });
+    table.append(h("caption", {}, `${mark.rows.length === 1 ? "The row that holds it" : "The rows that hold it"}: ${mark.rows.length.toLocaleString()} of ${rows.length.toLocaleString()}`));
+    const hr = h("tr");
+    cols.forEach((c, j) => hr.append(h("th", { scope: "col", class: numeric[j] ? "num" : "" }, c)));
+    table.append(h("thead", {}, hr));
+    const tbody = h("tbody");
+    mark.rows.forEach((i, n) => {
+      const tr = h("tr");
+      cellsOf(rows, i, cols, scene).forEach((text, j) => {
+        const cell = h(j === 0 ? "th" : "td", j === 0 ? { scope: "row" } : {}, text);
+        if (numeric[j]) cell.classList.add("num");
+        if (cols[j] === mark.columns[n]) cell.classList.add("receipt__used");
+        tr.append(cell);
+      });
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    return table;
+  }
+  function openOther(i, trigger) {
+    if (!supported) return false;
+    const mark = OTHERS[i];
+    if (!mark) return false;
+    const said = trigger ? trigger.textContent.trim() || mark.said : mark.said;
+    const d = dialog();
+    const inner = h("div", { class: "receipt__inner" });
+    const close = h("button", { type: "button", class: "receipt__close", "aria-label": "Close" }, "×");
+    close.addEventListener("click", () => d.close());
+    inner.append(h("div", { class: "receipt__head" },
+      h("h2", { class: "receipt__title", id: "dstory-receipt-title", tabindex: "-1", autofocus: "" },
+        mark.kind === "none" ? `“${said}” was not checked` : `Where “${said}” comes from`),
+      close));
+    inner.append(sentenceOf(trigger && !trigger.closest(".receipts-index") ? trigger : null,
+      { text: sentenceAround(mark) }));
+    d.dataset.receiptClaim = "";
+    d.dataset.receiptOther = String(i);
+    d.dataset.receiptKind = mark.kind;
+    delete d.dataset.receiptValue;
+    delete d.dataset.receiptRank;
+    const data = dataOf();
+    const rows = mark.dataset && data && data.datasets && Array.isArray(data.datasets[mark.dataset])
+      ? data.datasets[mark.dataset] : null;
+    const scene = sceneOf(mark.scene);
+    if (mark.kind === "none") {
+      d.dataset.receiptCheck = "unchecked";
+      inner.append(h("p", { class: "receipt__check receipt__check--none", role: "status" },
+        h("strong", {}, "Not checked against the data. "),
+        "No claim in this story works this number out, and no value in this page’s data gives it, "
+        + "so nothing could check it. It may well be right: the data here cannot show it."));
+    } else if (rows && Array.isArray(mark.rows) && mark.rows.length && mark.rows.every(r => rows[r])) {
+      d.dataset.receiptCheck = "matched";
+      const n = mark.rows.length;
+      inner.append(h("p", { class: "receipt__check receipt__check--data", role: "status" },
+        h("strong", {}, "In the data. "),
+        `This number is in ${n === 1 ? "this row" : `these ${n} rows`} of the scene’s data. `
+        + "No claim says how it was worked out, so it was matched against the data, not recomputed."));
+      inner.append(h("div", { class: "receipt__scroll", tabindex: "0", role: "region",
+        "aria-label": n === 1 ? "The row that holds it" : "The rows that hold it" }, matchedTable(mark, rows, scene)));
+      const table = scene && scene.dataset === mark.dataset
+        && document.querySelector(`details[data-scene-data="${CSS.escape(mark.scene)}"]`);
+      if (table && table.querySelector("tbody") && table.getClientRects().length > 0) {
+        const show = h("button", { type: "button", class: "receipt__show" },
+          n === 1 ? "Show this row in the data table" : "Show these rows in the data table");
+        show.addEventListener("click", () => { release(); d.close(); showInTable(mark.scene, mark.rows); });
+        inner.append(h("p", { class: "receipt__actions" }, show));
+      }
+    } else {
+      d.dataset.receiptCheck = "matched";
+      inner.append(h("p", { class: "receipt__check receipt__check--data", role: "status" },
+        h("strong", {}, "In the data. "),
+        "The scene’s data accounts for this number, as the story rounds it: it is one of the "
+        + "values, or a count, total, average or share of them. No claim says which, so it was "
+        + "matched, not recomputed."));
+    }
+    inner.append(h("p", { class: "receipt__foot" }, mark.kind === "none"
+      ? "Looked for in the data inside this page when the story was built. Nothing was fetched."
+      : "Matched when the story was built, against the data inside this page. Nothing was fetched."));
+    d.replaceChildren(inner);
+    if (d.open) { release(); d.close(); }
+    opener = trigger || null;
+    if (opener) opener.setAttribute("aria-expanded", "true");
+    d.showModal();
+    inner.scrollTop = 0;
+    serial += 1;
+    d.dataset.receiptOpened = String(serial);
+    return true;
+  }
+  // The sentence of the scene's text that holds a mark, for the list at the end.
+  function sentenceAround(mark) {
+    const scene = sceneOf(mark.scene);
+    const text = scene ? fieldText(scene, mark.field) : null;
+    if (!text) return mark.said;
+    // A sentence ends at . ! or ? before a space or the end: "29.3" goes on.
+    const ends = (i) => /[.!?]/.test(text[i]) && (i + 1 >= text.length || /\s/.test(text[i + 1]));
+    let a = mark.start, b = mark.end;
+    while (a > 0 && !ends(a - 1)) a -= 1;
+    while (b < text.length && !ends(b)) b += 1;
+    return text.slice(a, b + 1).trim();
+  }
+
   // ---- the links
   // `figure`: the element is a figure in the text (class receipt-link), not
   // a button in the list at the end.
@@ -424,18 +542,40 @@
     });
   }
 
+  function armOther(el, i, figure = true) {
+    const mark = OTHERS[i];
+    if (el.dataset.receiptOther !== undefined) return;
+    el.dataset.receiptOther = String(i);
+    el.dataset.receiptKind = mark.kind;
+    if (figure) el.classList.add("receipt-link", `receipt-link--${mark.kind}`);
+    if (!el.matches("button, a[href]")) { el.setAttribute("role", "button"); el.setAttribute("tabindex", "0"); }
+    el.setAttribute("aria-haspopup", "dialog");
+    el.setAttribute("aria-expanded", "false");
+    if (!el.title) el.title = mark.kind === "none" ? "Not checked against the data"
+      : "Show where this number is in the data";
+    el.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openOther(i, el); });
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      if (el.matches("button, a[href]") && e.key === "Enter") return;
+      e.preventDefault(); e.stopPropagation(); openOther(i, el);
+    });
+  }
+
   const fieldText = (scene, path) => {
     let node = scene;
     for (const key of String(path).split(".")) node = node == null ? node : node[key];
     return typeof node === "string" ? node : null;
   };
   const placed = {};      // mark index -> the link, or null when it could not be placed
-  function place(mark, i) {
+  const placedOther = {}; // the same for OTHERS
+  // Wrap a mark's stretch of the scene's text in a link: the link, null when
+  // the text changed or the stretch is taken, false while the scene is not drawn.
+  function wrap(mark) {
     const scene = sceneOf(mark.scene);
     const section = document.getElementById(mark.scene);
     if (!scene || !section || !section.matches("[data-scene]")) return false;
     const text = fieldText(scene, mark.field);
-    if (text === null || text.slice(mark.start, mark.end) !== mark.said) { placed[i] = null; return true; }
+    if (text === null || text.slice(mark.start, mark.end) !== mark.said) return null;
     const hosts = Array.from(section.querySelectorAll("h2, h3, p")).filter(n =>
       !n.closest("[data-mount], .scene-tools, .scene__source") && n.textContent === text);
     for (const host of hosts) {
@@ -451,40 +591,75 @@
           range.setEnd(node, mark.end - at);
           const link = h("a", {});
           range.surroundContents(link);
-          arm(link, mark.claim);
-          if (noteOf[mark.claim]) link.dataset.receiptNote = String(noteOf[mark.claim]);
-          placed[i] = link;
-          return true;
+          return link;
         }
         at += len;
       }
     }
-    return hosts.length ? (placed[i] = null, true) : false;
+    return hosts.length ? null : false;
+  }
+  function place(mark, i) {
+    const link = wrap(mark);
+    if (link === false) return false;
+    placed[i] = link;
+    if (link) {
+      arm(link, mark.claim);
+      if (noteOf[mark.claim]) link.dataset.receiptNote = String(noteOf[mark.claim]);
+    }
+    return true;
+  }
+  function placeOther(mark, i) {
+    const link = wrap(mark);
+    if (link === false) return false;
+    placedOther[i] = link;
+    if (link) {
+      armOther(link, i);
+      link.dataset.receiptNote = String(otherNote[i]);
+    }
+    return true;
   }
   function placeAll() {
     let done = true;
     MARKS.forEach((mark, i) => { if (placed[i] === undefined && !place(mark, i)) done = false; });
+    OTHERS.forEach((mark, i) => { if (placedOther[i] === undefined && !placeOther(mark, i)) done = false; });
     return done;
   }
   // ---- the list at the end: every checked number, numbered as its footnote
   const noteOf = {};            // claim id -> its footnote number, in reading order
   MARKS.forEach(m => { if (!noteOf[m.claim]) noteOf[m.claim] = Object.keys(noteOf).length + 1; });
+  // The numbers no claim backs come after the claims', in reading order.
+  const otherNote = {};         // OTHERS index -> its footnote number
+  OTHERS.forEach((m, i) => { otherNote[i] = Object.keys(noteOf).length + i + 1; });
+  const nextNote = () => 1 + Math.max(0, ...Object.values(noteOf), ...Object.values(otherNote));
+  const unchecked = OTHERS.filter(m => m.kind === "none").length;
   let index = null;
   const indexTitle = (n) =>
-    `How the ${n === 1 ? "number" : `${n} numbers`} in this story ${n === 1 ? "was" : "were"} checked`;
+    `How the ${n === 1 ? "number" : `${n} numbers`} in this story ${n === 1 ? "was" : "were"} checked`
+    + (unchecked ? ` (${unchecked === n ? (n === 1 ? "it was not" : "they were not")
+      : `${unchecked} ${unchecked === 1 ? "was" : "were"} not`})` : "");
+  const indexCount = () => Object.keys(noteOf).length + OTHERS.length;
   function buildIndex() {
-    if (index || !Object.keys(noteOf).length) return;
+    if (index || !indexCount()) return;
     const host = document.querySelector(".outro__inner");
     if (!host) return;
     const ids = Object.keys(noteOf);
-    const list = h("ol", { class: "receipts-index__list" });
+    const list = h("ol", { class: "receipts-index__list receipts-index__claims" });
     for (const id of ids) list.append(indexEntry(id));
     index = h("details", { class: "receipts-index", "data-receipts-index": "" },
-      h("summary", {}, indexTitle(ids.length)),
-      h("p", { class: "receipts-index__lede" },
-        "Each figure below is worked out again from the data inside this page. In print, "
-        + "each one is a numbered footnote."),
+      h("summary", {}, indexTitle(indexCount())),
+      h("p", { class: "receipts-index__lede" }, OTHERS.length
+        ? "The numbers a claim backs are worked out again from the data inside this page. "
+          + "The others follow, each with whether the data holds it. In print, each one is a "
+          + "numbered footnote."
+        : "Each figure below is worked out again from the data inside this page. In print, "
+          + "each one is a numbered footnote."),
       list);
+    if (OTHERS.length) {
+      const rest = h("ol", { class: "receipts-index__list receipts-index__others",
+        start: String(otherNote[0]) });
+      OTHERS.forEach((m, i) => rest.append(otherEntry(i)));
+      index.append(h("p", { class: "receipts-index__head" }, "Not worked out by a claim"), rest);
+    }
     // In slides mode a click or a key on the list must not move the deck.
     index.addEventListener("click", (e) => e.stopPropagation());
     index.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") e.stopPropagation(); });
@@ -495,10 +670,10 @@
   // it is a checked number like any other.
   function noteFor(id) {
     if (!noteOf[id]) {
-      noteOf[id] = Object.keys(noteOf).length + 1;
+      noteOf[id] = nextNote();
       if (index) {
-        index.querySelector(".receipts-index__list").append(indexEntry(id));
-        index.querySelector("summary").textContent = indexTitle(Object.keys(noteOf).length);
+        index.querySelector(".receipts-index__claims").append(indexEntry(id));
+        index.querySelector("summary").textContent = indexTitle(indexCount());
       } else buildIndex();
     }
     return noteOf[id];
@@ -531,6 +706,23 @@
     li.append(" ", proof);
     return li;
   }
+  function otherEntry(i) {
+    const mark = OTHERS[i];
+    const li = h("li", { id: `receipt-note-${otherNote[i]}`, "data-receipt-note": String(otherNote[i]),
+      "data-receipt-kind": mark.kind });
+    li.append(h("span", { class: "receipts-index__said" }, `“${mark.said}”`), " in “",
+      sentenceAround(mark), "” ",
+      h("span", { class: "receipts-index__math" }, mark.kind === "none"
+        ? "Not checked against the data: no claim works it out and no value in the data gives it."
+        : Array.isArray(mark.rows) && mark.rows.length
+          ? `In the data (${mark.rows.length === 1 ? "one row" : `${mark.rows.length} rows`}), not worked out by a claim.`
+          : "The data accounts for it (a value, or a count, total, average or share), not worked out by a claim."));
+    const proof = h("button", { type: "button", class: "receipts-index__proof" },
+      mark.kind === "none" ? "Why" : "Show where");
+    armOther(proof, i, false);
+    li.append(" ", proof);
+    return li;
+  }
   // Print: the list opens, so every footnote has its arithmetic on paper.
   let wasOpen = null;
   window.addEventListener("beforeprint", () => { if (index) { wasOpen = index.open; index.open = true; } });
@@ -539,7 +731,7 @@
   function start() {
     // A story.js that loads late (as a module) replaces window.STORY: add it again.
     if (window.STORY && !window.STORY.receipt) window.STORY.receipt = receipt;
-    if (!supported || !MARKS.length) return;
+    if (!supported || !(MARKS.length || OTHERS.length)) return;
     buildIndex();
     if (placeAll()) return;
     const obs = new MutationObserver(() => { if (placeAll()) obs.disconnect(); });
@@ -559,7 +751,8 @@
   window.STORY = window.STORY || {};
   window.STORY.receipt = receipt;
   window.__DSTORY_RECEIPTS_RT__ = { marks: MARKS, placed, compute, agrees, open, receipt, supported,
-                                    ranking, notes: noteOf, slides: slidesMode };
+                                    ranking, notes: noteOf, slides: slidesMode,
+                                    others: OTHERS, placedOther, openOther, otherNotes: otherNote };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
   else start();
 })();

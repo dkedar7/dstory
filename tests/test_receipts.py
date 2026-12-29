@@ -18,7 +18,7 @@ from click.testing import CliRunner
 import dstory
 from dstory.bundle import bundle
 from dstory.cli import cli
-from dstory.receipts import figure_spans, receipt_marks, recomputed
+from dstory.receipts import figure_spans, receipt_marks, recomputed, unchecked_marks
 
 vet = importlib.import_module("dstory.vet")
 
@@ -342,8 +342,11 @@ RECEIPT = """() => { const d = document.querySelector('dialog.receipt');
 @pytest.mark.parametrize("key", ["scroll", "plain"])
 def test_every_figure_is_a_link_and_its_receipt_recomputes_the_claim(pw, built, key):
     page, errors = _open(pw, built[key].html)
-    links = page.locator(".receipt-link")
+    links = page.locator(".receipt-link[data-receipt]")
     assert links.count() == 5
+    # "down from 200" is a number no claim backs: it has its own receipt,
+    # which says the data holds it (milestone 3, tests/test_receipts_unchecked.py).
+    assert page.locator(".receipt-link--data").all_text_contents() == ["200"]
     assert [(el.get_attribute("data-receipt"), el.inner_text()) for el in links.all()] == [
         ("c-pct", "50%"), ("c-pp", "6 points"), ("c-ratio", "more than doubled"),
         ("c-share", "36%"), ("c-value", "150")]
@@ -760,16 +763,19 @@ def test_the_end_of_the_story_lists_every_checked_number(pw, tmp_path, mode):
     page.wait_for_selector("details.receipts-index", state="attached", timeout=15000)
     got = page.evaluate("""() => {
       const idx = document.querySelector('details.receipts-index');
-      const items = [...idx.querySelectorAll('li[data-receipt-note]')];
+      const items = [...idx.querySelectorAll('.receipts-index__claims li[data-receipt-note]')];
       return { summary: idx.querySelector('summary').textContent, open: idx.open,
                notes: items.map(li => li.dataset.receiptNote),
                said: items.map(li => li.querySelector('.receipts-index__said').textContent),
                math: items.map(li => li.querySelector('.receipts-index__math')?.textContent || ''),
-               links: [...document.querySelectorAll('[data-scene] .receipt-link')]
+               links: [...document.querySelectorAll('[data-scene] .receipt-link[data-receipt]')]
                  .map(a => [a.dataset.receipt, a.dataset.receiptNote]) }; }""")
     marks = receipt_marks(_ranked_story(mode))
     claims = list(dict.fromkeys(m["claim"] for m in marks))
-    assert got["summary"] == f"How the {len(claims)} numbers in this story were checked"
+    others = unchecked_marks(_ranked_story(mode))          # milestone 3: "down from 200"
+    assert [(m["said"], m["kind"]) for m in others] == [("200", "data")]
+    assert got["summary"] == (f"How the {len(claims) + len(others)} numbers in this story "
+                              "were checked")
     assert not got["open"] and got["notes"] == [str(i + 1) for i in range(len(claims))]
     texts = {c["id"]: c["text"] for c in _ranked_story()["claims"]}
     assert got["said"] == [texts[c] for c in claims]

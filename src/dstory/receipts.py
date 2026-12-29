@@ -5,6 +5,10 @@ The runtime (runtime/receipts.js) turns the figure into a small link; a click
 shows the rows, the arithmetic and the result, recomputed in the reader's
 browser. This module finds the figure. It reads the text with the vetter's
 own readers, so the link sits on exactly the number the vetter checked.
+
+Milestone 3: unchecked_marks() finds every other figure in those scenes, the
+numbers no claim backs, and says whether the data holds each one or nothing
+checked it, with the strict check's readers (vet._number_verdicts).
 """
 
 from __future__ import annotations
@@ -250,3 +254,164 @@ def recomputed(data: dict[str, Any]) -> dict[str, float]:
         if got is not None:
             out[str(claim["id"])] = float(got)
     return out
+
+
+# ---- milestone 3: the numbers no claim backs
+# A figure that matches more cells than this is not shown row by row: "3
+# regions" matches every cell that holds a 3, and listing them proves nothing.
+MATCHED_ROWS = 3
+
+
+def _reader_offsets(text: str, v: Any) -> tuple[str, Any]:
+    """(the text as the vetter reads it, a map from its offsets back to
+    `text`'s). The vetter reads "ninety percent" as "90 percent" (#72); an
+    offset inside such a rewrite maps to None, so that figure is left
+    unmarked."""
+    reader = v._digits(text)
+    if reader == text:
+        return reader, lambda i, end=False: i
+    import difflib
+    same = [(i, j, n) for i, j, n in
+            difflib.SequenceMatcher(None, reader, text, autojunk=False).get_matching_blocks() if n]
+
+    def back(i: int, end: bool = False) -> Optional[int]:
+        for a, b, n in same:
+            if a <= i < a + n or (end and a < i <= a + n):
+                return b + (i - a)
+        return None
+    return reader, back
+
+
+def unchecked_marks(data: dict[str, Any],
+                    marks: Optional[list[dict[str, Any]]] = None) -> list[dict[str, Any]]:
+    """Every other figure a reader sees in a scene with receipts: a number no
+    claim backs (#76, milestone 3). The runtime gives each one a receipt too,
+    so the reader sees what was checked and what was not.
+
+    [{"scene", "field", "start", "end", "said", "kind", ...}], in reading
+    order, with offsets into the scene's text as in receipt_marks(). kind:
+      "data": the strict check (#75) finds the number in the scene's data (a
+        value, or a count, total, average or share of the values), but no
+        claim says how it was worked out. "rows" lists the rows of
+        "dataset" whose "column" holds it, when no more than MATCHED_ROWS do.
+      "none": nothing in the page accounts for it, so nothing checked it.
+    A change stated in words ("rose 40%") that no claim backs is "none" even
+    when 40 happens to be in the data. Dates, list numbers, names with a
+    number in them and plain_numbers are left out, as the strict check leaves
+    them. Empty for a story the receipts runtime is not added to."""
+    if not runtime_wanted(data):
+        return []
+    v = importlib.import_module("dstory.vet")
+    marks = receipt_marks(data) if marks is None else marks
+    meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
+    lang = meta.get("lang")
+    opts = meta.get("vet") if isinstance(meta.get("vet"), dict) else {}
+    story_plain = opts.get("plain_numbers") if isinstance(opts.get("plain_numbers"), list) else []
+    datasets = data.get("datasets") if isinstance(data.get("datasets"), dict) else {}
+    claims = [c for c in data.get("claims") or []
+              if isinstance(c, dict) and isinstance(c.get("value"), (int, float))
+              and not isinstance(c.get("value"), bool)]
+    taken: dict[tuple[Any, str], list[tuple[int, int]]] = {}
+    for m in marks:
+        taken.setdefault((m["scene"], m["field"]), []).append((m["start"], m["end"]))
+    cache: dict[str, tuple[set[float], list[float]]] = {}
+
+    def world_of(names: list[str], mine: list[dict[str, Any]]) -> Any:
+        vals: set[float] = set()
+        times: list[float] = []
+        for name in dict.fromkeys(names):
+            if name not in cache:
+                cache[name] = v._dataset_world(datasets.get(name), lang)
+            vals |= cache[name][0]
+            times += cache[name][1]
+        for c in mine:
+            vals.update(abs(x) for x in v._claim_numbers(c))
+        w = v._World(sorted(vals))
+        if times:
+            w.years = (int(min(times)), int(max(times)))
+            w.span = max(times) - min(times)
+        return w
+
+    out: list[dict[str, Any]] = []
+    for scene in data.get("scenes") or []:
+        if not isinstance(scene, dict) or not scene.get("id") or not receipts_wanted(data, scene):
+            continue
+        sid = scene["id"]
+        mine = [c for c in claims if c.get("scene") == sid]
+        names = [str(scene["dataset"])] if scene.get("dataset") in datasets else []
+        names += [str(c["from"]["dataset"]) for c in mine
+                  if isinstance(c.get("from"), dict) and c["from"].get("dataset") in datasets]
+        world = world_of(names if (names or mine) else list(datasets), mine if (names or mine)
+                         else claims)
+        plain = list(story_plain) + (scene["plain_numbers"]
+                                     if isinstance(scene.get("plain_numbers"), list) else [])
+        rows = datasets.get(names[0]) if names else None
+        for path, field in scene_fields(scene):
+            reader, back = _reader_offsets(field, v)
+            changes = []
+            for said in v.stated_changes(field):
+                i = reader.find(said)
+                while said and i != -1:
+                    changes.append((i, i + len(said)))
+                    i = reader.find(said, i + 1)
+            used = taken.get((sid, path), [])
+            for start, end, said, verdict, parts in v._number_verdicts(field, world, plain, [],
+                                                                       lang):
+                a, b = back(start), back(end, end=True)
+                if a is None or b is None or field[a:b] != said:
+                    continue
+                if any(a < y and x < b for x, y in used):
+                    continue                       # a claim's receipt is on it
+                mark: dict[str, Any] = {"scene": sid, "field": path, "start": a, "end": b,
+                                        "said": said, "kind": "none"}
+                if verdict == "world" and not v._overlaps(changes, start, end):
+                    mark["kind"] = "data"
+                    hits = _matching_cells(rows, parts, v, field)
+                    if hits and len(hits) <= MATCHED_ROWS:
+                        mark.update(dataset=names[0], rows=[i for i, _ in hits],
+                                    columns=[c for _, c in hits])
+                out.append(mark)
+                used = used + [(a, b)]
+    order = {s.get("id"): i for i, s in enumerate(data.get("scenes") or []) if isinstance(s, dict)}
+    places = {(s.get("id"), path): i for s in data.get("scenes") or [] if isinstance(s, dict)
+              for i, (path, _) in enumerate(scene_fields(s))}
+    out.sort(key=lambda m: (order.get(m["scene"], 0), places.get((m["scene"], m["field"]), 0),
+                            m["start"]))
+    return out
+
+
+def _rounds_to(parts: Any, x: float) -> bool:
+    """Whether `x` is the number as written, to its last digit: "39.2%" is
+    39.15 to 39.25 (or 0.3915 to 0.3925), "4.2K" 4,150 to 4,250. Stricter
+    than the vetter's fit, which allows half a percent either way: a receipt
+    names the row, so the row must hold this number and not a neighbour."""
+    mant, scale, step, _hedged, pct = parts
+    cands = [(mant * scale, step * scale / 2), (mant, step / 2)]
+    if pct:
+        cands.append((mant / 100, step / 200))
+    return any(abs(x - stated) <= half + 1e-9 * max(1.0, abs(stated)) for stated, half in cands)
+
+
+def _matching_cells(rows: Any, parts: Any, v: Any, text: str = "") -> list[tuple[int, str]]:
+    """[(row index, column)] for each row with a numeric cell that rounds to
+    the number as written. When some of those rows are named in `text` (a
+    label or a year of the row appears in it: "By 2024 coal was down to
+    0.7%"), only those are kept. Stops one past MATCHED_ROWS."""
+    import math
+    hits: list[tuple[int, str, int]] = []
+    if not isinstance(rows, list):
+        return []
+    words = set(re.findall(r"[\w.]+", text.lower()))
+    for i, r in enumerate(rows):
+        if not isinstance(r, dict):
+            continue
+        for k, x in r.items():
+            if isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) \
+                    and _rounds_to(parts, abs(float(x))):
+                named = sum(1 for kk, y in r.items() if kk != k and y is not None
+                            and not isinstance(y, bool) and str(y).lower() in words)
+                hits.append((i, str(k), named))
+                break
+    best = max((n for _, _, n in hits), default=0)
+    kept = [(i, k) for i, k, n in hits if n == best]
+    return kept[:MATCHED_ROWS + 1]

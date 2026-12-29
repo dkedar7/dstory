@@ -106,7 +106,8 @@ def make_server(root: str | Path = "."):
     def draft_story(path: str, title: Optional[str] = None, theme: Optional[str] = None,
                     mode: str = "scroll", out: Optional[str] = None,
                     source: Optional[str] = None, vendor: bool = False,
-                    opener: bool = True) -> dict[str, Any]:
+                    opener: bool = True, measure: Optional[str] = None,
+                    dates: str = "auto") -> dict[str, Any]:
         """Draft a vetted data story from a data file (CSV, TSV, JSON, Parquet, Excel).
 
         Picks the charts, writes headlines and alt text from the data, bundles one
@@ -118,9 +119,14 @@ def make_server(root: str | Path = "."):
         without it `self_contained` is false and `remote` lists the hosts the
         charts load from. `read_as` says what was assumed about a file that is
         not comma-separated with decimal points (semicolons, a decimal comma).
+        measure names the column of numbers the story is about; by default it is
+        the first numeric column that is an amount (`explain` says which).
+        dates: "dmy" or "mdy" settles how 03/04/2023 is read when the values
+        do not (by default they decide, and `explain` says how).
         """
         return _quiet(agent.draft_story, path, root=root, out=out, title=title, theme=theme,
-                      mode=mode, source=source, vendor=vendor, opener=opener)
+                      mode=mode, source=source, vendor=vendor, opener=opener,
+                      measure=measure, dates=dates)
 
     @server.tool()
     def get_story(project: str, sample: int = 3) -> dict[str, Any]:

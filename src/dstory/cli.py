@@ -356,6 +356,16 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
               help="How rows that share a period and category combine. auto: add up "
                    "amounts (sales, orders), average levels (salary, height, price, "
                    "rate). The story says which: \"total salary\", \"average salary\".")
+@click.option("--measure", default=None, metavar="COLUMN",
+              help="The column of numbers the story is about. Default: the first "
+                   "numeric column that is an amount, never one named like a code "
+                   "(zip, fips, code), and one holding only years only when no "
+                   "other number is.")
+@click.option("--dates", default="auto", show_default=True,
+              type=click.Choice(["auto", "dmy", "mdy"]),
+              help="How a date like 03/04/2023 is read. auto: from the values "
+                   "(13/03/2023 is day first, 01/15/2024 month first); dmy or mdy "
+                   "settles a column where both fit.")
 @click.option("--no-receipts", is_flag=True,
               help="Leave the numbers in the text as plain text: no link to the "
                    "rows and arithmetic behind each claim.")
@@ -368,8 +378,8 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
 @click.option("--overwrite", is_flag=True, help="Allow writing into an existing directory.")
 def draft(data_file: str, out: str | None, title: str | None, theme: str | None, mode: str,
           audience: str, source: str | None, max_scenes: int, vendor: bool, no_opener: bool,
-          compare: str, agg: str, no_receipts: bool, no_vet: bool, no_browser: bool,
-          as_markdown: bool, overwrite: bool) -> None:
+          compare: str, agg: str, measure: str | None, dates: str, no_receipts: bool,
+          no_vet: bool, no_browser: bool, as_markdown: bool, overwrite: bool) -> None:
     """Draft a vetted story straight from a data file (CSV, TSV, JSON, Parquet, Excel).
 
     Picks the charts, writes headlines and alt text from the data, bundles one
@@ -419,7 +429,7 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
     try:
         d = draft_df(df, title=title, theme=theme, audience=audience, mode=mode,
                      max_scenes=max_scenes, source=source, opener=opener,
-                     compare=compare, agg=agg)
+                     compare=compare, agg=agg, measure=measure, dates=dates)
     except (ValueError, TypeError) as e:
         said = str(e)
         if said.startswith("The table "):          # here the table is a file with a name

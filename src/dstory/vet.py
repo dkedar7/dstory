@@ -1893,11 +1893,15 @@ def _overlaps(spans: list[tuple[int, int]], a: int, b: int) -> bool:
     return any(a < e and s < b for s, e in spans)
 
 
-def _unaccounted_in(text: str, world: _World, plain: list[Any],
-                    handled: list[str], lang: Any = None) -> list[str]:
-    """The numbers in `text` that `world` does not account for, as written.
-    `handled` are stretches another check has already judged; `lang` is the
-    story's language, which decides how a number is read (#82)."""
+def _number_verdicts(text: str, world: _World, plain: list[Any], handled: list[str],
+                     lang: Any = None) -> list[tuple[int, int, str, str, Any]]:
+    """[(start, end, said, verdict, parts)] for each number in `text` that is a
+    figure: dates, list numbers, names with a number in them, `plain` numbers
+    and the stretches in `handled` are left out. Offsets are into
+    _digits(text), what the reader sees. verdict is "world" (a claim or a data
+    value gives it), "none" (nothing does) or "outside" (a year in a period,
+    "between 1990 and 2024", that the data does not reach); `parts` is
+    what _number_parts read, for matching the number against rows."""
     seen = _digits(text)                       # what the reader sees
     text = _english_numbers(seen, lang)        # the same, numbers the English way
     spans, bare = _plain_spans(seen, plain, lang)
@@ -1908,7 +1912,7 @@ def _unaccounted_in(text: str, world: _World, plain: list[Any],
             spans.append((i, i + len(said)))
             i = seen.find(said, i + 1)
     foreign = _lang_parts(lang)[0] not in ("", "en")
-    out: list[str] = []
+    out: list[tuple[int, int, str, str, Any]] = []
     for m in _LEVEL_NUM_RE.finditer(text):
         if _overlaps(spans, m.start("int"), m.end("int")):
             continue
@@ -1929,7 +1933,10 @@ def _unaccounted_in(text: str, world: _World, plain: list[Any],
             end += pct_word.end()
         elif local:
             end = max(end, local[1])
-        said = seen[m.start():end].strip()
+        raw = seen[m.start():end]
+        start = m.start() + len(raw) - len(raw.lstrip())
+        said = raw.strip()
+        end = start + len(said)
         year = _year_of(m)
         if year is not None:
             # A year is a date, and dates are left alone ("called it a cancer
@@ -1939,11 +1946,7 @@ def _unaccounted_in(text: str, world: _World, plain: list[Any],
                     or not _in_period(text, m)):
                 continue
             if not world.has(year - 0.25, year + 0.25):    # a year is exact, not rounded
-                lo, hi = world.years
-                span = f"{lo} to {hi}" if lo != hi else str(lo)
-                item = f'"{said}" (the data runs {span})'
-                if item not in out:
-                    out.append(item)
+                out.append((start, end, said, "outside", parts))
             continue
         unit = None
         d = _DURATION_AFTER_RE.match(after)
@@ -1956,10 +1959,24 @@ def _unaccounted_in(text: str, world: _World, plain: list[Any],
         if unit and world.span > 0 and not (m.group("suf") or m.group("pct")):
             if 0 < parts[0] * unit <= world.span * 1.05 + unit:
                 continue                               # a stretch of the time the data covers
-        if _world_accounts(world, parts):
-            continue
-        if f'"{said}"' not in out:
-            out.append(f'"{said}"')
+        out.append((start, end, said, "world" if _world_accounts(world, parts) else "none",
+                    parts))
+    return out
+
+
+def _unaccounted_in(text: str, world: _World, plain: list[Any],
+                    handled: list[str], lang: Any = None) -> list[str]:
+    """The numbers in `text` that `world` does not account for, as written.
+    `handled` are stretches another check has already judged; `lang` is the
+    story's language, which decides how a number is read (#82)."""
+    out: list[str] = []
+    for _, _, said, verdict, _ in _number_verdicts(text, world, plain, handled, lang):
+        item = f'"{said}"'
+        if verdict == "outside":
+            lo, hi = world.years
+            item += f" (the data runs {lo} to {hi})" if lo != hi else f" (the data runs {lo})"
+        if verdict != "world" and item not in out:
+            out.append(item)
     return out
 
 
@@ -3511,6 +3528,39 @@ RECEIPTS_AUDIT_JS = r"""
   for (const link of document.querySelectorAll(".receipt-link[data-receipt]")) {
     out.opened.push(await openOne(link, link.dataset.receipt, "figure"));
   }
+  // The numbers no claim backs (milestone 3): each is on the page with a
+  // receipt that opens and says what the bundle found ("data" or "none").
+  out.others = [];
+  const openOther = async (el, i, kind) => {
+    const m = rt.others[i];
+    el.click();
+    await new Promise(r => setTimeout(r, 30));
+    const d = document.querySelector("dialog.receipt");
+    const said = m.said, scene = m.scene;
+    if (!d || !d.open || d.dataset.receiptOther !== String(i)) return { said, scene, kind, open: false };
+    const r = d.getBoundingClientRect();
+    const got = { said, scene, kind, open: true, want: m.kind, got: d.dataset.receiptKind,
+      check: d.dataset.receiptCheck, wantRows: (m.rows || []).length,
+      rows: d.querySelectorAll(".receipt__rows tbody tr").length,
+      fits: r.left >= -1 && r.right <= window.innerWidth + 1 && r.top >= -1 && r.bottom <= window.innerHeight + 1,
+      focus: d.contains(document.activeElement) };
+    d.close();
+    await new Promise(r => setTimeout(r, 0));
+    return got;
+  };
+  if (rt.others) {
+    rt.others.forEach((m, i) => {
+      const link = rt.placedOther[i];
+      const section = document.getElementById(m.scene);
+      out.others.push({ said: m.said, scene: m.scene, kind: m.kind,
+        placed: !!(link && link.isConnected && norm(link.textContent) === norm(m.said)),
+        onPage: !!(section && wordsOf(section).includes(norm(m.said))) });
+    });
+    out.openedOthers = [];
+    for (const link of document.querySelectorAll(".receipt-link[data-receipt-other]")) {
+      out.openedOthers.push(await openOther(link, Number(link.dataset.receiptOther), "figure"));
+    }
+  }
   // The list at the end of the story (a runtime that has one): every claim
   // with a figure on the page is in it, and its button opens its receipt.
   if (rt.notes) {
@@ -3521,6 +3571,10 @@ RECEIPTS_AUDIT_JS = r"""
     const wasOpen = idx ? idx.open : false;
     if (idx) idx.open = true;
     for (const b of listed) out.opened.push(await openOne(b, b.dataset.receipt, "list"));
+    const others = idx ? [...idx.querySelectorAll("li[data-receipt-note] [data-receipt-other]")] : [];
+    out.index.others = rt.others ? rt.others.length : 0;
+    out.index.listedOthers = others.length;
+    for (const b of others) out.openedOthers.push(await openOther(b, Number(b.dataset.receiptOther), "list"));
     if (idx) idx.open = wasOpen;
   }
   out.moved = deckAt() !== before;
@@ -3562,6 +3616,11 @@ def _receipt_findings(audit: Any, values: dict[str, float]
             if gone:
                 fails.append("the list of checked numbers at the end of the story leaves out "
                              + ", ".join(repr(c) for c in gone) + ".")
+    if isinstance(index, dict) and index.get("others") and index.get("present") \
+            and index.get("listedOthers", 0) < index["others"]:
+        fails.append(f"the list at the end of the story leaves out "
+                     f"{index['others'] - index.get('listedOthers', 0)} of the "
+                     f"{index['others']} numbers no claim backs.")
     if audit.get("moved"):
         fails.append("opening a receipt moved the deck to another slide.")
     for o in audit.get("opened") or []:
@@ -3589,6 +3648,33 @@ def _receipt_findings(audit: Any, values: dict[str, float]
             layout.append(f"the receipt for claim {cid!r} does not fit the screen.")
         if not o.get("focus"):
             layout.append(f"keyboard focus does not move into the receipt for claim {cid!r}.")
+    # Milestone 3: the numbers no claim backs.
+    for m in audit.get("others") or []:
+        if m.get("placed"):
+            continue
+        if m.get("onPage"):
+            notes.append(f"scene {m['scene']!r}: \"{m['said']}\" has no receipt, because the "
+                         "page lays that text out differently from data.json, so readers "
+                         "cannot see whether it was checked.")
+        else:
+            fails.append(f"scene {m['scene']!r} should say \"{m['said']}\", but the page does "
+                         "not: what the reader sees is not what data.json says.")
+    for o in audit.get("openedOthers") or []:
+        what = f"the receipt for \"{o.get('said')}\" in scene {o.get('scene')!r}"
+        where = " from the list at the end of the story" if o.get("kind") == "list" else ""
+        if not o.get("open"):
+            fails.append(f"{what} did not open{where}.")
+            continue
+        if o.get("got") != o.get("want"):
+            fails.append(f"{what} says the number is {o.get('got')!r}; the bundle found it "
+                         f"{o.get('want')!r}.")
+        elif o.get("wantRows") and o.get("rows") != o.get("wantRows"):
+            fails.append(f"{what} shows {o.get('rows')} of the {o.get('wantRows')} rows that "
+                         "hold the number.")
+        if not o.get("fits"):
+            layout.append(f"{what} does not fit the screen.")
+        if not o.get("focus"):
+            layout.append(f"keyboard focus does not move into {what}.")
     return fails, layout, notes
 
 

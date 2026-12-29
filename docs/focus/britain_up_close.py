@@ -64,7 +64,7 @@ dstory.build({
              "zoom_to": "#crossing", "highlight": ["#coal", "#wind"]},
             {"headline": "By 2024 coal was down to 0.7%",
              "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that "
-                           "September.",
+                           "September, ending 142 years of coal power in Britain.",
              "zoom_to": "#coal-end", "highlight": "#coal"},
             {"headline": coal["text"],
              "commentary": "Wind took its place: at 29.3% it is close behind gas, at 30.4%.",
