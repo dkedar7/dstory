@@ -175,6 +175,13 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dstory: a story written in Markdown</title>
 <meta name="description" content="One Markdown file of __MD_LINES__ lines, built into a vetted scrollytelling story with dstory build. Every statistic in the text is worked out from the data, so it changes when the data does.">
+<link rel="canonical" href="https://dkedar7.github.io/dstory/markdown/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dstory: a story written in Markdown">
+<meta property="og:description" content="One Markdown file of __MD_LINES__ lines, built into a vetted scrollytelling story with dstory build. Every statistic in the text is worked out from the data, so it changes when the data does.">
+<meta property="og:url" content="https://dkedar7.github.io/dstory/markdown/">
+<meta property="og:image" content="https://dkedar7.github.io/dstory/agent/scene-countries.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root { color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }
   body { margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);

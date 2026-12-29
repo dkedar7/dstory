@@ -291,6 +291,13 @@ def write_page(res: dict[str, Any]) -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>dstory: {n} live stories on public data, one command each</title>
 <meta name="description" content="{n} data stories on public data. Each is the output of one dstory draft command, embedded as the real single HTML file, with its data, build time, size and vet report.">
+<link rel="canonical" href="https://dkedar7.github.io/dstory/stories/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dstory: {n} live stories on public data, one command each">
+<meta property="og:description" content="{n} data stories on public data. Each is the output of one dstory draft command, embedded as the real single HTML file, with its data, build time, size and vet report.">
+<meta property="og:url" content="https://dkedar7.github.io/dstory/stories/">
+<meta property="og:image" content="https://dkedar7.github.io/dstory/agent/scene-countries.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   :root {{ color-scheme: light; --ink: #1a1a1a; --mute: #5c5c5c; --line: #e4ded4; --bg: #faf7f2; }}
   body {{ margin: 0; padding: 3rem 1.25rem; background: var(--bg); color: var(--ink);

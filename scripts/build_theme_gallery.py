@@ -71,7 +71,15 @@ def write_index(out_dir: Path) -> None:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>dstory themes</title>
+<title>Eight themes for data stories: dstory</title>
+<meta name="description" content="The same story in each of dstory's eight built-in themes. Change the colors and type in one file to match your own brand.">
+<link rel="canonical" href="https://dkedar7.github.io/dstory/themes/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Eight themes for data stories: dstory">
+<meta property="og:description" content="The same story in each of dstory's eight built-in themes. Change the colors and type in one file to match your own brand.">
+<meta property="og:url" content="https://dkedar7.github.io/dstory/themes/">
+<meta property="og:image" content="https://dkedar7.github.io/dstory/agent/scene-countries.png">
+<meta name="twitter:card" content="summary_large_image">
 <style>
   body {{ margin: 0; padding: 3rem 1.5rem; background: #faf7f2; color: #1a1a1a;
          font: 16px/1.55 system-ui, sans-serif; }}
