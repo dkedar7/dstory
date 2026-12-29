@@ -7,6 +7,9 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Added
 
+- **`dstory draft --dates dmy|mdy`** (`draft(dates=)`, and `dates` on the MCP
+  `draft_story` tool) settles how a date like `03/04/2023` is read when the
+  values do not (#99).
 - **A receipt for every number no claim backs** (#76, milestone 3, the last).
   In a scene with receipts, every other figure in the text is a link too, and
   says what was found. "In the data": the number is one of the scene's values
@@ -42,6 +45,18 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **Dates written the local way are a time axis, not categories** (#99). Only
+  ISO dates (`2024-01-15`) were read as time: `01/15/2024`, `13/03/2023`,
+  `13.03.2023`, `1/15/24`, `01/2024`, `Jan-24`, `Jan-2024`, `2024-Jan`,
+  `15-Jan-24` and `15 Jan 2024` were ranked as categories ("5/31/2024 leads
+  on visits"), or dropped out of a story with a category column, and vet
+  passed. They now draw a line in date order. Day first or month first comes
+  from the values, never from pandas' default, and `explain()` says it:
+  `date: read as day/month/year ('13/03/2023' is Mar 13, 2023)`. When every
+  value reads both ways, the one reading that is evenly spaced is taken; when
+  both or neither are, the column stays text and `explain()` names `--dates`.
+  Part numbers (`12/03/2023-A`), versions (`1.13.10`) and "Mar 15" (a day or
+  a year?) stay text.
 - **A year or a ZIP code column is no longer drafted as the measure** (#133).
   With the year each shop opened before its sales, `dstory draft` wrote
   "Airport leads on opened" and ranked the years; with ZIP codes it added

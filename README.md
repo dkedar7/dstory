@@ -231,6 +231,13 @@ The prose follows newsroom conventions so a reader can't be misled:
   year a shop opened) is charted only when no other number is, and
   `explain()` says so. Pass `--measure sales` (`measure=` in Python) to choose
   for yourself.
+- Dates are read the way spreadsheets write them: `2024-01-15`, `01/15/2024`,
+  `13/03/2023`, `13.03.2023`, `1/15/24`, `01/2024`, `Jan-24`, `15-Jan-24`,
+  `15 Jan 2024`. Day first or month first is decided from the values
+  (`13/03/2023` can only be day first) and `explain()` says which. When every
+  value reads both ways, the reading that makes an evenly spaced series is
+  taken; when both or neither do, nothing is guessed: pass `--dates dmy` or
+  `--dates mdy` (`dates=` in Python).
 - A category with no figure at one end of the range (a region opened later)
   is named, not silently left out: "the biggest percentage change of any
   region with a 2020 figure. East has no 2020 figure, so it is not compared."

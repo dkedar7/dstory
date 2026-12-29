@@ -229,3 +229,116 @@ def test_a_change_the_trend_stated_is_still_not_said_twice():
     assert heads["scene-trend"] == "A sales doubled between 2020 and 2023"
     assert heads["scene-shift"] == ("No region changed more than A in percentage terms "
                                     "between 2020 and 2023")
+
+
+# ---------- #99: dates written the local way are the time axis ----------
+
+def _visits(dates: list[str], col: str = "date") -> "pd.DataFrame":
+    return pd.DataFrame({col: dates, "visits": [100, 120, 150, 90, 160][:len(dates)]})
+
+
+@pytest.mark.parametrize("dates, first, last, how", [
+    (["13/03/2023", "14/03/2023", "15/03/2023", "16/03/2023", "17/03/2023"],
+     "Mar 13, 2023", "Mar 17, 2023", "day/month/year ('13/03/2023' is Mar 13, 2023)"),
+    (["13.03.2023", "14.03.2023", "15.03.2023", "16.03.2023", "17.03.2023"],
+     "Mar 13, 2023", "Mar 17, 2023", "day.month.year ('13.03.2023' is Mar 13, 2023)"),
+    (["01/15/2024", "02/15/2024", "03/15/2024", "04/15/2024", "05/15/2024"],
+     "Jan 15, 2024", "May 15, 2024", "month/day/year ('01/15/2024' is Jan 15, 2024)"),
+    (["1/15/24", "2/15/24", "3/15/24", "4/15/24", "5/15/24"],
+     "Jan 15, 2024", "May 15, 2024", "month/day/year ('1/15/24' is Jan 15, 2024)"),
+    (["01/2024", "02/2024", "03/2024", "04/2024", "05/2024"],
+     "Jan 2024", "May 2024", "month/year ('01/2024' is Jan 2024)"),
+    (["Jan-24", "Feb-24", "Mar-24", "Apr-24", "May-24"],
+     "Jan 2024", "May 2024", "month-year ('Jan-24' is Jan 2024)"),
+    (["Jan-2024", "Feb-2024", "Mar-2024", "Apr-2024", "May-2024"],
+     "Jan 2024", "May 2024", "month-year ('Jan-2024' is Jan 2024)"),
+    (["15-Jan-24", "15-Feb-24", "15-Mar-24", "15-Apr-24", "15-May-24"],
+     "Jan 15, 2024", "May 15, 2024", "day month year ('15-Jan-24' is Jan 15, 2024)"),
+    (["2024-Jan", "2024-Feb", "2024-Mar", "2024-Apr", "2024-May"],
+     "Jan 2024", "May 2024", "year-month ('2024-Jan' is Jan 2024)"),
+    (["15 Jan 2024", "15 Feb 2024", "15 Mar 2024", "15 Apr 2024", "15 May 2024"],
+     "Jan 15, 2024", "May 15, 2024", "day month year ('15 Jan 2024' is Jan 15, 2024)"),
+])
+def test_local_dates_are_a_time_axis(dates, first, last, how):
+    d = draft(_visits(dates), title="Visits")
+    assert d.story["claims"][0]["text"] == f"Visits rose 60% between {first} and {last}"
+    assert f"(note) date: read as {how}" in d.explain()
+    assert {p.name: p.role for p in d.profile}["date"] == "temporal"
+
+
+@pytest.mark.parametrize("dates, how, first", [
+    # Day first: the 1st of Nov, Dec, Jan, Feb. Month first: Jan 11 and 12,
+    # 2023, then Jan 1 and 2, 2024. Only the first is evenly spaced.
+    (["01/11/2023", "01/12/2023", "01/01/2024", "01/02/2024"], "day/month/year", "Nov 2023"),
+    (["11/01/2023", "12/01/2023", "01/01/2024", "02/01/2024"], "month/day/year", "Nov 2023"),
+])
+def test_a_reading_only_one_way_spaces_evenly_is_taken(dates, how, first):
+    d = draft(_visits(dates), title="t")
+    assert f"(note) date: read as {how} (the reading that is evenly spaced)" in d.explain()
+    assert d.story["claims"][0]["text"].startswith(f"Visits fell 10% between {first}")
+
+
+def test_when_both_readings_space_evenly_nothing_is_guessed():
+    # Feb 1 to 5, or the 2nd of Jan to May: both evenly spaced.
+    dates = ["01/02/2024", "02/02/2024", "03/02/2024", "04/02/2024", "05/02/2024"]
+    assert "day first or month first" in draft(_visits(dates), title="t").explain()
+
+
+def test_when_both_readings_fit_nothing_is_guessed_and_dates_settles_it():
+    amb = ["03/04/2023", "03/05/2023", "03/06/2023", "03/07/2023", "03/08/2023"]
+    d = draft(_visits(amb), title="t")
+    assert ('(note) date: every value reads as a date day first or month first '
+            '(\'03/04/2023\'), so it is not read as one; pass dates="dmy" / --dates dmy or '
+            'dates="mdy" / --dates mdy') in d.explain()
+    mdy = draft(_visits(amb), title="t", dates="mdy")
+    assert mdy.story["claims"][0]["text"] == "Visits rose 60% between Mar 4, 2023 and Mar 8, 2023"
+    dmy = draft(_visits(amb), title="t", dates="dmy")
+    assert dmy.story["claims"][0]["text"] == "Visits rose 60% between Apr 3, 2023 and Aug 3, 2023"
+
+
+def test_dates_asked_for_leaves_text_columns_alone():
+    d = draft(pd.DataFrame({"code": ["13/13/2023", "14/03/2023", "15/03/2023"],
+                            "region": ["North", "South", "West"], "qty": [1, 2, 3]}),
+              title="t", dates="dmy")
+    assert {p.name: p.role for p in d.profile}["code"] != "temporal"
+
+
+def test_dates_that_the_values_contradict():
+    with pytest.raises(ValueError, match=r"dates='dmy', but in date '01/15/2024' is not a date "
+                                         r"read as day/month/year"):
+        draft(_visits(["01/15/2024", "02/15/2024", "03/15/2024"]), title="t", dates="dmy")
+    with pytest.raises(ValueError, match="dates must be one of auto, dmy, mdy"):
+        draft(_visits(["01/15/2024", "02/15/2024", "03/15/2024"]), title="t", dates="ymd")
+
+
+@pytest.mark.parametrize("values", [
+    ["12/03/2023-A", "12/04/2023-B", "12/05/2023-C"],      # part numbers
+    ["1.13.10", "1.14.02", "1.15.07"],                      # versions
+    ["13/13/2023", "14/03/2023", "15/03/2023"],             # not a date either way
+    ["Mar 15", "Apr 12", "May 20"],                         # a day, or a year? no guess
+])
+def test_text_that_only_looks_like_dates_stays_text(values):
+    d = draft(pd.DataFrame({"code": values, "qty": [10, 12, 15]}), title="t")
+    assert {p.name: p.role for p in d.profile}["code"] != "temporal"
+
+
+def test_us_dates_with_a_category_keep_their_dates():
+    # The dogfood's household bills: two categories, month-first dates.
+    df = pd.DataFrame({"Date": ["01/15/2024", "01/15/2024", "02/15/2024", "02/15/2024",
+                                "03/15/2024", "03/15/2024", "04/15/2024", "04/15/2024"],
+                       "Category": ["Power", "Water"] * 4,
+                       "Amount": [120, 40, 130, 42, 110, 45, 100, 44]})
+    d = draft(df, title="Bills")
+    said = " ".join(c["text"] for c in d.story["claims"])
+    assert "Jan 15, 2024" in said and "Apr 15, 2024" in said
+    assert "01/15/2024" not in said
+
+
+def test_cli_dates(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "v.csv").write_text(
+        "date,visits\n03/04/2023,10\n03/05/2023,12\n03/06/2023,15\n03/07/2023,9\n03/08/2023,16\n",
+        encoding="utf-8")
+    r = CliRunner().invoke(cli, ["draft", "v.csv", "--no-vet", "--dates", "mdy"])
+    assert r.exit_code == 0, r.output
+    assert "read as month/day/year" in " ".join(r.output.split())

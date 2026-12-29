@@ -233,6 +233,7 @@ def draft(
     compare: str = "auto",
     agg: str = "auto",
     measure: Optional[str] = None,
+    dates: str = "auto",
 ) -> Draft:
     """Draft a vetted story from a DataFrame, with no configuration.
 
@@ -262,6 +263,10 @@ def draft(
                 like a code (zip, fips, code) is never chosen, and one that
                 holds only years (the year a shop opened) only when no other
                 number is. explain() says which column was used and why.
+        dates: how a date like 03/04/2023 is read. "auto" decides from the
+                values (13/03/2023 is day first, 01/15/2024 month first; when
+                both fit, the reading that is evenly spaced) and says so in
+                explain(); "dmy" or "mdy" settles it.
 
     Returns:
         A Draft with .story (dict), .scenes ({id: js}), .explain(), .to_project().
@@ -293,6 +298,8 @@ def draft(
         raise ValueError(f"compare must be one of {', '.join(_COMPARE)}, got {compare!r}.")
     if agg not in _AGG:
         raise ValueError(f"agg must be one of {', '.join(_AGG)}, got {agg!r}.")
+    if dates not in ("auto",) + _DATE_ORDERS:
+        raise ValueError(f"dates must be one of auto, dmy, mdy, got {dates!r}.")
     if measure is not None:
         names = [str(c).strip() for c in df.columns]
         if not isinstance(measure, str) or measure.strip() not in names:
@@ -303,7 +310,7 @@ def draft(
         measure = measure.strip()
     return _Drafter(pd, df, title=title, theme=theme, audience=audience, mode=mode,
                     max_scenes=max_scenes, source=source, opener=opener,
-                    compare=compare, agg=agg, measure=measure).run()
+                    compare=compare, agg=agg, measure=measure, dates=dates).run()
 
 
 def _is_dataframe(obj: Any) -> bool:
@@ -521,6 +528,132 @@ def _name_key(v: Any) -> str:
     return str(v).strip().rstrip(".").lower()
 
 
+# Dates as spreadsheets and people write them (#99): 13/03/2023, 1/15/24,
+# 13.03.2023, 03/2024, Jan-24, 2024-Jan, 15 Jan 2024, Jan 15, 2024. ISO dates
+# and "Jan 2024" have their own rules.
+_NUM_DATE = re.compile(r"^(\d{1,2})([/.-])(\d{1,2})\2(\d{4}|\d{2})$")
+_NUM_MONTH = re.compile(r"^(\d{1,2})[/.-](\d{4})$")
+_NAME_DATES = [
+    (re.compile(r"^(?P<mon>[A-Za-z]{3,9})\.?[-/](?P<yy>\d{4}|\d{2})$"), "month-year"),
+    (re.compile(r"^(?P<y>\d{4})[-/ ](?P<mon>[A-Za-z]{3,9})\.?$"), "year-month"),
+    (re.compile(r"^(?P<d>\d{1,2})[-/ ](?P<mon>[A-Za-z]{3,9})\.?[-/ ,]+(?P<y>\d{4}|\d{2})$"),
+     "day month year"),
+    (re.compile(r"^(?P<mon>[A-Za-z]{3,9})\.? (?P<d>\d{1,2}),? (?P<y>\d{4})$"), "month day, year"),
+]
+_DATE_ORDERS = ("dmy", "mdy")
+
+
+def _year_of_yy(y: str) -> int:
+    """A year as written: "2024", or "24" read as 2024 ("69" and up as 19xx,
+    as Python's %y reads them)."""
+    n = int(y)
+    return n if len(y) == 4 else (2000 + n if n < 69 else 1900 + n)
+
+
+def _make_date(y: int, m: int, d: int) -> Optional[tuple[int, int, int]]:
+    import calendar
+    if not (1 <= m <= 12 and 1000 <= y <= 2200):
+        return None
+    return (y, m, d) if 1 <= d <= calendar.monthrange(y, m)[1] else None
+
+
+def _evenly_spaced(dates: list[tuple[int, int, int]]) -> bool:
+    """Days, weeks, months, quarters or years in a row: the gaps between the
+    distinct dates, in days or in months, are all the same."""
+    import datetime as dt
+    ds = sorted(set(dates))
+    if len(ds) < 3:
+        return False
+    days = {(dt.date(*b) - dt.date(*a)).days for a, b in zip(ds, ds[1:])}
+    if len(days) == 1:
+        return True
+    months = {(b[0] * 12 + b[1]) - (a[0] * 12 + a[1]) for a, b in zip(ds, ds[1:])}
+    return len(months) == 1 and len({d for _, _, d in ds}) == 1
+
+
+def _read_local_dates(values: list[str], order: str = "auto"
+                      ) -> tuple[Optional[dict[str, tuple[int, int, int]]], str]:
+    """({value: (year, month, day)}, how it was read) for a column of dates
+    written the local way, or (None, why not) when it is not one, or when
+    day-first and month-first both fit and nothing settles which ("" when it
+    is not a date column at all). `order` is "dmy" or "mdy" to settle it."""
+    vals = [v.strip() for v in values]
+    if not vals:
+        return None, ""
+
+    def every(rx):
+        out = []
+        for v in vals:
+            x = rx.match(v)
+            if not x:
+                return None
+            out.append(x)
+        return out
+
+    m = every(_NUM_DATE)
+    # With dots the year has four digits (13.03.2023): "1.13.10" is a version.
+    if m and not any(x.group(2) == "." and len(x.group(4)) == 2 for x in m):
+        readings = {}
+        for o in _DATE_ORDERS:
+            out = {}
+            for v, x in zip(vals, m):
+                a, b, y = int(x.group(1)), int(x.group(3)), _year_of_yy(x.group(4))
+                got = _make_date(y, b, a) if o == "dmy" else _make_date(y, a, b)
+                if got is None:
+                    break
+                out[v] = got
+            else:
+                readings[o] = out
+        sep = m[0].group(2)
+        shape = {"dmy": f"day{sep}month{sep}year", "mdy": f"month{sep}day{sep}year"}
+        if order in readings:
+            return readings[order], shape[order]
+        if order in _DATE_ORDERS and readings:
+            # The other reading fits: the values contradict what was asked.
+            for v, x in zip(vals, m):
+                a, b, y = int(x.group(1)), int(x.group(3)), _year_of_yy(x.group(4))
+                if (_make_date(y, b, a) if order == "dmy" else _make_date(y, a, b)) is None:
+                    return None, f"{v!r} is not a date read as {shape[order]}"
+        if order in _DATE_ORDERS:
+            return None, ""
+        if len(readings) == 1:
+            o = next(iter(readings))
+            return readings[o], shape[o]
+        if len(readings) == 2:
+            even = [o for o in _DATE_ORDERS if _evenly_spaced(list(readings[o].values()))]
+            if len(even) == 1:
+                return readings[even[0]], shape[even[0]] + " (the reading that is evenly spaced)"
+            return None, "ambiguous"
+        return None, ""
+    n = every(_NUM_MONTH)
+    if n:
+        out = {}
+        for v, x in zip(vals, n):
+            got = _make_date(int(x.group(2)), int(x.group(1)), 1)
+            if got is None:
+                return None, ""
+            out[v] = got
+        return out, "month/year"
+    for rx, shape in _NAME_DATES:
+        if not rx.match(vals[0]):
+            continue
+        out = {}
+        for v in vals:
+            x = rx.match(v)
+            mon = _MONTH_NAMES.get(x.group("mon").lower()) if x else None
+            if mon is None:
+                break
+            parts = x.groupdict()
+            y = _year_of_yy(parts.get("y") or parts.get("yy"))
+            got = _make_date(y, mon + 1, int(parts.get("d") or 1))
+            if got is None:
+                break
+            out[v] = got
+        else:
+            return out, shape
+    return None, ""
+
+
 def _cycle_order(seen: list[str], index: dict[str, int], size: int) -> tuple[list[str], bool]:
     """Month (or weekday) names, one spelling each, in the order to draw
     them: the file's own order when it runs once round the cycle from
@@ -559,9 +692,11 @@ def _drift(v0: float, v1: float) -> str:
 
 class _Drafter:
     def __init__(self, pd, df, *, title, theme, audience, mode, max_scenes, source,
-                 opener=True, compare="auto", agg="auto", measure=None):
+                 opener=True, compare="auto", agg="auto", measure=None, dates="auto"):
         self.opener = opener
         self.measure = measure        # the column asked for (#133), or None: chosen
+        self.dates = dates            # "auto", "dmy" or "mdy": how 03/04/2023 is read (#99)
+        self.date_maps: dict[str, dict[str, Any]] = {}   # column -> {value: Timestamp}
         self.compare = compare
         self.agg_choice = agg
         self.agg = "sum"              # set by _plan: how repeated rows combine
@@ -648,6 +783,9 @@ class _Drafter:
                 return ColumnProfile(name, "temporal", card, "datetime")
             except (ValueError, TypeError):
                 pass
+        local = self._local_date_column(name, list(pd.unique(as_str)))
+        if local is not None:
+            return local
         if as_str.str.strip().str.match(_QUARTER_STR).all():
             return ColumnProfile(name, "temporal", card, "quarter")
         if as_str.str.strip().str.match(_MONTH_STR).all():
@@ -667,6 +805,35 @@ class _Drafter:
         if tokens & _ID_TOKENS or (card == n and n > 50):
             return ColumnProfile(name, "id", card)
         return ColumnProfile(name, "categorical", card)
+
+    def _local_date_column(self, name: str, values: list[str]) -> Optional[ColumnProfile]:
+        """A text column of dates written the local way (#99) is the time
+        axis: 13/03/2023 is day first, 01/15/2024 month first, decided from
+        the values and said in explain(). When both readings fit every value
+        and only one is evenly spaced, that one is taken; when nothing
+        settles it, the column stays text and explain() names the option."""
+        pd = self.pd
+        got, how = _read_local_dates(values, self.dates)
+        if got is None:
+            if how == "ambiguous":
+                note = (f"(note) {name}: every value reads as a date day first or month first "
+                        f"({values[0]!r}), so it is not read as one; pass dates=\"dmy\" / "
+                        "--dates dmy or dates=\"mdy\" / --dates mdy")
+                if note not in self.time_notes:
+                    self.time_notes.append(note)
+            elif how:
+                raise ValueError(f"dates={self.dates!r}, but in {name} {how}. Leave dates out "
+                                 "to decide from the values.")
+            return None
+        self.date_maps[name] = {v: pd.Timestamp(*d) for v, d in got.items()}
+        first = min(got, key=lambda v: got[v])
+        when = pd.Timestamp(*got[first])
+        said = (f"{when:%b} {when.day}, {when.year}" if "day" in how
+                else f"{when:%b} {when.year}")
+        note = f"(note) {name}: read as {how} ({first!r} is {said})"
+        if note not in self.time_notes:
+            self.time_notes.append(note)
+        return ColumnProfile(name, "temporal", len(got), "local date")
 
     def _profile(self, df) -> list[ColumnProfile]:
         prof = [self._profile_column(df[c]) for c in df.columns]
@@ -991,8 +1158,13 @@ class _Drafter:
             if note not in self.time_notes:
                 self.time_notes.append(note)
             return keys, (lambda k: order[int(k)]), (lambda k: order[int(k)])
-        keys = (pd.to_datetime(s.astype(str).str.strip(), format="mixed") if detail == "month"
-                else pd.to_datetime(s))
+        if detail == "local date":
+            # Never left to pandas, which reads 03/04/2023 month first without
+            # saying so: the map was decided from the whole column (#99).
+            keys = pd.to_datetime(s.astype(str).str.strip().map(self.date_maps[str(s.name)]))
+        else:
+            keys = (pd.to_datetime(s.astype(str).str.strip(), format="mixed")
+                    if detail == "month" else pd.to_datetime(s))
         if getattr(keys.dt, "tz", None) is not None:
             keys = keys.dt.tz_localize(None)
         if bool((keys != keys.dt.normalize()).any()):
