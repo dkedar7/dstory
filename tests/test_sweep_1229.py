@@ -192,3 +192,40 @@ def test_agent_draft_takes_a_measure(tmp_path):
 
 def test_combining_note_says_an_area():
     assert "rows that share an area are added up" in draft(_df(ZIPS), title="t").explain()
+
+
+# ---------- #126: the slope headline names the top mover's change ----------
+
+SHEETS = ('Month,Region,Revenue,Margin\n'
+          'Jan 2024,North,"$1,234.50",12.5%\nJan 2024,South,"$980.00",9.1%\n'
+          'Feb 2024,North,"$1,310.20",13.0%\nFeb 2024,South,"$1,020.40",9.4%\n'
+          'Mar 2024,North,"$1,498.00",13.8%\nMar 2024,South,"$1,060.10",9.8%\n'
+          'Apr 2024,North,"$1,702.40",14.9%\nApr 2024,South,"$1,105.60",10.2%\n')
+
+
+def test_the_opener_naming_a_share_does_not_hide_the_top_movers_change():
+    # The opener says North's share; no scene said North's change. The slope
+    # headline used to drop it: "No Region changed more than North".
+    df = pd.read_csv(io.StringIO(SHEETS))
+    df["Revenue"] = df["Revenue"].str.replace(r"[$,]", "", regex=True).astype(float)
+    df["Margin"] = df["Margin"].str.rstrip("%").astype(float)
+    d = draft(df, title="Revenue")
+    claims = {c["id"]: c["text"] for c in d.story["claims"]}
+    assert claims["c-opener-lead"] == "In Apr 2024, North made up 61% of the total"
+    assert claims["c-shift"] == ("North rose 38% between Jan 2024 and Apr 2024, the biggest "
+                                 "percentage change of any Region")
+    shift = next(s for s in d.story["scenes"] if s["id"] == "scene-shift")
+    assert not shift["headline"].startswith("No Region")
+
+
+def test_a_change_the_trend_stated_is_still_not_said_twice():
+    # With fewer than 3 complete years the trend follows the largest region
+    # and states its change; the slope scene then only adds the comparison.
+    df = pd.DataFrame({"year": [2020, 2021, 2022, 2023] * 3,
+                       "region": ["A"] * 4 + ["B"] * 4 + ["C"] * 4,
+                       "sales": [100, 120, 150, 200, 50, None, None, 55, 40, 41, 42, 44]})
+    d = draft(df, title="t", opener=False)
+    heads = {s["id"]: s.get("headline") for s in d.story["scenes"]}
+    assert heads["scene-trend"] == "A sales doubled between 2020 and 2023"
+    assert heads["scene-shift"] == ("No region changed more than A in percentage terms "
+                                    "between 2020 and 2023")

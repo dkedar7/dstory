@@ -580,6 +580,9 @@ class _Drafter:
         self.datasets: dict[str, list[dict[str, Any]]] = {}
         self.js: dict[str, str] = {}
         self.featured: set[str] = set()   # labels already headlined by a scene
+        # Labels whose change a scene has already stated (#126): the opener
+        # names its leader for its share, which is not its change.
+        self.changed: set[str] = set()
         self.series_melt = False          # wide-by-series table melted to long
         self.totals: set[Any] = set()     # columns of a melted table that sum the others
         self.cleaning: list[str] = []     # what _coerce_numeric_text changed
@@ -1309,6 +1312,7 @@ class _Drafter:
                                     why + f", complete periods only ({span})")
         leader = str(last_vals.idxmax())
         self.featured.add(leader)
+        self.changed.add(leader)
         self.reasons.append(
             f"(gap) {c} has no {M} in {t}{more}; a summed total would undercount, so the "
             f"trend follows the largest {C} ({leader}) instead.")
@@ -1588,7 +1592,7 @@ class _Drafter:
             # A tie at the top is not "the biggest" (#113).
             alone = not any(lab != top and abs(abs(p) - abs(tp)) <= 1e-9 * max(1.0, abs(tp))
                             for lab, p in movers)
-            if top in self.featured and complete and alone:
+            if top in self.changed and complete and alone:
                 # The trend scene already stated this change; add the comparison only.
                 headline = _sentence_case(
                     f"No {cname}{qual} moved more than {top} between {t0} and {t1}" if share_scale
@@ -2329,6 +2333,7 @@ class _Drafter:
                         if dippers:
                             leader, follows = dippers[0], "crossing"
                         self.featured.add(leader)
+                        self.changed.add(leader)
                         subject = (f"{leader} share" if shares else leader if self.series_melt
                                    else self._named(leader, M))
                         kind = ("a share, compared in percentage points" if shares and point_scale

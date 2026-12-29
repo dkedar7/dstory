@@ -53,6 +53,13 @@ All notable changes to `dstory` are documented here. This project adheres to
   other number is. `explain()` says which column was used and how to pick
   another. A table whose only numbers are codes stops with a message naming
   `--measure`.
+- **The slope scene names the top mover's change** (#126). When the opener
+  named a part for its share ("In Apr 2024, North made up 61% of the total"),
+  the slope headline took that as its change already stated and wrote only
+  "No Region changed more than North", so no scene said North rose 38%. It now
+  writes "North rose 38% between Jan 2024 and Apr 2024, the biggest
+  percentage change of any Region"; the short form stays for a change the
+  trend scene did state.
 - `explain()` says "rows that share an area", not "a area".
 
 ## [0.18.0] - 2026-12-28
