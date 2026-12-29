@@ -213,6 +213,12 @@ def test_every_draft_of_the_docs_data_is_strict_clean(csv):
     assert not [x for x in d.reasons if x.startswith("(dropped)")], d.reasons
 
 
+# The focus example says one number its data cannot check, on purpose: "ending
+# 142 years of coal power in Britain" (the data runs 2000 to 2024). It is how
+# the site shows a "not checked against the data" receipt (#76, milestone 3).
+ON_PURPOSE = {"britain-up-close.html": '"142"'}
+
+
 def test_every_story_in_the_docs_is_strict_clean():
     seen = 0
     for path in DOCS:
@@ -221,6 +227,10 @@ def test_every_story_in_the_docs_is_strict_clean():
             continue                              # the demo is pinned until #94
         seen += 1
         r = _fidelity(data, strict=True)
+        said = ON_PURPOSE.get(Path(path).name)
+        if said:
+            assert len(r.issues) == 1 and said in r.issues[0], (path, r.issues)
+            continue
         assert r.passed, (path, r.issues)
     assert seen >= 20
 

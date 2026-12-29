@@ -299,15 +299,19 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
     # 3-post-b. Receipts (#76): the figure a claim states links to its proof.
     # Only a scroll story with a claim that can be recomputed carries the
     # runtime; a deck, and a story with no such claim, is left as it was.
-    from .receipts import receipt_marks, runtime_wanted
+    # Since milestone 3 every other figure in those scenes has a receipt too,
+    # which says whether the data holds it or nothing checked it.
+    from .receipts import receipt_marks, runtime_wanted, unchecked_marks
     if runtime_wanted(raw_data):
         if receipts:
             css, js = _receipt_assets()
             style = f'<style data-dstory="receipts">\n{css}\n</style>'
             html = (html.replace("</head>", f"{style}\n</head>", 1) if "</head>" in html
                     else style + html)
+            marks = receipt_marks(raw_data)
             script = (f'<script data-dstory="receipts">\nwindow.__DSTORY_RECEIPTS__ = '
-                      f'{_json_for_script(receipt_marks(raw_data))};\n{js}\n</script>')
+                      f'{_json_for_script(marks)};\nwindow.__DSTORY_UNCHECKED__ = '
+                      f'{_json_for_script(unchecked_marks(raw_data, marks))};\n{js}\n</script>')
             cut = html.rfind("</body>")
             html = html[:cut] + f"{script}\n" + html[cut:] if cut >= 0 else html + script
         else:

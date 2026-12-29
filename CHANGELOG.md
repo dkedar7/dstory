@@ -5,6 +5,56 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **A receipt for every number no claim backs** (#76, milestone 3, the last).
+  In a scene with receipts, every other figure in the text is a link too, and
+  says what was found. "In the data": the number is one of the scene's values
+  (or a count, total, average or share of them) but no claim works it out;
+  the panel shows the row that holds it, chosen by the labels the sentence
+  names ("By 2024 coal was down to 0.7%" points at Coal, 2024). "Not checked
+  against the data": nothing in the page accounts for it; the underline is
+  dashed and the panel says so. A change in words ("rose 40%") that no claim
+  backs is "not checked" even when 40 is in the data. The list at the end
+  counts them after the claims ("How the 8 numbers in this story were checked
+  (1 was not)"), and in print they are footnotes too.
+  - The bundle decides with the strict check's own readers
+    (`receipts.unchecked_marks()`), so the reader sees what `dstory vet
+    --strict` would say. `dstory vet` opens each of these receipts in a
+    browser and fails one that does not open, says the wrong thing, or is
+    missing from the list at the end.
+  - Nothing to configure, and the same off switches as receipts
+    (`"a11y": {"receipts": false}`, `--no-receipts`). A story with no claim a
+    receipt can be shown for is bundled exactly as before. Receipts now add
+    about 47 KB to a story (35 KB before).
+  - Everything `dstory draft` writes is backed by claims, so a drafted story
+    has no "not checked" number. The focus example on the site shows all
+    three kinds on real data: one figure worked out by a claim, six found in
+    the data, and "ending 142 years of coal power in Britain", which its data
+    (2000 to 2024) cannot check.
+  - The vetter benchmark's verdicts are unchanged (88 cases: 62 blocked, 23
+    noted, 3 missed): this milestone shows readers what the strict check
+    already found, and adds no new kind of error to catch.
+
+- **`dstory draft --measure COLUMN`** (`draft(..., measure=)`, and `measure`
+  on the MCP `draft_story` tool) names the column of numbers the story is
+  about. Until now the only way to choose was to reorder or drop columns.
+
+### Fixed
+
+- **A year or a ZIP code column is no longer drafted as the measure** (#133).
+  With the year each shop opened before its sales, `dstory draft` wrote
+  "Airport leads on opened" and ranked the years; with ZIP codes it added
+  them up ("West's total zip is 0% higher than North's"). Both passed `dstory
+  vet --strict`, because the numbers matched the column they came from. Now a
+  whole-number column named like a code (`zip`, `fips`, `code`, `postcode`,
+  `geoid`, `sku`, the names the data table already prints ungrouped) is an
+  identifier, and a column that holds only years is charted only when no
+  other number is. `explain()` says which column was used and how to pick
+  another. A table whose only numbers are codes stops with a message naming
+  `--measure`.
+- `explain()` says "rows that share an area", not "a area".
+
 ## [0.18.0] - 2026-12-28
 
 ### Added

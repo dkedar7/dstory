@@ -288,6 +288,16 @@ and a test holds every answer on it to what dstory does today.</p>
 <div class="frame"><iframe src="__HTML__" title="Britain's power, up close: the focus story, live"></iframe></div></div>
 </div>
 
+<h2>Click a number</h2>
+<p>Every number in the story's text has a receipt. &ldquo;38.5 percentage points&rdquo; is
+worked out by a claim, and its panel recomputes it from the rows in your browser. Six more
+(39.2%, 11.0%, 9.0%, 0.7%, 29.3%, 30.4%) are in the data but no claim works them out, so
+their panels say so and point at the row that holds each one. One is not checked against the
+data: &ldquo;ending 142 years of coal power in Britain&rdquo; is true (Britain's first coal
+power station opened in 1882), but the data starts in 2000, so nothing on the page can check
+it. Its underline is dashed, and its panel says &ldquo;Not checked against the data&rdquo;. The
+list at the end of the story counts all eight.</p>
+
 <h2>What the camera shows at each step</h2>
 <p>A target is a CSS selector inside the SVG (<code>"#coal"</code>, the id matplotlib wrote
 for <code>gid="coal"</code>) or a box <code>[x0, y0, x1, y1]</code> in fractions of the picture.

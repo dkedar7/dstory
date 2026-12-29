@@ -197,3 +197,27 @@ def test_docs_say_focus_scenes_are_unreleased_until_they_ship():
         "README, 'Side by side with Closeread': with 0.18 dstory has focus scenes too; rebuild "
         "docs/compare and update the sentence" if released
         else "README: the Closeread comparison describes the released version; leave it")
+
+
+def test_docs_say_receipts_for_unbacked_numbers_are_unreleased_until_they_ship():
+    """#76, milestone 3: a receipt for every number no claim backs ("In the
+    data", "Not checked against the data"). The README and the docs home say
+    "coming in 0.19" until 0.19, and lose it in the release commit."""
+    from pathlib import Path
+
+    import dstory
+
+    root = Path(__file__).resolve().parents[1]
+    released = tuple(int(x) for x in dstory.__version__.split(".")[:2]) >= (0, 19)
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    section = readme.split("### Receipts: click a number", 1)[1].split("\n## ", 1)[0]
+    home = (root / "docs" / "index.html").read_text(encoding="utf-8")
+    part = home.split('<h3 id="receipts">', 1)[1].split("<h3 ", 1)[0]
+    for name, text in (("README.md", section), ("docs/index.html", part)):
+        flat = " ".join(text.split())
+        assert "Not checked against the data" in flat, f"{name}: milestone 3 is not documented"
+        has_note = "coming in 0.19" in flat.lower()
+        assert has_note is not released, (
+            f"{name}: remove the 'coming in 0.19' note now that 0.19 is out" if released
+            else f"{name}: documents receipts for unbacked numbers without saying they are "
+                 "not on PyPI yet")

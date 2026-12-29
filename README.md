@@ -225,6 +225,12 @@ The prose follows newsroom conventions so a reader can't be misled:
   on average salary", "North leads on total sales". A ranking of totals also
   says how many rows each adds up. Pass `--agg sum` or `--agg mean` (`agg=` in
   Python) to choose for yourself.
+- The measure is the first numeric column that is an amount. A whole-number
+  column named like a code (`zip`, `fips`, `postcode`, `area_code`, `sku`) is
+  an identifier and is never added up. A column that holds only years (the
+  year a shop opened) is charted only when no other number is, and
+  `explain()` says so. Pass `--measure sales` (`measure=` in Python) to choose
+  for yourself.
 - A category with no figure at one end of the range (a region opened later)
   is named, not silently left out: "the biggest percentage change of any
   region with a 2020 figure. East has no 2020 figure, so it is not compared."
@@ -895,9 +901,33 @@ and a panel shows:
   worked out again for every source, with this one marked and the runners-up
   beside it: "✓ Coal ranks first of 4, recomputed in your browser."
 
+**Numbers no claim backs have a receipt too** (*coming in 0.19*). In a scene
+with receipts, every other figure in the text is a link as well, and says
+what was found:
+
+- **In the data.** The number is one of the scene's values (or a count,
+  total, average or share of them) but no claim works it out. Its panel says
+  so and shows the row that holds it ("By 2024 coal was down to 0.7%" points
+  at the row for Coal in 2024), with a button that marks it in the data table.
+- **Not checked against the data.** Nothing in the page accounts for it. The
+  underline is dashed, and the panel says: "No claim in this story works this
+  number out, and no value in this page's data gives it, so nothing could
+  check it. It may well be right: the data here cannot show it."
+
+A change stated in words ("rose 40%") that no claim backs is "not checked",
+even when 40 happens to be in the data. Dates, list numbers, names with a
+number in them and `plain_numbers` get no receipt, as in strict vetting. From
+0.19 the [focus example](https://dkedar7.github.io/dstory/focus/) shows all
+three kinds on real data: one figure worked out by a claim, six found in the
+data, and "142 years of coal power", which its data (2000 to 2024) cannot
+check. Everything `dstory draft` writes is backed by a
+claim, so a drafted story has no "not checked" number.
+
 At the end of the story, "How the 6 numbers in this story were checked" lists
 every checked figure with its sentence and its arithmetic, each with a button
-that opens its proof. Printed (or saved as PDF), each figure carries a small
+that opens its proof. The numbers no claim backs follow under "Not worked out
+by a claim", and the title counts the gap: "How the 8 numbers in this story
+were checked (1 was not)". Printed (or saved as PDF), each figure carries a small
 footnote number and the list at the end prints open, so the arithmetic is on
 paper too. Slide decks have receipts as well: the deck stays on its slide
 while a panel is open, and the arrow keys move it again once the panel closes.
@@ -924,15 +954,14 @@ operand in your own words, give it a label:
 widths, from the text and from the list at the end. Each must open, fit the
 screen, take the keyboard focus and recompute to the value its claim states,
 and a ranking must come out as the claim says. In a deck, opening a receipt
-must not move it. If data.json says a figure is on the page and the page does
-not show it (a script changed the headline in the browser), or the list at
-the end is missing, the vet fails.
+must not move it. Each receipt for a number no claim backs must open and say
+what the bundle found ("In the data" or "Not checked"). If data.json says a
+figure is on the page and the page does not show it (a script changed the
+headline in the browser), or the list at the end is missing, the vet fails.
 
-A story with a receipt is about 35 KB larger; a story with none is byte for
+A story with a receipt is about 47 KB larger; a story with none is byte for
 byte what it was. Two of the [live stories](https://dkedar7.github.io/dstory/stories/)
-are decks with receipts (inflation, and the marathon record). A receipt for
-a number no claim backs ("not checked against the data") is the last
-milestone (#76).
+are decks with receipts (inflation, and the marathon record).
 
 ## Side by side with Closeread
 

@@ -100,7 +100,7 @@ ax.legend(frameon=False, ncol=5, loc="upper center")</code></pre>
  },
  {
   "headline": "By 2024 coal was down to 0.7%",
-  "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that September.",
+  "commentary": "Britain's last coal power station, Ratcliffe-on-Soar, closed that September, ending 142 years of coal power in Britain.",
   "zoom_to": "#coal-end",
   "highlight": "#coal"
  },
@@ -114,9 +114,19 @@ ax.legend(frameon=False, ncol=5, loc="upper center")</code></pre>
   ]
  }
 ]</code></pre></div>
-<div><p class="label">What it builds, live (<a href="britain-up-close.html">open it</a>, 182 KB, one file)</p>
+<div><p class="label">What it builds, live (<a href="britain-up-close.html">open it</a>, 194 KB, one file)</p>
 <div class="frame"><iframe src="britain-up-close.html" title="Britain's power, up close: the focus story, live"></iframe></div></div>
 </div>
+
+<h2>Click a number</h2>
+<p>Every number in the story's text has a receipt. &ldquo;38.5 percentage points&rdquo; is
+worked out by a claim, and its panel recomputes it from the rows in your browser. Six more
+(39.2%, 11.0%, 9.0%, 0.7%, 29.3%, 30.4%) are in the data but no claim works them out, so
+their panels say so and point at the row that holds each one. One is not checked against the
+data: &ldquo;ending 142 years of coal power in Britain&rdquo; is true (Britain's first coal
+power station opened in 1882), but the data starts in 2000, so nothing on the page can check
+it. Its underline is dashed, and its panel says &ldquo;Not checked against the data&rdquo;. The
+list at the end of the story counts all eight.</p>
 
 <h2>What the camera shows at each step</h2>
 <p>A target is a CSS selector inside the SVG (<code>"#coal"</code>, the id matplotlib wrote
@@ -130,7 +140,7 @@ on all 5 dimensions in a browser, with nothing skipped.</p>
   <tr><th>Step</th><th>Text</th><th>Goes to</th><th>1280 px</th><th>768 px</th><th>390 px</th></tr>
   <tr><td class="num">1</td><td><strong>In 2012 coal made 39.2% of Britain&#x27;s electricity</strong><br>More than gas, for the last time.</td><td>zoom_to <code>"#coal-peak"</code><br>highlight <code>"#coal"</code></td><td class="num">2.7&times;, 100% in view</td><td class="num">2.7&times;, 100% in view</td><td class="num">2.7&times;, 100% in view</td></tr>
   <tr><td class="num">2</td><td><strong>In 2016 wind passed coal</strong><br>Wind made 11.0%, coal 9.0%.</td><td>zoom_to <code>"#crossing"</code><br>highlight <code>["#coal", "#wind"]</code></td><td class="num">3.9&times;, 100% in view</td><td class="num">3.9&times;, 100% in view</td><td class="num">3.9&times;, 100% in view</td></tr>
-  <tr><td class="num">3</td><td><strong>By 2024 coal was down to 0.7%</strong><br>Britain&#x27;s last coal power station, Ratcliffe-on-Soar, closed that September.</td><td>zoom_to <code>"#coal-end"</code><br>highlight <code>"#coal"</code></td><td class="num">4.4&times;, 100% in view</td><td class="num">4.4&times;, 100% in view</td><td class="num">6.1&times;, 100% in view</td></tr>
+  <tr><td class="num">3</td><td><strong>By 2024 coal was down to 0.7%</strong><br>Britain&#x27;s last coal power station, Ratcliffe-on-Soar, closed that September, ending 142 years of coal power in Britain.</td><td>zoom_to <code>"#coal-end"</code><br>highlight <code>"#coal"</code></td><td class="num">4.4&times;, 100% in view</td><td class="num">4.4&times;, 100% in view</td><td class="num">6.1&times;, 100% in view</td></tr>
   <tr><td class="num">4</td><td><strong>Coal&#x27;s share fell 38.5 percentage points between 2012 and 2024</strong><br>Wind took its place: at 29.3% it is close behind gas, at 30.4%.</td><td>scale <code>1</code><br>highlight <code>["#wind", "#gas"]</code></td><td class="num">1&times;</td><td class="num">1&times;</td><td class="num">1&times;</td></tr>
 </table>
 <p>Each cell is how close the camera is (1 is the whole chart) and, for a step that zooms,

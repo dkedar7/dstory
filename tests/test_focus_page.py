@@ -49,9 +49,29 @@ def _browser():
 def test_the_story_is_what_dstory_builds_from_the_committed_drawings(tmp_path):
     result = bf.build_story(tmp_path / "story")
     assert result.html.read_bytes().decode("utf-8") == committed(bf.HTML), STALE
-    assert not result.bundle.warnings, result.bundle.warnings
+    # One number the data cannot check, on purpose (#76, milestone 3): "ending
+    # 142 years of coal power in Britain". The bundle says so, and so does the
+    # reader's receipt; nothing else is said.
+    (warning,) = result.bundle.warnings
+    assert warning.startswith("Numbers nothing accounts for: scene 'mix' says \"142\".")
     report = vet.vet(result.html, data=tmp_path / "story" / "data.json", browser=False)
     assert report.passed, [i for d in report.dimensions for i in d.issues]
+
+
+def test_the_numbers_no_claim_backs_have_receipts_too():
+    """Milestone 3 of #76, on real data: six figures the data holds, each
+    pointing at its row, and one it cannot check."""
+    from dstory.receipts import unchecked_marks
+    data = vet.embedded_data(committed(bf.HTML))
+    got = [(m["said"], m["kind"], m.get("rows")) for m in unchecked_marks(data)]
+    rows = data["datasets"]["shares"]
+    named = {said: [(rows[i]["year"], rows[i]["source"]) for i in r or []] for said, _, r in got}
+    assert [g[:2] for g in got] == [("39.2%", "data"), ("11.0%", "data"), ("9.0%", "data"),
+                                    ("0.7%", "data"), ("142", "none"), ("29.3%", "data"),
+                                    ("30.4%", "data")]
+    assert named["39.2%"] == [(2012, "Coal")] and named["0.7%"] == [(2024, "Coal")]
+    assert named["30.4%"] == [(2024, "Gas")]
+    assert "__DSTORY_UNCHECKED__" in committed(bf.HTML)
 
 
 def test_the_story_is_a_focus_scene_over_the_chart_the_script_draws():
