@@ -382,6 +382,16 @@ def c_css(ctx):
     ctx.story["extra_css"] = "</style><script>alert(1)</script>"
 
 
+def c_step_behind(ctx):
+    # How every stepped scene looked on a phone before 0.19 (#135).
+    ctx.show("on a phone, each step's text passes over the pinned chart",
+             "on a phone, each step's text goes behind the chart as its turn comes")
+    ctx.story["extra_css"] = (
+        "@media (max-width: 720px) { .scene--scrolly .scene__graphic "
+        "{ height: 60vh !important; top: 18vh !important; } "
+        ".scene--scrolly .step { z-index: auto !important; position: static !important; } }")
+
+
 def c_email(ctx):
     s = ctx.scene("scene-rank")
     ctx.show(f"source line: {s.get('source_line')}", "source line: export by jane.doe@example.org")
@@ -780,6 +790,9 @@ CASES: list[Case] = [
          c_faded_annotation, browser=True),
     Case("label-lost-in-bar", "chart", "china", "A dark label drawn on a dark bar",
          c_label_in_bar, browser=True),
+    Case("step-behind-chart", "chart", "co2",
+         "On a phone, the active step's text is hidden behind the chart (#135)",
+         c_step_behind, browser=True),
     Case("squeezed-chart", "chart", "china", "A chart squeezed into a sliver", c_squeeze, browser=True),
     Case("chart-wider-than-phone", "chart", "china",
          "A chart drawn at a fixed 900 px, wider than a phone", c_wide, browser=True),

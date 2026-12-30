@@ -47,7 +47,7 @@ def test_year_and_month_numbers_are_one_time_axis(tmp_path):
     prof = _profile(d)
     assert "year" not in prof and prof["month"].role == "temporal"
     assert prof["orders"].role == "measure"
-    assert _claim(d, "c-trend")["text"] == "Total orders rose 53% between Jan 2022 and Dec 2025"
+    assert _claim(d, "c-trend")["text"] == "Total orders rose 27% between Dec 2022 and Dec 2025"  # orders climb through each year (#136)
     assert not any("Total month" in c["text"] for c in d.story["claims"])
     assert "year + month: read together as one time axis of months" in d.explain()
     rep = _static_vet(tmp_path, d)
@@ -73,7 +73,7 @@ def test_year_and_quarter_numbers_are_quarters():
                        for r in "AB" for y in range(2020, 2024) for q in range(1, 5)])
     d = draft(df, title="Q")
     assert _profile(d)["quarter"].detail == "quarter"
-    assert _claim(d, "c-trend")["text"].endswith("between Q1 2020 and Q4 2023")
+    assert _claim(d, "c-trend")["text"].endswith("between Q4 2020 and Q4 2023")
 
 
 @pytest.mark.parametrize("names", [("fiscal_year", "fiscal_quarter"), ("yr", "qtr"), ("year", "q")])
@@ -83,7 +83,7 @@ def test_other_names_for_the_pieces(names):
                         "revenue": 100 + qq + 3 * (yy - 2022)}
                        for yy in (2022, 2023) for qq in range(1, 5)])
     d = draft(df, title="R")
-    assert _claim(d, "c-trend")["text"].endswith("between Q1 2022 and Q4 2023"), d.explain()
+    assert _claim(d, "c-trend")["text"].endswith("between Q4 2022 and Q4 2023"), d.explain()
 
 
 def test_year_month_day_is_a_date_and_compared_by_whole_months():

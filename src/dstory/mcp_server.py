@@ -107,7 +107,8 @@ def make_server(root: str | Path = "."):
                     mode: str = "scroll", out: Optional[str] = None,
                     source: Optional[str] = None, vendor: bool = False,
                     opener: bool = True, measure: Optional[str] = None,
-                    dates: str = "auto") -> dict[str, Any]:
+                    dates: str = "auto", agg: str = "auto",
+                    compare_periods: str = "auto") -> dict[str, Any]:
         """Draft a vetted data story from a data file (CSV, TSV, JSON, Parquet, Excel).
 
         Picks the charts, writes headlines and alt text from the data, bundles one
@@ -123,10 +124,17 @@ def make_server(root: str | Path = "."):
         the first numeric column that is an amount (`explain` says which).
         dates: "dmy" or "mdy" settles how 03/04/2023 is read when the values
         do not (by default they decide, and `explain` says how).
+        agg: how repeated rows combine: "sum", "mean", or "count" to count the
+        rows of a file with one row per event (the default when no column holds
+        an amount).
+        compare_periods: "first-last" compares the ends of monthly data even
+        when it repeats a pattern each year; by default the last month is then
+        compared with the same month of an earlier year.
         """
         return _quiet(agent.draft_story, path, root=root, out=out, title=title, theme=theme,
                       mode=mode, source=source, vendor=vendor, opener=opener,
-                      measure=measure, dates=dates)
+                      measure=measure, dates=dates, agg=agg,
+                      compare_periods=compare_periods)
 
     @server.tool()
     def get_story(project: str, sample: int = 3) -> dict[str, Any]:

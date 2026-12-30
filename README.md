@@ -238,6 +238,15 @@ The prose follows newsroom conventions so a reader can't be misled:
   value reads both ways, the reading that makes an evenly spaced series is
   taken; when both or neither do, nothing is guessed: pass `--dates dmy` or
   `--dates mdy` (`dates=` in Python).
+- Monthly or quarterly figures that repeat a pattern each year are compared
+  like with like: a file from January 2022 to July 2025 compares July with
+  July, because January against July is the season and not a change. The chart
+  still shows every month, and `explain()` says which two are compared. Pass
+  `--compare-periods first-last` (`compare_periods=` in Python) for the ends.
+- A file with one row per event (a complaint, a visit, a ticket) and no column
+  of amounts is counted: "Average daily records tripled between Jan 2025 and
+  Nov 2025". Latitude and longitude are never the measure, and a day with no
+  rows counts as 0. Pass `--agg count` to count the rows of any file.
 - A category with no figure at one end of the range (a region opened later)
   is named, not silently left out: "the biggest percentage change of any
   region with a 2020 figure. East has no 2020 figure, so it is not compared."
@@ -908,7 +917,7 @@ and a panel shows:
   worked out again for every source, with this one marked and the runners-up
   beside it: "✓ Coal ranks first of 4, recomputed in your browser."
 
-**Numbers no claim backs have a receipt too** (*coming in 0.19*). In a scene
+**Numbers no claim backs have a receipt too**. In a scene
 with receipts, every other figure in the text is a link as well, and says
 what was found:
 
@@ -981,7 +990,7 @@ is `docs/compare/index.html`.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 19 s | 20 s, browser checks included |
+| Build time, median of 3 | 19 s | 19 s, browser checks included |
 | As one file | 1,490 KB (`embed-resources: true`) | 746 KB (`--vendor`, fonts included) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for nothing |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
@@ -1102,6 +1111,21 @@ keys are allowed. One that looks like a mistyped field gets a warning from
 | `width` | `narrow` (~36rem) / `default` (~56rem) / `wide` (~78rem) / `full` (100%) | Override the scene's max-width without touching CSS |
 | `chrome` | `true` (default) / `false` | When `false`, omit the auto-generated h2/p/source elements; renderer takes full control |
 
+### A picture for the link: `dstory card`
+
+```bash
+dstory card my-story                 # -> my-story/dist/card.png, 1200x630
+dstory card my-story --scene coal    # another scene's headline and chart
+```
+
+[![The card for a story on Britain's electricity: the headline "Total terawatt hours fell 22.5% between 2000 and 2025" beside its stacked bar chart](https://raw.githubusercontent.com/dkedar7/dstory/main/docs/stories/card-wind-took-coals-place.png)](https://dkedar7.github.io/dstory/stories/wind-took-coals-place.html)
+
+Chat apps and social sites show this picture when someone pastes the story's
+link. It holds the title, a scene's headline and that scene's own chart, in the
+story's theme and fonts. Put it online beside the story, set its address as
+`share_image` under `meta` in `data.json`, and run `dstory bundle` again. In
+Python: `dstory.card("my-story")`. It needs the browser that `dstory vet` uses.
+
 ### Reaching every reader
 
 `meta` fields that widen who can read (and share) the story:
@@ -1110,7 +1134,7 @@ keys are allowed. One that looks like a mistyped field gets a warning from
 |------|------|
 | `lang` / `dir` | Set `<html lang dir>` — screen-reader voice, hyphenation, RTL layout |
 | `description` | `<meta name="description">` + Open Graph/Twitter description (falls back to `deck`) |
-| `share_image` | og:image / twitter:image for link unfurls (absolute URL) |
+| `share_image` | og:image / twitter:image for link unfurls (absolute URL); `dstory card` draws one |
 | `hero_image` | Full-bleed hero photo with a theme-aware scrim; a local image inside the project is inlined at bundle time |
 
 Per scene, set `alt` — one sentence stating what the chart shows *and* the

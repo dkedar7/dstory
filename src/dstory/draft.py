@@ -36,6 +36,7 @@ raises an ImportError pointing at the [prep] extra when it is missing.
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -73,7 +74,7 @@ _NON_ADDITIVE_TOKENS = {"rate", "rates", "pct", "percent", "percentage", "share"
 # "average" is added to its name (#123).
 _SUM_WORDS = {"total", "totals", "sum", "count", "counts", "number", "num", "n"}
 _MEAN_WORDS = {"avg", "average", "mean", "median"}
-_AGG = ("auto", "sum", "mean")
+_AGG = ("auto", "sum", "mean", "count")
 # Name tokens that mark a measure as a percent-unit rate or share: compared in
 # percentage points, not relative percent (#67). "per" (deaths per 1,000)
 # rules it out.
@@ -234,6 +235,7 @@ def draft(
     agg: str = "auto",
     measure: Optional[str] = None,
     dates: str = "auto",
+    compare_periods: str = "auto",
 ) -> Draft:
     """Draft a vetted story from a DataFrame, with no configuration.
 
@@ -258,6 +260,10 @@ def draft(
                 up amounts (sales, orders) and averages levels (a salary, a
                 height, a price, a rate); "sum" or "mean" forces one. Either
                 way, the story names it: "total salary", "average salary".
+                "count" counts the rows per date and category instead: the
+                number that matters when each row is one thing that happened
+                (a complaint, a visit). It is the default when no column
+                holds an amount.
         measure: the column of numbers the story is about. By default it is
                 the first numeric column that is an amount: a column named
                 like a code (zip, fips, code) is never chosen, and one that
@@ -267,6 +273,11 @@ def draft(
                 values (13/03/2023 is day first, 01/15/2024 month first; when
                 both fit, the reading that is evenly spaced) and says so in
                 explain(); "dmy" or "mdy" settles it.
+        compare_periods: which two periods a change is measured between.
+                "auto" is the first and the last, except when monthly or
+                quarterly figures repeat a pattern each year: then the last
+                period is compared with the same month (or quarter) of the
+                first year that has it. "first-last" always takes the ends.
 
     Returns:
         A Draft with .story (dict), .scenes ({id: js}), .explain(), .to_project().
@@ -298,6 +309,12 @@ def draft(
         raise ValueError(f"compare must be one of {', '.join(_COMPARE)}, got {compare!r}.")
     if agg not in _AGG:
         raise ValueError(f"agg must be one of {', '.join(_AGG)}, got {agg!r}.")
+    if compare_periods not in ("auto", "first-last"):
+        raise ValueError("compare_periods must be one of auto, first-last, "
+                         f"got {compare_periods!r}.")
+    if agg == "count" and measure is not None:
+        raise ValueError("agg=\"count\" counts the rows, so it takes no measure. Leave out "
+                         f"measure={measure!r}, or pass agg=\"sum\" to add it up.")
     if dates not in ("auto",) + _DATE_ORDERS:
         raise ValueError(f"dates must be one of auto, dmy, mdy, got {dates!r}.")
     if measure is not None:
@@ -310,7 +327,8 @@ def draft(
         measure = measure.strip()
     return _Drafter(pd, df, title=title, theme=theme, audience=audience, mode=mode,
                     max_scenes=max_scenes, source=source, opener=opener,
-                    compare=compare, agg=agg, measure=measure, dates=dates).run()
+                    compare=compare, agg=agg, measure=measure, dates=dates,
+                    compare_periods=compare_periods).run()
 
 
 def _is_dataframe(obj: Any) -> bool:
@@ -524,6 +542,54 @@ def _totals_in(table, named: set[Any]) -> list[Any]:
     return [c for c in table.columns if (loose_ok[c] if c in named else tight_ok[c])]
 
 
+# Where something happened is not how much of it there was (#137).
+_COORD_NAME = re.compile(r"(?:^|[_\s-])(?:lat|latitude|lng|lon|longitude"
+                         r"|[xy][_\s-]?coord(?:inate)?s?(?:[_\s-]*\(.*\))?)$", re.I)
+# A number written as text that the cleaning could not read ("12 kg").
+_NUMBERISH = re.compile(r"^[^\w]*\d[\d.,\s]*\D{0,6}$")
+
+
+def _seasonal(keys: list[Any], values: list[float]) -> Optional[int]:
+    """Whether a monthly (12) or quarterly (4) series repeats each year (#136):
+    its months explain far more of it, around a straight trend, than chance
+    would. None for anything else, or with under two years of periods."""
+    if len(keys) < 8 or not all(hasattr(k, "month") and k.day == 1 for k in keys):
+        return None
+    at = [k.year * 12 + k.month - 1 for k in keys]
+    gaps = sorted(b - a for a, b in zip(at, at[1:]))
+    step = gaps[len(gaps) // 2]
+    if step not in (1, 3):
+        return None
+    m, n = 12 // step, len(at)
+    if n < 2 * m or at[-1] - at[0] < 24 - step:
+        return None
+    ys = [math.log(v) for v in values] if min(values) > 0 else [float(v) for v in values]
+    # Season means and a straight trend, fitted together: each is taken
+    # within the seasons first, so a trend does not leak into the months.
+    groups: dict[int, list[int]] = {}
+    for i, a in enumerate(at):
+        groups.setdefault(a % 12, []).append(i)
+
+    def fit(sets: list[list[int]]) -> float:
+        """Residual sum of squares: one level per set, one shared slope."""
+        dx, dy = [], []
+        for ix in sets:
+            mx, my = sum(at[i] for i in ix) / len(ix), sum(ys[i] for i in ix) / len(ix)
+            dx += [at[i] - mx for i in ix]
+            dy += [ys[i] - my for i in ix]
+        sxx = sum(x * x for x in dx)
+        slope = sum(x * y for x, y in zip(dx, dy)) / sxx if sxx else 0.0
+        return sum((y - slope * x) ** 2 for x, y in zip(dx, dy))
+    trend, both = fit([list(range(n))]), fit(list(groups.values()))
+    k = len(groups)
+    if k < 3 or n - k - 1 < 1 or trend <= 1e-12 * n:
+        return None
+    share = 1 - both / trend
+    adjusted = 1 - (1 - share) * (n - 2) / (n - k - 1)
+    f = (share / (k - 1)) / (max(1 - share, 1e-12) / (n - k - 1))
+    return m if adjusted >= 0.4 and f >= (3 if m == 12 else 6) else None
+
+
 def _name_key(v: Any) -> str:
     return str(v).strip().rstrip(".").lower()
 
@@ -692,9 +758,12 @@ def _drift(v0: float, v1: float) -> str:
 
 class _Drafter:
     def __init__(self, pd, df, *, title, theme, audience, mode, max_scenes, source,
-                 opener=True, compare="auto", agg="auto", measure=None, dates="auto"):
+                 opener=True, compare="auto", agg="auto", measure=None, dates="auto",
+                 compare_periods="auto"):
         self.opener = opener
         self.measure = measure        # the column asked for (#133), or None: chosen
+        self.compare_periods = compare_periods
+        self.season: Optional[int] = None   # 12 or 4 when the measure repeats yearly (#136)
         self.dates = dates            # "auto", "dmy" or "mdy": how 03/04/2023 is read (#99)
         self.date_maps: dict[str, dict[str, Any]] = {}   # column -> {value: Timestamp}
         self.compare = compare
@@ -768,6 +837,8 @@ class _Drafter:
                 ordered = sorted(nonnull.astype("int64").tolist())
                 if ordered == list(range(ordered[0], ordered[0] + n)):
                     return ColumnProfile(name, "id", card, "row counter")
+            if _COORD_NAME.search(name):
+                return ColumnProfile(name, "id", card, "a coordinate")
             if integral and nonnull.between(1800, 2100).all():
                 # Every value could be a year (the year a shop opened): such a
                 # column is charted only when no other number is (#133).
@@ -859,6 +930,10 @@ class _Drafter:
         shape = f"{len(df)} rows x {len(df.columns)} columns"
         if self.measure is not None:
             return df, self._ask_for(df, prof), f"{shape}, long format"
+        if self.agg_choice == "count" or self._only_rows_to_count(df, prof):
+            counted = self._count_rows(df, prof)
+            if counted is not None:
+                return counted, self._profile(counted), f"{shape}, one row per record; counted"
 
         # Wide by period: one column per year ("label", "2019", "2024").
         year_cols = [m for m in measures if _YEAR_STR.match(m) and 1000 <= int(m) <= 2200]
@@ -887,6 +962,112 @@ class _Drafter:
                     "melted to long with to_long() -> series, value")
             shape += " (several measures on different scales; using the first)"
         return df, prof, f"{shape}, long format"
+
+    def _only_rows_to_count(self, df, prof) -> bool:
+        """A table with no column of amounts, one row per thing that happened
+        (a complaint, a visit): how many rows there are is the number (#137)."""
+        if self.agg_choice != "auto" or len(df) < 2:
+            return False
+        pd = self.pd
+        if any(p.role == "measure" and p.detail != "years only" for p in prof):
+            return False
+        for p in prof:
+            col = df[p.name].dropna()
+            if p.role == "constant" and pd.api.types.is_numeric_dtype(col) and len(col):
+                return False                 # an amount that never varies: say that instead
+            if p.role in ("categorical", "id") and p.detail == "" and len(col) and not \
+                    pd.api.types.is_numeric_dtype(col):
+                # Amounts the cleaning could not read ("12 kg") are a problem
+                # to report, not one to count around.
+                if float(col.astype(str).str.match(_NUMBERISH).mean()) >= 0.5 and not (
+                        set(re.split(r"[^a-z0-9]+", p.name.lower())) & _ID_TOKENS):
+                    return False
+        return True
+
+    def _count_rows(self, df, prof):
+        """Rows per period and category, as a table with an additive measure.
+        A period inside the range with no rows is 0, not a gap: in a list of
+        records, no row means none happened. None when every count would be
+        the same single row (a table of things, not of events)."""
+        pd = self.pd
+        times = [p for p in prof if p.role == "temporal"]
+        cats = [p for p in prof if p.role == "categorical"]
+        cats.sort(key=lambda p: (not 2 <= p.cardinality <= 12, p.cardinality))
+        T = times[0] if times else None
+        if T is not None:                    # a hundred lines over time is not a chart
+            cats = [p for p in cats if p.cardinality <= 12]
+        C = cats[0].name if cats else None
+        asked = self.agg_choice == "count"
+        if T is None and C is None:
+            if asked:
+                raise ValueError("agg=\"count\" counts rows per date or category, and the table "
+                                 f"has neither. Columns: {', '.join(p.describe() for p in prof)}")
+            return None
+        name = next(n for n in ("records", "rows counted", "number of records")
+                    if n not in df.columns)
+        work = df[[c for c in (T.name if T else None, C) if c]].copy()
+        undated = 0
+        if C is not None:
+            work[C] = work[C].map(lambda v: "Not recorded" if v != v or v is None else v)
+        if T is not None:
+            undated = int(work[T.name].isna().sum())
+            work = work.dropna(subset=[T.name])
+            state = (self.daily, self.intraday, self.x_parse, self.axis_label,
+                     list(self.time_notes))
+            keys, _, _ = self._time_keys(work[T.name], T.detail)
+            (self.daily, self.intraday, self.x_parse, self.axis_label, notes) = state
+            self.time_notes[:] = notes
+            stamped = hasattr(keys.iloc[0], "month")
+            freq, show = None, None
+            if stamped:
+                days = keys.dt.normalize()
+                if T.detail == "quarter":
+                    freq, show = "QS", lambda k: f"{k.year} Q{(k.month - 1) // 3 + 1}"
+                elif bool((keys == days).all()) and bool((days.dt.day == 1).all()):
+                    freq = "YS" if bool((days.dt.month == 1).all()) else "MS"
+                    show = lambda k: k.strftime("%Y-%m-%d")      # noqa: E731
+                elif days.nunique() >= 3:
+                    keys, freq = days, "D"
+                    show = lambda k: k.strftime("%Y-%m-%d")      # noqa: E731
+                else:                        # a day or two of events: by the hour
+                    keys, freq = keys.dt.floor("h"), "h"
+                    show = lambda k: k.strftime("%Y-%m-%dT%H:%M")    # noqa: E731
+                every = list(pd.date_range(keys.min(), keys.max(), freq=freq))
+            elif T.detail.startswith("year"):
+                every = list(range(int(keys.min()), int(keys.max()) + 1))
+                show = int
+            else:                            # month names: only those the file has
+                back = dict(zip(keys, work[T.name]))
+                every, show = sorted(back), back.get
+            work[T.name] = keys
+        if T is None:
+            out = work.groupby(C, sort=False).size().rename(name).reset_index()
+        elif C is None:
+            out = work.groupby(T.name).size().reindex(every, fill_value=0).rename(name)
+            out = out.rename_axis(T.name).reset_index()
+        else:
+            out = (work.groupby([T.name, C]).size().unstack(C, fill_value=0)
+                   .reindex(every, fill_value=0).rename_axis(T.name).stack()
+                   .rename(name).reset_index())
+        if T is not None:
+            out[T.name] = out[T.name].map(show)
+        if not asked and int(out[name].max()) <= 1:
+            return None
+        if out[name].nunique() < 2:
+            raise ValueError(f"There is nothing to compare: every {C or T.name} has the same "
+                             f"number of rows ({int(out[name].iloc[0]):,}).")
+        by = " and ".join(c for c in (T.name if T else None, C) if c)
+        ids = [p.name for p in prof if p.detail in ("a code", "a coordinate", "years only")]
+        why = ("as asked" if asked else
+               f"no column of amounts ({', '.join(ids[:4])} "
+               + ("is a code, year or coordinate)" if len(ids) == 1 else
+                  "are codes, years or coordinates)") if ids else "no column of amounts")
+        self.time_notes.append(
+            f"(note) {why}, so the rows are counted by {by}: {len(work):,} records"
+            + (f"; {undated:,} with no {T.name} left out" if undated else "")
+            + ("" if asked else "; pass measure= / --measure to chart a column instead"))
+        self.agg_choice = "sum"              # counts add up
+        return out
 
     def _ask_for(self, df, prof):
         """measure= names the column the story is about (#133): it is the
@@ -1328,6 +1509,31 @@ class _Drafter:
         self.time_notes.append(note)
         return out, label
 
+    def _start(self, keys: list[Any]) -> Any:
+        """The period the last one is compared with: the first, or, when the
+        measure repeats a pattern each year, the first in the same month (or
+        quarter) as the last. January against July is the season, not a
+        change (#136)."""
+        if self.season:
+            for k in keys[:-1]:
+                if k.month == keys[-1].month:
+                    return k
+        return keys[0]
+
+    def _find_season(self, T: str, M: str, periods: list[Any], values: list[float],
+                     label) -> None:
+        if self.compare_periods != "auto" or not all(v == v for v in values):
+            return
+        self.season = _seasonal(periods, values)
+        if self.season:
+            start = self._start(periods)
+            unit = "month" if self.season == 12 else "quarter"
+            self.reasons.append(
+                f"(note) {M} repeats a pattern each year, so {label(periods[-1])} is compared "
+                f"with the same {unit} of the first year that has it ({label(start)}), not with "
+                f"{label(periods[0])} (compare_periods=\"first-last\" / --compare-periods "
+                "first-last to change)")
+
     def _subject(self, M: str, *, total: bool) -> str:
         """How the measure is named in a headline: "Total orders", or
         "Average daily orders" when each period is its average per day."""
@@ -1506,7 +1712,9 @@ class _Drafter:
                         "scale": share_scale}
             return {"op": "pct", "after": at(after), "before": at(before)}
 
-        (k0, v0), (k1, v1) = pts[0], pts[-1]
+        k0 = self._start([k for k, _ in pts])
+        v0 = next(v for k, v in pts if k == k0)
+        k1, v1 = pts[-1]
         t0, t1 = label(k0), label(k1)
         values = [v for _, v in pts]
         change = _delta(v1, v0, share_scale)
@@ -1544,6 +1752,12 @@ class _Drafter:
                     else f"from {label(pts[i0][0])} to {label(pts[i1][0])}")
             commentary = f"It was {where} zero {span}."
             peak_drop = False
+        elif self.season:
+            # A yearly peak and the step into it are the season again.
+            peak_drop = False
+            same = f"{k1:%B} is compared with {k1:%B}" if self.season == 12 else \
+                "The same quarter of each year is compared"
+            commentary = f"{same}, so the time of year does not count as a change."
         elif peak_drop:
             commentary = self._claim(
                 "c-trend-peak",
@@ -1688,7 +1902,7 @@ class _Drafter:
         `is_share` says the measure is a share of a whole (its parts sum to
         100), which a rate such as inflation is not."""
         sid = "scene-shift"
-        p0, p1 = periods[0], periods[-1]
+        p0, p1 = self._start(periods), periods[-1]
         t0, t1 = label(p0), label(p1)
         both = wide[[p0, p1]].dropna()
         if len(both) < 2:
@@ -1762,7 +1976,10 @@ class _Drafter:
         if movers:
             top, tp = max(movers, key=lambda lp: abs(lp[1]))
             # A tie at the top is not "the biggest" (#113).
-            alone = not any(lab != top and abs(abs(p) - abs(tp)) <= 1e-9 * max(1.0, abs(tp))
+            # Nor are two changes the reader would see worded the same: "Queens
+            # tripled, the biggest change" beside "Bronx ... tripled" (#137).
+            alone = not any(lab != top and (abs(abs(p) - abs(tp)) <= 1e-9 * max(1.0, abs(tp))
+                                            or _move(p) == _move(tp))
                             for lab, p in movers)
             if top in self.changed and complete and alone:
                 # The trend scene already stated this change; add the comparison only.
@@ -1804,8 +2021,9 @@ class _Drafter:
                 highlight.append(lab)
             elif rest and complete:
                 lab, p = min(rest, key=lambda lp: abs(lp[1]))
-                if not any(o != lab and abs(abs(q) - abs(p)) <= 1e-9 * max(1.0, abs(p))
-                           for o, q in movers):
+                if _move(p) != _move(tp) and not any(
+                        o != lab and abs(abs(q) - abs(p)) <= 1e-9 * max(1.0, abs(p))
+                        for o, q in movers):
                     commentary = self._claim("c-shift-least",
                                              f"{subj(lab)} changed least{in_pct}: it {_move(p)}.",
                                              p, sid, src=src(lab, -1))
@@ -1900,8 +2118,9 @@ class _Drafter:
                 f"(skipped) small-multiples: needs {MIN_PANELS}-{MAX_PANELS} {C} values and "
                 f"{MIN_PANEL_PERIODS}+ {T} periods (found {len(cats)} and {len(periods)}).")
             return False
-        p0, p1 = periods[0], periods[-1]
+        p0, p1 = self._start(periods), periods[-1]
         t0, t1 = label(p0), label(p1)
+        from0 = label(periods[0])            # where the charts start, whatever is compared
         cname = _humanize(C)
         peaks = {str(c): float(wide[c].abs().max()) for c in cats}
         small, big = min(peaks.values()), max(peaks.values())
@@ -1916,7 +2135,8 @@ class _Drafter:
         own = {}
         for c in cats:
             col = wide[c].dropna()
-            own[str(c)] = (col.index[0], col.index[-1], float(col.iloc[0]), float(col.iloc[-1]))
+            k0 = self._start(list(col.index))
+            own[str(c)] = (k0, col.index[-1], float(col.loc[k0]), float(col.iloc[-1]))
         partial = [c for c, (k0, k1, _, _) in own.items() if k0 != p0 or k1 != p1]
         ends = self.pd.DataFrame({c: (v0, v1) for c, (_, _, v0, v1) in own.items()},
                                  index=[p0, p1]).T
@@ -1933,7 +2153,8 @@ class _Drafter:
         # A shared turning point is the strongest shape story: the same interior
         # peak (or trough) in every panel, or in all but one.
         turns = []
-        for word, pick in (("peaked", "idxmax"), ("bottomed out", "idxmin")):
+        for word, pick in (() if self.season else
+                           (("peaked", "idxmax"), ("bottomed out", "idxmin"))):
             at = {str(c): getattr(wide[c].dropna(), pick)() for c in cats}
             for p in periods[1:-1]:
                 hit = [c for c, k in at.items() if k == p]
@@ -1962,7 +2183,7 @@ class _Drafter:
             headline = f"Only {_and(fell)} fell{span}"
             highlight = fell
         else:
-            headline = f"{self._mname(M)} by {cname} from {t0} to {t1}, one panel each"
+            headline = f"{self._mname(M)} by {cname} from {from0} to {t1}, one panel each"
         headline = _sentence_case(headline)
         rows = [{T: iso(p), C: str(c), M: float(wide.at[p, c])}
                 for c in cats for p in periods if wide.at[p, c] == wide.at[p, c]]
@@ -1978,20 +2199,21 @@ class _Drafter:
         plain: list[str] = []
 
         def runs(c: str) -> str:
-            k0, k1 = own[c][0], own[c][1]
-            return (f"{c} runs from {label(k0)} to {label(k1)}" if k0 != p0 and k1 != p1 else
-                    f"{c} starts in {label(k0)}" if k0 != p0 else f"{c} ends in {label(k1)}")
+            seen = wide[next(x for x in cats if str(x) == c)].dropna().index
+            k0, k1 = seen[0], seen[-1]
+            return (f"{c} runs from {label(k0)} to {label(k1)}" if k0 != periods[0] and k1 != p1 else
+                    f"{c} starts in {label(k0)}" if k0 != periods[0] else f"{c} ends in {label(k1)}")
         if partial:
             if len(partial) <= 3:
                 said = _and([runs(c) for c in partial])
             else:
-                said = f"{len(partial)} panels cover only part of {t0} to {t1}"
+                said = f"{len(partial)} panels cover only part of {from0} to {t1}"
                 plain.append(f"{len(partial)} panels")
             commentary += " " + _sentence_case(said) + "."
-        alt = (f"Small multiples, one line chart of {self._mname(M)} per {cname} from {t0} to "
+        alt = (f"Small multiples, one line chart of {self._mname(M)} per {cname} from {from0} to "
                f"{t1}" + (", each on its own scale" if independent else "") + ": " + "; ".join(
                    f"{c} goes from {_fmt_value(v0)}"
-                   + (f" in {label(own[str(c)][0])}" if own[str(c)][0] != p0 else "")
+                   + (f" in {label(own[str(c)][0])}" if own[str(c)][0] != periods[0] else "")
                    + f" to {_fmt_value(v1)}"
                    + (f" in {label(own[str(c)][1])}" if own[str(c)][1] != p1 else "")
                    for c, (v0, v1) in ends.iterrows()) + ".")
@@ -2014,6 +2236,7 @@ class _Drafter:
         """Bump chart when the top-ranked category changed between the first
         and last period. wide: index period, columns category."""
         sid = "scene-race"
+        periods = periods[periods.index(self._start(periods)):]
         if not 3 <= len(periods) <= MAX_BUMP_PERIODS:
             self.reasons.append(f"(skipped) bump-chart: needs 3 to {MAX_BUMP_PERIODS} "
                                 f"{T} periods, found {len(periods)}.")
@@ -2379,12 +2602,14 @@ class _Drafter:
                     + ("" if df[name].notna().all() else " that has a value") for name in same[:3])
                 raise ValueError(f"There is nothing to compare: {said}. A chart needs a column "
                                  "of numbers that differ from row to row.")
-            codes = [p.name for p in prof if p.detail == "a code"]
+            codes = [p.name for p in prof if p.detail in ("a code", "a coordinate")]
+            what = ("coordinates" if all(p.detail == "a coordinate" for p in prof
+                                         if p.name in codes) else "codes")
             if codes:
                 raise ValueError(
                     "The table has no column of amounts to chart: "
                     + " and ".join(codes[:3]) + (" hold" if len(codes) > 1 else " holds")
-                    + " codes, which are not added up or compared. If "
+                    + f" {what}, which are not added up or compared. If "
                     + ("one is" if len(codes) > 1 else "it is") + " an amount, pass "
                     f"measure=\"{codes[0]}\" (--measure {codes[0]}). "
                     f"Columns: {', '.join(p.describe() for p in prof)}")
@@ -2475,6 +2700,8 @@ class _Drafter:
                 grouped = work.groupby(["__t", C])[M].agg(agg)
                 wide = grouped.unstack(C)          # index: period, columns: category
                 sums = grouped.groupby(level=0).sum()
+                self._find_season(T.name, M, periods, [float(v) for v in
+                                                       sums.reindex(periods)], label)
                 nonneg = bool((work[M] >= 0).all())
                 share_scale = (1.0 if nonneg and bool(sums.between(97, 103).all()) else
                                100.0 if nonneg and bool(sums.between(0.97, 1.03).all()) else None)
@@ -2553,6 +2780,8 @@ class _Drafter:
                                         "totals are not ~100 or ~1).")
             else:
                 series = work.groupby("__t")[M].agg(agg)
+                self._find_season(T.name, M, periods, [float(v) for v in
+                                                       series.reindex(periods)], label)
                 if room():
                     ok = self._line_scene(T.name, M, list(series.items()), iso, label,
                                           self._subject(M, total=False), "time series detected",

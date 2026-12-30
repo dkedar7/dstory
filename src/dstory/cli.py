@@ -352,10 +352,12 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
                    "for shares and for rates or percents (unemployment_rate 4.0 -> 6.0 "
                    "\"rose 2 points\"), percent otherwise.")
 @click.option("--agg", default="auto", show_default=True,
-              type=click.Choice(["auto", "sum", "mean"]),
+              type=click.Choice(["auto", "sum", "mean", "count"]),
               help="How rows that share a period and category combine. auto: add up "
                    "amounts (sales, orders), average levels (salary, height, price, "
-                   "rate). The story says which: \"total salary\", \"average salary\".")
+                   "rate). The story says which: \"total salary\", \"average salary\". "
+                   "count: count the rows instead, for a file with one row per "
+                   "event (auto does this when no column holds an amount).")
 @click.option("--measure", default=None, metavar="COLUMN",
               help="The column of numbers the story is about. Default: the first "
                    "numeric column that is an amount, never one named like a code "
@@ -366,6 +368,12 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
               help="How a date like 03/04/2023 is read. auto: from the values "
                    "(13/03/2023 is day first, 01/15/2024 month first); dmy or mdy "
                    "settles a column where both fit.")
+@click.option("--compare-periods", default="auto", show_default=True,
+              type=click.Choice(["auto", "first-last"]),
+              help="Which two periods a change is measured between. auto: the first "
+                   "and the last, or the same month a year or more apart when monthly "
+                   "figures repeat a pattern each year (January against July is the "
+                   "season, not a change).")
 @click.option("--no-receipts", is_flag=True,
               help="Leave the numbers in the text as plain text: no link to the "
                    "rows and arithmetic behind each claim.")
@@ -378,7 +386,8 @@ _READERS = {".csv": "read_csv", ".tsv": "read_csv", ".txt": "read_csv", ".json":
 @click.option("--overwrite", is_flag=True, help="Allow writing into an existing directory.")
 def draft(data_file: str, out: str | None, title: str | None, theme: str | None, mode: str,
           audience: str, source: str | None, max_scenes: int, vendor: bool, no_opener: bool,
-          compare: str, agg: str, measure: str | None, dates: str, no_receipts: bool,
+          compare: str, agg: str, measure: str | None, dates: str,
+          compare_periods: str, no_receipts: bool,
           no_vet: bool, no_browser: bool, as_markdown: bool, overwrite: bool) -> None:
     """Draft a vetted story straight from a data file (CSV, TSV, JSON, Parquet, Excel).
 
@@ -429,7 +438,8 @@ def draft(data_file: str, out: str | None, title: str | None, theme: str | None,
     try:
         d = draft_df(df, title=title, theme=theme, audience=audience, mode=mode,
                      max_scenes=max_scenes, source=source, opener=opener,
-                     compare=compare, agg=agg, measure=measure, dates=dates)
+                     compare=compare, agg=agg, measure=measure, dates=dates,
+                     compare_periods=compare_periods)
     except (ValueError, TypeError) as e:
         said = str(e)
         if said.startswith("The table "):          # here the table is a file with a name
@@ -818,6 +828,33 @@ def preview(slug: str, port: int, no_open: bool) -> None:
     except OSError as e:
         console.print(f"[red]{CROSS}[/red] Could not bind port {port}: {escape(str(e))} (try --port)")
         sys.exit(1)
+
+
+@cli.command()
+@click.argument("story", type=click.Path(exists=True))
+@click.option("--scene", default=None, metavar="ID",
+              help="The scene whose headline and chart to show (default: the first with a chart).")
+@click.option("--out", "-o", default=None, help="Where to write (default: card.png beside the story).")
+def card(story: str, scene: str | None, out: str | None) -> None:
+    """Draw the 1200x630 picture a link to STORY previews with.
+
+    STORY is a project folder or a bundled HTML file. The card shows the
+    story's title, one scene's headline and that scene's chart, in the story's
+    theme. Put it online beside the story and set meta.share_image.
+    """
+    from .card import card as draw
+    try:
+        target = draw(story, out, scene=scene)
+    except (FileNotFoundError, RuntimeError, ValueError) as e:
+        console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True)
+        sys.exit(1)
+    console.print(f"[green]{CHECK}[/green] Wrote {escape(str(target))} (1200x630)", soft_wrap=True)
+    console.print(f"  Put {target.name} online beside the story, then set its address in data.json, "
+                  "under \"meta\":", soft_wrap=True, markup=False)
+    console.print(f'    "share_image": "https://your-site.example/{target.name}"',
+                  soft_wrap=True, markup=False)
+    console.print("  and run dstory bundle again. The address has to start with https://.",
+                  soft_wrap=True, markup=False)
 
 
 @cli.command()
