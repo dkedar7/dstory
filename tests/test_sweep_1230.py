@@ -123,6 +123,21 @@ def test_a_month_with_no_events_is_zero_not_a_gap():
     assert [r["records"] for r in rows] == [4, 3, 0, 0, 8]
 
 
+def test_a_quiet_log_is_counted_too():
+    # Never more than one row for a day and borough; the smoke test of the
+    # 0.19.0 wheel found this one still "no numeric measure".
+    df = pd.DataFrame([(f"2025-{m:02d}-{i:02d}", b) for m in range(1, 5)
+                       for i in range(1, 3 * m + 1) for b in ("Queens", "Bronx")],
+                      columns=["reported_on", "borough"])
+    d = draft(df, title="t")
+    assert "60 records" in d.explain() and d.story["claims"]
+    # A complete grid with no amounts has nothing to count.
+    grid = pd.DataFrame([(y, r) for y in range(2010, 2020) for r in ("N", "S")],
+                        columns=["year", "region"])
+    with pytest.raises(ValueError, match="no numeric measure column"):
+        draft(grid, title="t")
+
+
 def test_agg_count_counts_even_with_amounts(tmp_path, monkeypatch):
     df = pd.DataFrame({"shop": ["A"] * 5 + ["B"] * 2, "sales": [1, 2, 3, 4, 5, 60, 70]})
     assert heads(draft(df, title="t"))["scene-rank"][0].startswith("B")

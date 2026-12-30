@@ -1051,7 +1051,10 @@ class _Drafter:
                    .rename(name).reset_index())
         if T is not None:
             out[T.name] = out[T.name].map(show)
-        if not asked and int(out[name].max()) <= 1:
+        # One row for each thing (a list of cities), not for each event. A quiet
+        # log also has at most one row a day, but it has days with none.
+        if not asked and int(out[name].max()) <= 1 and (
+                out[name].nunique() < 2 or len(work) < 10):
             return None
         if out[name].nunique() < 2:
             raise ValueError(f"There is nothing to compare: every {C or T.name} has the same "
