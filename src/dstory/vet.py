@@ -3744,6 +3744,44 @@ def _pointer_audit(page) -> list[tuple[str, str]]:
 # when every row was dropped because a column did not parse (#43).
 _EMPTY_DATASET_WARNING = re.compile(r"^\[[\w-]+\] (?:empty dataset|\d+ rows in dataset)")
 
+# The step a reader is on must be readable where it turns active (#135). On a
+# phone the chart is pinned in the same column the steps scroll through, and an
+# active step used to be painted behind it. Each step is put where scrollama
+# activates it (its top just past the middle of the screen) and its text is
+# asked for by position. All in one task, so no scroll handler runs in between.
+STEP_AUDIT_JS = r"""() => {
+  if (document.body.classList.contains("story-mode--slides")) return [];
+  const out = [], y0 = window.scrollY, mid = window.innerHeight * 0.5;
+  for (const sec of document.querySelectorAll(".scene--scrolly")) {
+    const graphic = sec.querySelector(".scene__graphic");
+    if (!graphic) continue;
+    sec.querySelectorAll(".step").forEach((step, i) => {
+      const text = step.querySelector("h1, h2, h3, h4, p");
+      if (!text || !text.textContent.trim()) return;
+      const was = step.className, css = step.getAttribute("style");
+      step.style.transition = "none";
+      step.classList.add("is-active");
+      window.scrollTo({ top: step.getBoundingClientRect().top + window.scrollY - mid + 8, behavior: "instant" });
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const spots = Array.from(range.getClientRects())
+        .filter(r => r.width > 4 && r.height > 4)
+        .flatMap(r => [0.2, 0.5, 0.8].map(f => [r.left + r.width * f, r.top + r.height / 2]))
+        .filter(([x, y]) => x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight);
+      const hidden = spots.filter(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        return top && !step.contains(top) && graphic.contains(top);
+      });
+      if (spots.length && hidden.length * 2 >= spots.length)
+        out.push([sec.id || sec.dataset.scene || "", i + 1, text.textContent.trim().slice(0, 60)]);
+      step.className = was;
+      if (css === null) step.removeAttribute("style"); else step.setAttribute("style", css);
+    });
+  }
+  window.scrollTo({ top: y0, behavior: "instant" });
+  return out;
+}"""
+
 FOCUS_AUDIT_JS = r"""
 (() => {
   // Focus scenes (#79): put the camera on each step in turn, the way the
@@ -3978,6 +4016,19 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                              "Draw at the mount's width (mount.clientWidth), or set a viewBox "
                              "and width: 100%. If it should scroll, put it in a box with "
                              "overflow-x: auto.")
+            try:
+                covered = page.evaluate(STEP_AUDIT_JS)
+            except Exception as e:
+                covered = []
+                renders.note(f"viewport {w}x{h}: step check skipped — {str(e).splitlines()[0]}")
+            for sid in dict.fromkeys(c[0] for c in covered):
+                these = [c for c in covered if c[0] == sid]
+                which = ("step " if len(these) == 1 else "steps ") + ", ".join(
+                    str(c[1]) for c in these)
+                renders.fail(f"viewport {w}x{h}: scene {sid!r}: the text of {which} is behind the "
+                             f"chart when the step turns active (\"{these[0][2]}\"), so it cannot "
+                             "be read. Run `dstory bundle` again with 0.19 or later, or, if the "
+                             "story has its own CSS, keep .step above .scene__graphic (z-index).")
             try:
                 focused = page.evaluate(FOCUS_AUDIT_JS)
             except Exception as e:
