@@ -5,9 +5,9 @@
 [![A scene from a dstory story: a bar chart of CO2 per person, headed The United States is still well ahead](https://raw.githubusercontent.com/dkedar7/dstory/main/docs/agent/scene-countries.png)](https://dkedar7.github.io/dstory/agent/)
 
 **[Documentation](https://dkedar7.github.io/dstory/)** ·
-**[Live demo](https://dkedar7.github.io/dstory/demo/)**, a 40-scene data essay on Microsoft, 1975 to 2025 ·
 **[Live stories](https://dkedar7.github.io/dstory/stories/)**, nine stories on public data, each from one `dstory draft` command ·
-[More examples](#more-examples)
+[More examples](#more-examples) ·
+[Roadmap](https://github.com/dkedar7/dstory/blob/main/ROADMAP.md)
 
 `dstory` is the deterministic infrastructure for data stories: a one-call builder, a single-file bundler, a 5-dimension vetter (renders / data fidelity / editorial integrity / visual / a11y), a brand system for your colors and typography, and pydantic schemas that surface authoring bugs at build time instead of delivery time.
 
@@ -46,6 +46,7 @@ hand.
 - **[▶ Cookbook gallery](https://dkedar7.github.io/dstory/gallery/)** — the chart recipes, live
 - **[▶ Theme showcase](https://dkedar7.github.io/dstory/themes/)** — same story, eight personalities
 - **[▶ Morph showcase](https://dkedar7.github.io/dstory/morphs/)** — bars curl into pies, live, zero JS
+- **[▶ A 40-scene data essay](https://dkedar7.github.io/dstory/demo/)** — Microsoft, 1975 to 2025, built with an early version; some of its labels are too faint for today's vetter, and it is [due a rebuild](https://github.com/dkedar7/dstory/issues/94)
 
 ## Who is this for?
 
