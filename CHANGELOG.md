@@ -5,7 +5,28 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-30
+
 ### Added
+
+- **`dstory card my-story`** (#80) draws the picture a link to the story
+  previews with in chat apps and on social sites: a 1200x630 PNG with the
+  title, a scene's headline and that scene's own chart, in the story's theme.
+  `--scene ID` picks the scene. Put it online and set `meta.share_image`.
+
+- **`dstory draft` counts the rows of a file with one row per event** (#137): a
+  complaint, a visit, a ticket. With no column of amounts it used to stop with
+  an error, or chart the latitude ("Bronx latitude held steady" while reports
+  tripled). It now counts rows per date and category, with 0 for a day that
+  has none, and `explain()` says so. `--agg count` (`agg="count"`) counts the
+  rows of any file. Columns of coordinates (`latitude`, `lon`,
+  `x_coordinate`) are never the measure unless `--measure` names one.
+- **`dstory draft --compare-periods first-last`** (`compare_periods=`) turns
+  off the like-with-like comparison below. `agg` and `compare_periods` are on
+  the MCP `draft_story` tool too.
+- **The vetter checks that each step can be read where it turns active**
+  (#135): "the text of steps 1, 2 is behind the chart". The benchmark has the
+  case.
 
 - **`dstory draft --dates dmy|mdy`** (`draft(dates=)`, and `dates` on the MCP
   `draft_story` tool) settles how a date like `03/04/2023` is read when the
@@ -45,6 +66,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **On a phone, the active step's text is no longer behind the chart** (#135).
+  In `scrolly` and `vizzu` scenes at 720 px or less, each step was painted
+  behind the pinned chart as its turn came, and `dstory vet` passed it. The
+  chart is now pinned to the top half of the screen, a step turns active in
+  clear space below it, and its text then passes over the chart on a solid
+  card. Run `dstory bundle` on a story you have already published to get it.
+- **A season is not told as a change** (#136). Monthly data from January to
+  July was compared January with July, so identical years read "Total sales
+  fell 92%". Monthly and quarterly figures that repeat a pattern each year
+  are now compared with the same month (or quarter) of the first year that
+  has it, and `explain()` says so. Data with no yearly pattern is compared as
+  before.
+- A change is no longer called the biggest (or the least) when another reads
+  the same: "Queens tripled, the biggest change" beside "Bronx tripled".
 - **Dates written the local way are a time axis, not categories** (#99). Only
   ISO dates (`2024-01-15`) were read as time: `01/15/2024`, `13/03/2023`,
   `13.03.2023`, `1/15/24`, `01/2024`, `Jan-24`, `Jan-2024`, `2024-Jan`,
@@ -76,6 +111,10 @@ All notable changes to `dstory` are documented here. This project adheres to
   percentage change of any Region"; the short form stays for a change the
   trend scene did state.
 - `explain()` says "rows that share an area", not "a area".
+
+Thanks to @9jaDevo, who found the cause of #130 (a story with no scenes passed
+the vet) and sent a fix with tests in #132. 0.18.0 had shipped the same check
+by the time we looked.
 
 ## [0.18.0] - 2026-12-28
 

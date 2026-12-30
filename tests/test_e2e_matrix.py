@@ -158,6 +158,32 @@ def test_slides_walk_every_kind_end_to_end(pw, built, extras):
     page.close()
 
 
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(390, 844), (360, 640), (1280, 800)])
+def test_the_active_step_can_be_read_beside_its_chart(pw, built, extras, w, h):
+    """#135: scrolly and Vizzu x scroll x phone. The step a reader has reached
+    was painted behind the pinned chart. Real scrolling, through the middle of
+    the screen and up over the chart."""
+    page, errors = _open(pw, built["scroll", extras], w, h)
+    for sid in ("s-scrolly", "s-vizzu"):
+        head = page.locator(f"#{sid} .step h3").first
+        head.scroll_into_view_if_needed()
+        top = head.evaluate("e => e.getBoundingClientRect().top + scrollY")
+        for at in (0.5, 0.3, 0.12):
+            page.evaluate("y => window.scrollTo({top: y, behavior: 'instant'})", top - h * at)
+            page.wait_for_timeout(500)          # the step's 400 ms fade
+            seen = head.evaluate("""e => { const r = e.getBoundingClientRect(),
+                t = document.elementFromPoint(r.left + 20, r.top + r.height / 2);
+                return [e.closest('.step').classList.contains('is-active'), e.contains(t)]; }""")
+            assert seen == [True, True], (sid, at, seen)
+        if w < 720:                             # and its chart is in sight, above it
+            page.evaluate("y => window.scrollTo({top: y, behavior: 'instant'})", top - h * 0.53)
+            box = page.locator(f"#{sid} .scene__graphic").bounding_box()
+            assert box["y"] >= 0 and box["y"] + box["height"] <= h * 0.53, (sid, box)
+    assert not errors, errors
+    page.close()
+
+
 @pytest.mark.parametrize("mode", ["scroll", "slides"])
 def test_phone_never_scrolls_sideways(pw, built, mode):
     page, errors = _open(pw, built[mode, True], 390, 844)
@@ -189,6 +215,19 @@ def test_phone_charts_are_readable_width(pw, built, mode, extras):
         assert g and t and t["y"] >= g["y"] + g["height"] - 1, (mode, sid, g, t)
     assert not errors, errors
     page.close()
+
+
+def test_vet_flags_a_step_behind_its_chart(tmp_path):
+    """The layout before #135, put back by hand."""
+    old = ("@media (max-width: 720px) { .scene--scrolly .scene__graphic { height: 60vh "
+           "!important; top: 18vh !important; } .scene--scrolly .step "
+           "{ z-index: auto !important; position: static !important; } }")
+    story = {"meta": META, "scenes": [SCENES[1]], "datasets": {"bars": BARS}, "extra_css": old}
+    res = build(story, tmp_path / "p", scenes={"s-scrolly": JS["s-scrolly"]}, vendor=True,
+                check_claims=False, vet=True)
+    issues = next(d for d in res.report.dimensions if d.name == "Renders correctly").issues
+    said = [i for i in issues if "behind the chart" in i]
+    assert len(said) == 1 and "390x844" in said[0] and "steps 1, 2" in said[0], issues
 
 
 def test_vet_flags_a_squeezed_chart(tmp_path):

@@ -486,8 +486,22 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 /* ---------- responsive ---------- */
 @media (max-width: 720px) {
   .scene--scrolly { grid-template-columns: minmax(0, 1fr); gap: 0; }
-  .scene--scrolly .scene__graphic { height: 60vh; top: 18vh; }
-  .scene--scrolly .step { min-height: 70vh; padding: 6vh 0; }
+  /* One column: the chart is pinned to the top half and the steps scroll up
+     from under it. A step turns active when its top reaches the middle of the
+     screen, so its text is then in clear space below the chart it describes;
+     after that it passes over the chart as a solid card. Without the z-index
+     the active step (opacity 1, no stacking context of its own) was painted
+     behind the pinned chart (#135). */
+  .scene--scrolly .scene__graphic { height: 46vh; top: 3vh; padding: 0.75rem; }
+  .scene--scrolly .step { min-height: 70vh; padding: 4vh 0; }
+  body:not(.story-mode--slides) .scene--scrolly .step { position: relative; z-index: 1; }
+  body:not(.story-mode--slides) .scene--scrolly .step > h3,
+  body:not(.story-mode--slides) .scene--scrolly .step > p {
+    background: var(--bg);
+    margin: 0;
+    padding: 0.5rem 0.75rem;
+    max-width: none;
+  }
   .hero__headline { font-size: var(--step-3); }
   .hero { padding: 3rem 1.25rem; }
   .hero__scrollcue { bottom: 1.25rem; left: 1.25rem; }

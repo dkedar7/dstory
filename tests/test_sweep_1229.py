@@ -109,7 +109,7 @@ def test_a_melted_value_column_still_wins():
 def test_only_codes_says_so_and_how_to_override():
     with pytest.raises(ValueError, match=r'zip holds codes, which are not added up or compared\. '
                                          r'If it is an amount, pass measure="zip" \(--measure zip\)'):
-        draft(_df("zip,area\n60601,North\n60602,North\n60603,South\n"), title="t")
+        draft(_df("zip,area\n60601,North\n60602,East\n60603,South\n"), title="t")
 
 
 # ---------- measure= ----------

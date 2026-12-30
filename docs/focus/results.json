@@ -1,5 +1,5 @@
 {
- "dstory": "0.18.0",
+ "dstory": "0.19.0",
  "vet": {
   "passed": true,
   "complete": true,
@@ -127,32 +127,32 @@
     {
      "scale": 2.7,
      "frame": [
-      293,
-      202
+      318,
+      219
      ],
      "zoom_in_view": 1.0
     },
     {
      "scale": 3.9,
      "frame": [
-      293,
-      202
+      318,
+      219
      ],
-     "zoom_in_view": 1.0
+     "zoom_in_view": 1
     },
     {
      "scale": 6.1,
      "frame": [
-      293,
-      202
+      318,
+      219
      ],
      "zoom_in_view": 1.0
     },
     {
      "scale": 1,
      "frame": [
-      293,
-      202
+      318,
+      219
      ],
      "zoom_in_view": null
     }

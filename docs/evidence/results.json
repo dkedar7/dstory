@@ -1,5 +1,5 @@
 {
-  "dstory": "0.18.0",
+  "dstory": "0.19.0",
   "browser": true,
   "stories": {
     "electricity": {
@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 201.5,
+      "size_kb": 202.2,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 169.5,
+      "size_kb": 170.2,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 167.5,
+      "size_kb": 168.2,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 171.8,
+      "size_kb": 172.5,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 219.7,
+      "size_kb": 220.4,
       "scenes": 4,
       "claims": 3
     },
@@ -52,7 +52,7 @@
       "title": "Britain's power, up close",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a focus scene over a matplotlib chart",
-      "size_kb": 228.4,
+      "size_kb": 229.1,
       "scenes": 4,
       "claims": 3
     }
@@ -1159,6 +1159,21 @@
       "where": "dstory vet failed it, in a real browser",
       "said": [
         "Accessibility & ethics (static): scene 'scene-trend': the chart label \"Joined the WTO in 2001\" has contrast 1.53:1 against the bar it is drawn on (needs at least 3:1, WCAG 1.4.11) — readers can barely see it. Give the label a colour that stands out from it, or move the label off it."
+      ],
+      "strict": "blocked"
+    },
+    {
+      "id": "step-behind-chart",
+      "group": "chart",
+      "base": "co2",
+      "error": "On a phone, the active step's text is hidden behind the chart (#135)",
+      "before": "on a phone, each step's text passes over the pinned chart",
+      "after": "on a phone, each step's text goes behind the chart as its turn comes",
+      "needs_browser": true,
+      "verdict": "blocked",
+      "where": "dstory vet failed it, in a real browser",
+      "said": [
+        "Renders correctly: viewport 390x844: scene 'scene-rank': the text of steps 1, 2 is behind the chart when the step turns active (\"United States ranks first\"), so it cannot be read. Run `dstory bundle` again with 0.19 or later, or, if the story has its own CSS, keep .step above .scene__graphic (z-index)."
       ],
       "strict": "blocked"
     },
