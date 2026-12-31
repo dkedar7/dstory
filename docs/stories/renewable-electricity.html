@@ -811,7 +811,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-30", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-31", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1996,15 +1996,38 @@ function buildVizzuStyle() {
 
 // Vizzu writes a label under every category on the x axis and turns the
 // labels when they are tight. With many periods on a phone that is not
-// enough: thirteen years in 140 px run into each other (#86). So a label
-// that would touch the last one drawn is skipped, which leaves every second
-// or third year, as an axis drawn by hand would have. The labels' boxes
-// come from Vizzu's own draw events, so an author's label style (a steeper
-// angle, a smaller size) is measured as drawn. The mount records what was
-// drawn as data-axis-labels="7/13".
+// enough: thirteen years in 140 px run into each other (#86). So labels
+// that would touch are skipped, which leaves every second or third year, as
+// an axis drawn by hand would have. The labels' boxes come from Vizzu's own
+// draw events, so an author's label style (a steeper angle, a smaller size)
+// is measured as drawn. The mount records how many were drawn, as
+// data-axis-labels="7/13", and which, as data-axis-shown="2000|2002|...".
 function thinAxisLabels(chart, mount) {
-  let last = null, lineY = null, drawn = 0, total = 0;
-  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  // Vizzu draws the labels in the order of their text (Apr, Aug, Dec), not
+  // from left to right, so one is compared with every label already kept, not
+  // with the one drawn before it (#141). Which to keep is chosen from the
+  // whole row of the draw before: every label, or every second, third and so
+  // on, with the first and the last always among them (#87).
+  let row = [], kept = [], lineY = null, chosen = null;
+  const need = (a, b) => a.flat ? (a.w + b.w) / 2 + 4
+    : Math.min((a.h + 2) / a.sin, a.cos > 0.05 ? (Math.max(a.w, b.w) + 6) / a.cos : Infinity);
+  const touch = (a, b) => Math.abs(a.at - b.at) < need(a, b);
+  function choose(boxes) {
+    const all = boxes.slice().sort((a, b) => a.at - b.at), n = all.length;
+    const clear = r => r.every((b, i) => !i || !touch(r[i - 1], b));
+    for (let step = 1; step < n; step++) {
+      const pick = all.filter((_, i) => i % step === 0), end = all[n - 1];
+      if (pick[pick.length - 1] !== end) {
+        // Off the stride: the last takes the place of a label it would crowd.
+        if (pick.length > 1 && (touch(pick[pick.length - 1], end)
+            || (n - 1) % step < step / 2)) pick.pop();
+        pick.push(end);
+      }
+      if (clear(pick)) return pick;
+    }
+    return all.slice(0, 1);
+  }
+  chart.on("draw-begin", () => { row = []; kept = []; lineY = null; });
   chart.on("plot-axis-label-draw", (event) => {
     try {
       if (event.target?.parent?.id !== "x") return;
@@ -2014,25 +2037,25 @@ function thinAxisLabels(chart, mount) {
       const cos = t[0][0], sin = t[1][0], y = t[1][2];
       if (lineY === null) lineY = y;
       if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
-      total++;
       const flat = Math.abs(sin) < 0.05;
-      const w = inner.size.x, h = inner.size.y;
       // Flat labels are compared by their centres, turned ones by where they start.
-      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
-      if (last) {
-        const gap = Math.abs(at - last.at);
-        const need = flat ? (w + last.w) / 2 + 4
-          : Math.min((h + 2) / Math.abs(sin),
-                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
-        if (gap < need) { event.preventDefault(); return; }
+      const box = { text: String(event.detail.text ?? event.target?.value ?? ""), flat,
+        at: flat ? t[0][2] + outer.size.x / 2 : t[0][2],
+        w: inner.size.x, h: inner.size.y, sin: Math.abs(sin), cos: Math.abs(cos) };
+      row.push(box);
+      if ((chosen && box.text && !chosen.has(box.text)) || kept.some(k => touch(k, box))) {
+        event.preventDefault();
+        return;
       }
-      last = { at, w };
-      drawn++;
+      kept.push(box);
     } catch (_) { /* a Vizzu build with other event details: draw every label */ }
   });
   chart.on("draw-complete", () => {
-    const said = total ? `${drawn}/${total}` : "";
+    const said = row.length ? `${kept.length}/${row.length}` : "";
     if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+    const shown = kept.slice().sort((a, b) => a.at - b.at).map(b => b.text).join("|");
+    if ((mount.dataset.axisShown || "") !== shown) mount.dataset.axisShown = shown;
+    chosen = row.length > 1 ? new Set(choose(row).map(b => b.text)) : null;
   });
 }
 
@@ -2408,7 +2431,10 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
   const cfg = scene.config || {};
   const L = cfg.label || "label", S = cfg.start || "start", E = cfg.end || "end";
   const highlight = new Set(cfg.highlight || []);
-  const fmt = d3.format(cfg.format || ",");
+  // Whole numbers as they are; a computed 46.6666666667 to two decimals.
+  const plain = d3.format(",.2~f"), small = d3.format(",.3~r");
+  const fmt = cfg.format ? d3.format(cfg.format)
+    : v => v !== 0 && Math.abs(v) < 1 ? small(v) : plain(v);
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let rows = (data.datasets?.[scene.dataset] || [])

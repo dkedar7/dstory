@@ -1,5 +1,5 @@
 {
-  "dstory": "0.19.0",
+  "dstory": "0.20.0",
   "browser": true,
   "stories": {
     "electricity": {
@@ -7,7 +7,7 @@
       "title": "Britain quit coal in twelve years",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "Share of UK electricity by source, 2000 to 2024",
-      "size_kb": 202.2,
+      "size_kb": 205.4,
       "scenes": 3,
       "claims": 3
     },
@@ -16,7 +16,7 @@
       "title": "China's emissions per person tripled",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "China's CO2 emissions per person, 2000 to 2023",
-      "size_kb": 170.2,
+      "size_kb": 171.6,
       "scenes": 1,
       "claims": 2
     },
@@ -25,7 +25,7 @@
       "title": "An American emits 29 times what a Nigerian does",
       "source": "Our World in Data, from the Global Carbon Project",
       "about": "CO2 emissions per person in eight countries, 2023",
-      "size_kb": 168.2,
+      "size_kb": 169.6,
       "scenes": 1,
       "claims": 2
     },
@@ -34,7 +34,7 @@
       "title": "Japan went from last to first",
       "source": "Our World in Data, from the UN and the Human Mortality Database",
       "about": "Life expectancy in the G7, 1960 and 2023",
-      "size_kb": 172.5,
+      "size_kb": 174.1,
       "scenes": 1,
       "claims": 2
     },
@@ -43,7 +43,7 @@
       "title": "Wind took coal's place",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a matplotlib figure as an extra scene",
-      "size_kb": 220.4,
+      "size_kb": 223.7,
       "scenes": 4,
       "claims": 3
     },
@@ -52,7 +52,7 @@
       "title": "Britain's power, up close",
       "source": "Our World in Data, from Ember and the Energy Institute",
       "about": "The UK electricity story with a focus scene over a matplotlib chart",
-      "size_kb": 229.1,
+      "size_kb": 232.3,
       "scenes": 4,
       "claims": 3
     }
@@ -686,6 +686,21 @@
         "Data fidelity: Claim 'c-trend-step' (\"The sharpest move came in 2003, when it rose 17% from 2002.\") is not in any reader-facing text; the story may say something else. Check the headline and commentary."
       ],
       "strict": "noted"
+    },
+    {
+      "id": "wrong-year-in-claim-too",
+      "group": "reported",
+      "base": "china",
+      "error": "A wrong year edited into the claim as well as the text (#121)",
+      "before": "The sharpest move came in 2003, when it rose 17% from 2002.",
+      "after": "The sharpest move came in 2005, when it rose 17% from 2002.",
+      "needs_browser": false,
+      "verdict": "blocked",
+      "where": "the build refused to write the file",
+      "said": [
+        "Claim 'c-trend-step' (scene 'scene-trend') (\"The sharpest move came in 2005, when it rose 17% from 2002.\") says 2005, but its `from` compares 2002 with 2003. Correct the year in the claim and in the scene's text, or point `from` at the period you mean."
+      ],
+      "strict": "blocked"
     },
     {
       "id": "bare-wrong-level",

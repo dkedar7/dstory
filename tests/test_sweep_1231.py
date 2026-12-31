@@ -179,6 +179,12 @@ def test_a_step_over_a_gap_is_not_the_sharpest():
     assert "c-trend-step" not in _claims(draft(df, title="t"))
 
 
+def test_dates_that_are_irregular_by_nature_keep_their_sharpest_step():
+    df = pd.DataFrame({"year": [1908, 1909, 1913, 1920, 1925, 1935, 1947, 1952, 1953, 1963],
+                       "minutes": [175, 166, 156, 152, 149, 146, 145, 140, 138, 134]})
+    assert "c-trend-step" in _claims(draft(df, title="t"))
+
+
 def test_unequal_stretches_of_time_are_not_added_up():
     df = pd.DataFrame([(y, "Old Town", y - 1915) for y in range(2015, 2024)]
                       + [(y, "Harbour", y - 1915) for y in (2024, 2025)],

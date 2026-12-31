@@ -1623,13 +1623,18 @@ class _Drafter:
 
     @staticmethod
     def _uneven(keys: list[Any]) -> bool:
-        """Whether some periods are much further apart than most: a gap in the
-        file, over which a step is not comparable with the others."""
+        """Whether an otherwise regular series has a hole in it, over which a
+        step is not comparable with the others. Dates that are irregular by
+        nature (when a record fell) have none."""
         try:
             gaps = sorted((b - a) / (keys[1] - keys[0]) for a, b in zip(keys, keys[1:]))
         except (TypeError, ZeroDivisionError):
             return False
-        return bool(gaps) and gaps[-1] >= 1.9 * gaps[len(gaps) // 2]
+        if not gaps:
+            return False
+        usual = gaps[len(gaps) // 2]
+        regular = sum(abs(g - usual) <= 0.15 * abs(usual) for g in gaps) >= 0.75 * len(gaps)
+        return regular and gaps[-1] >= 1.9 * usual
 
     def _say_steady(self, what: str, t0: str, t1: str) -> None:
         if what in self.steady:

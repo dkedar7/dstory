@@ -35,23 +35,22 @@ below.
 
 ## Next, in order
 
-1. **No headline for ordinary variation**
-   ([#122](https://github.com/dkedar7/dstory/issues/122)): a draft should not
-   lead with a change no bigger than the usual ups and downs.
-2. **Tooltips on every recipe, and a preview that reloads as you save**
+1. **Tooltips on every recipe, and a preview that reloads as you save**
    ([#80](https://github.com/dkedar7/dstory/issues/80)).
-3. **Maps** ([#79](https://github.com/dkedar7/dstory/issues/79)): choropleth and
+2. **Maps** ([#79](https://github.com/dkedar7/dstory/issues/79)): choropleth and
    symbol-map recipes that `draft` can pick.
-4. **Altair and Plotly figures as scenes**
+3. **Altair and Plotly figures as scenes**
    ([#77](https://github.com/dkedar7/dstory/issues/77)).
-5. **The 40-scene demo rebuilt** so that it passes the vetter
+4. **The 40-scene demo rebuilt** so that it passes the vetter
    ([#94](https://github.com/dkedar7/dstory/issues/94)).
-6. **Markdown stories with steps, slides and live preview**
+5. **Markdown stories with steps, slides and live preview**
    ([#78](https://github.com/dkedar7/dstory/issues/78)).
-7. **Chapters, speaker notes and `dstory publish`**
+6. **Chapters, speaker notes and `dstory publish`**
    ([#80](https://github.com/dkedar7/dstory/issues/80)).
-8. **A story drafted start to finish by an AI assistant**
+7. **A story drafted start to finish by an AI assistant**
    ([#21](https://github.com/dkedar7/dstory/issues/21)).
+8. **What happened in between**: a draft should name the deepest fall or the
+   highest rise inside the range, not only compare its two ends.
 
 Bugs go first: wrong numbers and unreadable pages the same day, the rest oldest
 first. Releases are weekly, or the same day for a serious bug. The

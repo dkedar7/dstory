@@ -1999,15 +1999,38 @@ function buildVizzuStyle() {
 
 // Vizzu writes a label under every category on the x axis and turns the
 // labels when they are tight. With many periods on a phone that is not
-// enough: thirteen years in 140 px run into each other (#86). So a label
-// that would touch the last one drawn is skipped, which leaves every second
-// or third year, as an axis drawn by hand would have. The labels' boxes
-// come from Vizzu's own draw events, so an author's label style (a steeper
-// angle, a smaller size) is measured as drawn. The mount records what was
-// drawn as data-axis-labels="7/13".
+// enough: thirteen years in 140 px run into each other (#86). So labels
+// that would touch are skipped, which leaves every second or third year, as
+// an axis drawn by hand would have. The labels' boxes come from Vizzu's own
+// draw events, so an author's label style (a steeper angle, a smaller size)
+// is measured as drawn. The mount records how many were drawn, as
+// data-axis-labels="7/13", and which, as data-axis-shown="2000|2002|...".
 function thinAxisLabels(chart, mount) {
-  let last = null, lineY = null, drawn = 0, total = 0;
-  chart.on("draw-begin", () => { last = null; lineY = null; drawn = 0; total = 0; });
+  // Vizzu draws the labels in the order of their text (Apr, Aug, Dec), not
+  // from left to right, so one is compared with every label already kept, not
+  // with the one drawn before it (#141). Which to keep is chosen from the
+  // whole row of the draw before: every label, or every second, third and so
+  // on, with the first and the last always among them (#87).
+  let row = [], kept = [], lineY = null, chosen = null;
+  const need = (a, b) => a.flat ? (a.w + b.w) / 2 + 4
+    : Math.min((a.h + 2) / a.sin, a.cos > 0.05 ? (Math.max(a.w, b.w) + 6) / a.cos : Infinity);
+  const touch = (a, b) => Math.abs(a.at - b.at) < need(a, b);
+  function choose(boxes) {
+    const all = boxes.slice().sort((a, b) => a.at - b.at), n = all.length;
+    const clear = r => r.every((b, i) => !i || !touch(r[i - 1], b));
+    for (let step = 1; step < n; step++) {
+      const pick = all.filter((_, i) => i % step === 0), end = all[n - 1];
+      if (pick[pick.length - 1] !== end) {
+        // Off the stride: the last takes the place of a label it would crowd.
+        if (pick.length > 1 && (touch(pick[pick.length - 1], end)
+            || (n - 1) % step < step / 2)) pick.pop();
+        pick.push(end);
+      }
+      if (clear(pick)) return pick;
+    }
+    return all.slice(0, 1);
+  }
+  chart.on("draw-begin", () => { row = []; kept = []; lineY = null; });
   chart.on("plot-axis-label-draw", (event) => {
     try {
       if (event.target?.parent?.id !== "x") return;
@@ -2017,25 +2040,25 @@ function thinAxisLabels(chart, mount) {
       const cos = t[0][0], sin = t[1][0], y = t[1][2];
       if (lineY === null) lineY = y;
       if (Math.abs(y - lineY) > 1) return;         // not along a straight axis (polar): leave it
-      total++;
       const flat = Math.abs(sin) < 0.05;
-      const w = inner.size.x, h = inner.size.y;
       // Flat labels are compared by their centres, turned ones by where they start.
-      const at = flat ? t[0][2] + outer.size.x / 2 : t[0][2];
-      if (last) {
-        const gap = Math.abs(at - last.at);
-        const need = flat ? (w + last.w) / 2 + 4
-          : Math.min((h + 2) / Math.abs(sin),
-                     Math.abs(cos) > 0.05 ? (Math.max(w, last.w) + 6) / Math.abs(cos) : Infinity);
-        if (gap < need) { event.preventDefault(); return; }
+      const box = { text: String(event.detail.text ?? event.target?.value ?? ""), flat,
+        at: flat ? t[0][2] + outer.size.x / 2 : t[0][2],
+        w: inner.size.x, h: inner.size.y, sin: Math.abs(sin), cos: Math.abs(cos) };
+      row.push(box);
+      if ((chosen && box.text && !chosen.has(box.text)) || kept.some(k => touch(k, box))) {
+        event.preventDefault();
+        return;
       }
-      last = { at, w };
-      drawn++;
+      kept.push(box);
     } catch (_) { /* a Vizzu build with other event details: draw every label */ }
   });
   chart.on("draw-complete", () => {
-    const said = total ? `${drawn}/${total}` : "";
+    const said = row.length ? `${kept.length}/${row.length}` : "";
     if ((mount.dataset.axisLabels || "") !== said) mount.dataset.axisLabels = said;
+    const shown = kept.slice().sort((a, b) => a.at - b.at).map(b => b.text).join("|");
+    if ((mount.dataset.axisShown || "") !== shown) mount.dataset.axisShown = shown;
+    chosen = row.length > 1 ? new Set(choose(row).map(b => b.text)) : null;
   });
 }
 

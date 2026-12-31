@@ -40,7 +40,7 @@ All notable changes to `dstory` are documented here. This project adheres to
     and "Not recorded" is never the category a trend follows.
   - Categories that cover different numbers of periods are compared by their
     average per period, not by totals over different stretches of time.
-  - "The sharpest move" is left out when the file has gaps, and a series that
+  - "The sharpest move" is left out when a regular series has a gap, and a series that
     was positive before "last turned positive".
   - A CSV may start with `#` lines of notes.
   - Recipes round a computed 46.6666666667 to 46.67, and `line-reveal` labels
