@@ -157,7 +157,25 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
         sep = sniff_separator(text)
     # "year, region, sales": the space after each separator is not part of
     # the name or the value (#120).
-    df = pd.read_csv(path, sep=sep, encoding=encoding, skipinitialspace=True)
+    # Lines that start with "#" above the header are notes about the file
+    # (NOAA's CO2 record), never its columns.
+    skip = 0
+    if not tsv:
+        for line in text.splitlines():
+            if not line.lstrip("\ufeff").startswith("#"):
+                break
+            skip += 1
+        rest = text.splitlines()[skip:]
+        if skip == 1 or not rest or not rest[0].strip():
+            # One line may be a header that starts with "#": "#,name,total".
+            first = text.splitlines()[0] if skip else ""
+            if first.count(sep) == (rest[0].count(sep) if rest else 0) and first.count(sep):
+                skip = 0
+        elif skip:
+            sep = sniff_separator("\n".join(rest))
+        if skip and rest:
+            sep = sniff_separator("\n".join(rest))
+    df = pd.read_csv(path, sep=sep, encoding=encoding, skipinitialspace=True, skiprows=skip)
     df.columns = [c.strip() if isinstance(c, str) else c for c in df.columns]
     if not isinstance(df.index, pd.RangeIndex):
         raise ValueError(
@@ -165,6 +183,9 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
             "A value that contains the separator must be in double quotes.")
 
     notes = [encoding_note] if encoding_note else []
+    if skip:
+        notes.append(f"Skipped {skip} line{'s' if skip != 1 else ''} of notes (#) at the top "
+                     f"of {path.name}.")
     if sep != "," and not tsv:
         notes.append(f"Read {path.name} as separated by {_SEP_NAME[sep]}.")
 
@@ -182,7 +203,8 @@ def read_delimited(path: str | Path) -> tuple[Any, list[str]]:
 
     # The file writes numbers with a decimal comma. Read it again as text: the
     # columns pandas already made numbers of have lost what they looked like.
-    raw = pd.read_csv(path, sep=sep, dtype=str, encoding=encoding, skipinitialspace=True)
+    raw = pd.read_csv(path, sep=sep, dtype=str, encoding=encoding, skipinitialspace=True,
+                      skiprows=skip)
     raw.columns = df.columns
     for col in comma:
         df[col] = pd.to_numeric(

@@ -5,6 +5,47 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-31
+
+### Added
+
+- **No headline for ordinary variation** (#122). When `dstory draft` compares
+  daily data a month or a week at a time, it now checks whether the change is
+  larger than the days inside those periods would give by chance (three
+  standard errors, or a clear trend through all of them). If not, the story
+  says "showed no clear change between Mar 2026 and Aug 2026" with both
+  averages, and `explain()` says why. Peaks, "biggest change" and overtakes
+  follow the same rule. On trendless random data, none of 42 drafts states a
+  rise or fall. Data with one figure per period is compared as before.
+- `dstory vet` fails a claim whose text gives a year its `from` does not
+  compare: "the sharpest move came in 2005" over 2003's figures (#121).
+
+### Fixed
+
+- **`dstory draft` with a `year` column beside a full date** used the year when
+  it came first, so a last year with two months in it read as a 78% fall. The
+  date is the time axis whatever the column order (#139).
+- **Small multiples froze the page** for seconds with a few hundred points a
+  panel, and made `draft` look hung (#140). A project keeps its own copy of
+  the recipe: run `dstory scene <project> <scene> --from small-multiples
+  --force` to update one, or draft again.
+- **Month labels on a phone or tablet ran into each other** in animated scenes
+  (#141). Labels are evenly spaced, and the first and last period are always
+  labelled (#87). Run `dstory bundle` again to update a published story.
+- From the week's minor findings (#114):
+  - "FY2019" is read as a year.
+  - Averages are never drawn as shares of a whole, nor is one answer column of
+    a survey table.
+  - A few rows with a blank category no longer remove the total from the story,
+    and "Not recorded" is never the category a trend follows.
+  - Categories that cover different numbers of periods are compared by their
+    average per period, not by totals over different stretches of time.
+  - "The sharpest move" is left out when the file has gaps, and a series that
+    was positive before "last turned positive".
+  - A CSV may start with `#` lines of notes.
+  - Recipes round a computed 46.6666666667 to 46.67, and `line-reveal` labels
+    114,900 as 115k, not 110k.
+
 ## [0.19.0] - 2026-12-30
 
 ### Added

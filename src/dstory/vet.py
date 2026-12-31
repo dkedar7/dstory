@@ -803,6 +803,12 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
             r.fail(f"{where} (\"{c.get('text', '')}\") no longer holds in dataset {ds!r}: "
                    f"{problem}. Update the claim and its text.")
             continue
+        wrong, known = _wrong_years(spec, str(c.get("text") or ""))
+        if wrong:
+            r.fail(f"{where} (\"{c.get('text', '')}\") says {' and '.join(wrong)}, but its "
+                   f"`from` compares {' with '.join(known)}. Correct the year in the claim and in "
+                   "the scene's text, or point `from` at the period you mean.")
+            continue
         if (tied := _unnamed_ties(spec, rows, c.get("text", ""))):
             rank = spec["rank"]
             pos = int(rank.get("is", 1))
@@ -822,6 +828,32 @@ def _check_claim_provenance(r: "Dimension", data: dict[str, Any], claims: list) 
                    f"points, but the series crossed zero in between ({hidden[0]} = "
                    f"{hidden[1]!r}). A reader will not see the crossing; describe it "
                    "(\"turned negative in ...\") and show the whole series.")
+
+
+# A year a claim's text gives for its own change: the two ends of "between 1960
+# and 2023", the moment in "peaked in 2010" or "the sharpest move came in 2003",
+# and "rose 17% by 2023". Any other year ("since joining the WTO in 2001") is context.
+_Y = r"(?:[A-Z][a-z]{2,8}\.? (?:\d{1,2}, )?|Q[1-4] )?((?:1\d|20)\d\d)(?!\d)"
+_CLAIM_YEARS = (
+    re.compile(rf"\b(?:between|from) {_Y} (?:and|to) {_Y}"),
+    re.compile(rf"\b(?:peaked|bottomed out|move came|(?:rise|fall|drop|jump|change) came) in {_Y}"),
+    re.compile(rf"(?:%|\bpoints?|\b(?:halved|doubled|tripled|quadrupled)) (?:by|from|since) {_Y}"),
+)
+
+
+def _wrong_years(spec: dict[str, Any], text: str) -> tuple[list[str], list[str]]:
+    """(years the text gives for the change that its `from` does not compare,
+    the years it does compare) (#121). Empty unless both ends name a period."""
+    known: set[str] = set()
+    for end in ("after", "before"):
+        where = (spec.get(end) or {}).get("where") if isinstance(spec.get(end), dict) else None
+        years = {m.group(0) for v in (where or {}).values()
+                 for m in re.finditer(r"(?<!\d)(?:1\d|20)\d\d(?!\d)", str(v))}
+        if len(years) != 1:
+            return [], []              # no period, or a name with a year in it: nothing to say
+        known |= years
+    said = [y for rx in _CLAIM_YEARS for m in rx.finditer(text) for y in m.groups() if y]
+    return sorted(set(said) - known), sorted(known)
 
 
 _TIE_WORDS = re.compile(r"\b(?:ties?|tied|tying|equal(?:ly)?|level|each|both|joint(?:ly)?)\b",

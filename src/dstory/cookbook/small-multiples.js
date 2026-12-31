@@ -21,7 +21,10 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const cfg = scene.config || {};
   const X = cfg.x || "x", S = cfg.series || "series", Y = cfg.y || "y";
   const highlight = new Set(cfg.highlight || []);
-  const fmt = d3.format(cfg.format || ",");
+  // Whole numbers as they are; a computed 46.6666666667 to two decimals.
+  const plain = d3.format(",.2~f"), small = d3.format(",.3~r");
+  const fmt = cfg.format ? d3.format(cfg.format)
+    : v => v !== 0 && Math.abs(v) < 1 ? small(v) : plain(v);
   // Fall back to an ISO 8601 timestamp ("2024-01-01T00:00:00", as to_records()
   // wrote before 0.14.6), read as UTC like the format itself (#43).
   const isoT = d3.utcParse("%Y-%m-%dT%H:%M:%S");
@@ -225,13 +228,18 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     // rule and the name, or else above the highest part of the line it covers.
     const UP = 8, GAP = 5;                       // an 11 px figure is about 8 px tall
     const place = () => {
-      const node = p.node(), total = node.getTotalLength();
       const from = ex - textLen(label.node()) - 3;
-      let hi = ey, lo = ey;                      // the line's reach over the label's width
-      for (let s = total; s >= 0; s -= 2) {
-        const q = node.getPointAtLength(s);
-        if (q.x < from) break;
-        hi = Math.min(hi, q.y); lo = Math.max(lo, q.y);
+      // The line's reach over the label's width, from the rows themselves:
+      // this curve never goes past the points it joins. Walking the drawn path
+      // froze the page for seconds on a few hundred points a panel (#140).
+      let hi = ey, lo = ey;
+      for (let k = pts.length - 2; k >= 0; k--) {
+        const x = xScale(pts[k].x), y = yScale(pts[k].y);
+        if (x >= from) { hi = Math.min(hi, y); lo = Math.max(lo, y); continue; }
+        const nx = xScale(pts[k + 1].x), ny = yScale(pts[k + 1].y);
+        const cut = nx > x ? ny + (y - ny) * (nx - from) / (nx - x) : ny;   // where it enters
+        hi = Math.min(hi, cut); lo = Math.max(lo, cut);
+        break;
       }
       const above = Math.min(ey - 7, hi - GAP);
       const below = Math.max(ey + 7, lo + GAP) + UP;

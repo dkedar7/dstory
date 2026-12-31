@@ -16,7 +16,10 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const cfg = scene.config || {};
   const L = cfg.label || "label", S = cfg.start || "start", E = cfg.end || "end";
   const highlight = new Set(cfg.highlight || []);
-  const fmt = d3.format(cfg.format || ",");
+  // Whole numbers as they are; a computed 46.6666666667 to two decimals.
+  const plain = d3.format(",.2~f"), small = d3.format(",.3~r");
+  const fmt = cfg.format ? d3.format(cfg.format)
+    : v => v !== 0 && Math.abs(v) < 1 ? small(v) : plain(v);
   const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   let rows = (data.datasets?.[scene.dataset] || [])

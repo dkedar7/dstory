@@ -52,7 +52,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   if (!fmt) {
     // ",.2s" printed 0.22 as "220m", read as millions (#66).
     const big = d3.max(rows, d => Math.abs(d.y)) >= 1000;
-    const si = d3.format(".2~s"), plain = d3.format(",.3~r");
+    const si = d3.format(".3~s"), plain = d3.format(",.3~r");
     fmt = big ? (v => si(v).replace(/G$/, "B")) : plain;
   }
 

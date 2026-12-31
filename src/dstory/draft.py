@@ -797,6 +797,11 @@ class _Drafter:
         # labels drawn in row order (month names without a year, #116).
         self.x_parse: Optional[str] = "%Y-%m-%d"
         self.per_day = False              # values are averages per day of each period (#115)
+        # {category, or None for the whole: {period: (average, standard error)}}
+        # when each value is an average of days: what ordinary variation is (#122).
+        self.spread: dict[Optional[str], dict[Any, tuple[float, float]]] = {}
+        self.steady: list[str] = []       # what was not worded as a change
+        self.blank_names: set[str] = set()   # "Not recorded": the rows with no category
         self.time_notes: list[str] = []   # how the time column was read, for explain()
         # A shorter period name for chart axes, where the prose's own is too
         # long to fit ("Mar 9" for the week of Mar 9–15, 2026); None: the same.
@@ -923,6 +928,8 @@ class _Drafter:
         df.columns = [str(c) for c in df.columns]
         df = self._trim_spaces(df)
         df = self._coerce_numeric_text(df)
+        df = self._fiscal_years(df)
+        df = self._year_of_a_date(df)
         df = self._date_parts(df)
         prof = self._profile(df)
         by_role = lambda role: [p.name for p in prof if p.role == role]  # noqa: E731
@@ -1125,6 +1132,54 @@ class _Drafter:
         if cells:
             self.cleaning.append(f"(cleaned) spaces around the text in {', '.join(cells[:4])}"
                                  f"{' and more' if len(cells) > 4 else ''} trimmed")
+        return df
+
+    def _fiscal_years(self, df):
+        """"FY2019" is a year. Read as a name, six years were added up into
+        one bar per department, and the years never mentioned."""
+        for c in df.columns:
+            col = df[c].dropna()
+            if len(col) < 2 or self.pd.api.types.is_numeric_dtype(col):
+                continue
+            text = col.astype(str).str.strip()
+            if text.str.fullmatch(r"(?i)FY[ -]?(?:1\d|20)\d\d").all() and text.nunique() > 1:
+                df[c] = df[c].map(lambda v: v if v != v or v is None else str(v).strip()[-4:])
+                self.time_notes.append(f"(note) {c}: fiscal years ({text.iloc[0]}), read as years")
+        return df
+
+    def _year_of_a_date(self, df):
+        """A year column beside a full date that it only repeats is left out,
+        whichever comes first (#139): as the time axis it added two months of
+        2025 up against twelve of 2024. A fiscal year, always the date's year
+        or always that and the next, is the same column in other words."""
+        pd = self.pd
+        prof = [self._profile_column(df[c]) for c in df.columns]
+        dates = [p for p in prof if p.role == "temporal"
+                 and not p.detail.startswith("year") and p.detail != "month name"]
+        for p in prof:
+            if not (p.role == "temporal" and p.detail.startswith("year")) or p.name == self.measure:
+                continue
+            for d in dates:
+                both = df[[p.name, d.name]].dropna()
+                text = both[d.name].astype(str).str.strip()
+                if d.detail == "quarter":
+                    of = text.str.extract(r"(\d{4})")[0].astype(int)
+                elif d.detail == "local date":
+                    of = pd.to_datetime(text.map(self.date_maps[d.name])).dt.year
+                elif d.detail == "month":
+                    of = pd.to_datetime(text, format="mixed").dt.year
+                else:
+                    of = pd.to_datetime(both[d.name]).dt.year
+                if of.nunique() == len(both[d.name].unique()):
+                    continue                 # one date a year: neither is finer
+                year = both[p.name].astype(str).str.replace(r"\.0$", "", regex=True).astype(int)
+                off = set((year - of).unique().tolist())
+                if off and (off <= {0, 1} or off <= {-1, 0}) and df[d.name].notna().all():
+                    df = df.drop(columns=[p.name])
+                    self.time_notes.append(
+                        f"(left out) {p.name}: the {'year' if off == {0} else 'fiscal year'} of "
+                        f"the date in {d.name}, which is the time axis")
+                    break
         return df
 
     def _date_parts(self, df):
@@ -1478,7 +1533,9 @@ class _Drafter:
             ndays = work.groupby("__t")["__d"].nunique()
             out = work.groupby(by)[M].sum().reset_index()
             out[M] = out[M] / out["__t"].map(ndays)
+            self._measure_spread(work, C, M, log=True, whole=True)
         else:
+            self._measure_spread(work, C, M, log=False, whole=additive or C is None)
             # One row per day (and category): a missing day was not reported,
             # so each period's value is the average of the days it has.
             out = work.groupby(by)[M].mean().reset_index()
@@ -1511,6 +1568,76 @@ class _Drafter:
                      + (f" and {len(gone) - 4} more" if len(gone) > 4 else ""))
         self.time_notes.append(note)
         return out, label
+
+    def _measure_spread(self, work, C: Optional[str], M: str, *, log: bool, whole: bool) -> None:
+        """How far a period's average may be from its true level, from how much
+        its own days differ: the standard error, for each category and, when
+        the parts add up (`whole`), for their total."""
+        if C is None:
+            daily = work.groupby("__d")[M].agg("sum" if log else "mean").to_frame()
+        else:
+            daily = work.groupby(["__d", C])[M].agg("sum" if log else "mean").unstack(C)
+        if log:
+            daily = daily.fillna(0)              # a day with no row added nothing
+        month = work.groupby("__d")["__t"].first()
+
+        def by_period(s) -> dict[Any, tuple[float, float]]:
+            g = s.groupby(month.reindex(s.index))
+            n, mean, sd = g.count(), g.mean(), g.std()
+            return {k: (float(mean[k]), float(sd[k]) / float(n[k]) ** 0.5)
+                    for k in mean.index if n[k] >= 5}
+        if whole:
+            total = daily.sum(axis=1, min_count=daily.shape[1])
+            self.spread[None] = by_period(total)
+        if C is not None:
+            for c in daily.columns:
+                self.spread[str(c)] = by_period(daily[c])
+
+    def _unclear(self, who: Optional[str], a: Any, b: Any, *, picked: bool = False) -> bool:
+        """Whether the difference between periods a and b is no larger than the
+        days inside them would give with nothing going on (#122): under three
+        standard errors, which chance passes about once in 370 comparisons
+        (four when one end was `picked` for being the highest or the sharpest
+        of many). The periods between count too: when a line through all of
+        them climbs or falls that clearly, or every one is above the one
+        before, the change is real though its two ends are noisy. False when
+        there are no days to judge by."""
+        seen = self.spread.get(who, {})
+        if a not in seen or b not in seen:
+            return False
+        bar = 4 if picked else 3
+        (m0, e0), (m1, e1) = seen[a], seen[b]
+        if abs(m1 - m0) >= bar * (e0 * e0 + e1 * e1) ** 0.5:
+            return False
+        run = [seen[k] for k in sorted(seen) if min(a, b) <= k <= max(a, b)]
+        if picked or len(run) < 4:
+            return True
+        steps = [y[0] - x[0] for x, y in zip(run, run[1:])]
+        if len(steps) >= 4 and (all(d > 0 for d in steps) or all(d < 0 for d in steps)):
+            return False
+        mid = (len(run) - 1) / 2
+        lean = sum((i - mid) * m for i, (m, _) in enumerate(run))
+        error = sum(((i - mid) * e) ** 2 for i, (_, e) in enumerate(run)) ** 0.5
+        change = (m1 - m0) * (1 if a <= b else -1)
+        return not (abs(lean) >= bar * error and lean * change > 0)
+
+    @staticmethod
+    def _uneven(keys: list[Any]) -> bool:
+        """Whether some periods are much further apart than most: a gap in the
+        file, over which a step is not comparable with the others."""
+        try:
+            gaps = sorted((b - a) / (keys[1] - keys[0]) for a, b in zip(keys, keys[1:]))
+        except (TypeError, ZeroDivisionError):
+            return False
+        return bool(gaps) and gaps[-1] >= 1.9 * gaps[len(gaps) // 2]
+
+    def _say_steady(self, what: str, t0: str, t1: str) -> None:
+        if what in self.steady:
+            return
+        self.steady.append(what)
+        self.reasons.append(
+            f"(note) {what}: the difference between {t0} and {t1} is within ordinary "
+            "day-to-day variation (under 3 standard errors, with no steady trend), so it is not told as a rise or fall")
 
     def _start(self, keys: list[Any]) -> Any:
         """The period the last one is compared with: the first, or, when the
@@ -1622,7 +1749,8 @@ class _Drafter:
         self.js[sid] = recipe_js(recipe, sid)
 
     def _line_scene(self, T, M, series, iso, label, subject: str, why: str, *,
-                    proper: bool = False, share_scale: Optional[float] = None) -> bool:
+                    proper: bool = False, share_scale: Optional[float] = None,
+                    who: Optional[str] = None) -> bool:
         """series: list of (key, value), sorted by key. `proper` means the
         subject starts with a data label, so it keeps its case mid-sentence.
         `share_scale` (1 or 100) marks the measure as a share, compared in
@@ -1637,7 +1765,7 @@ class _Drafter:
         values = [v for _, v in pts]
         headline, commentary, ipk, peak_drop = self._trend_text(
             pts, label, subject, share_scale, sid,
-            at=lambda k: {"sum": M, "where": {T: iso(k)}})
+            at=lambda k: {"sum": M, "where": {T: iso(k)}}, who=who)
 
         alt = (f"Line chart of {in_text} from {t0} to {t1}: "
                f"it goes from {_fmt_value(v0)} to {_fmt_value(v1)}")
@@ -1701,9 +1829,10 @@ class _Drafter:
             T, M, list(wide[last_vals.idxmax()].items()), iso, label,
             self._named(leader, M),
             f"time series detected; {M} has gaps across {C}, so it follows the largest {C} "
-            f"in {label(periods[-1])} ({leader})", proper=True)
+            f"in {label(periods[-1])} ({leader})", proper=True, who=leader)
 
-    def _trend_text(self, pts, label, subject: str, share_scale, sid: str, *, at):
+    def _trend_text(self, pts, label, subject: str, share_scale, sid: str, *, at,
+                    who: Optional[str] = None):
         """Headline + commentary for a series of (key, value) points, with
         their claims registered against scene `sid`. `at(key)` is the operand
         (see prep.claim_from) that reads that point back from the scene's
@@ -1724,6 +1853,7 @@ class _Drafter:
         dip = None if share_scale else _dip(values)
         if dip is not None:
             change = None    # an endpoint percent would hide the crossing (#59)
+        unclear = dip is None and self._unclear(who, k0, k1)
         crossed = None   # the last period where the series crossed zero
         for i in range(1, len(values)):
             if (values[i - 1] >= 0 > values[i]) or (values[i - 1] <= 0 < values[i]):
@@ -1734,12 +1864,18 @@ class _Drafter:
             headline = _sentence_case(
                 f"{subject} turned {side} {self._at(label(pts[i0][0]))} and {back} "
                 f"{_fmt_value(v1)} by {t1}")
+        elif unclear:
+            headline = _sentence_case(f"{subject} showed no clear change between {t0} and {t1}")
+            self._say_steady(subject, t0, t1)
         elif change is not None:
             headline = self._claim("c-trend", f"{subject} {_move(change)} between {t0} and {t1}",
                                    change, sid, src=src(k1, k0))
         elif crossed is not None and (v0 < 0) != (v1 < 0):
             sign = "negative" if v1 < 0 else "positive"
-            headline = _sentence_case(f"{subject} turned {sign} {self._at(label(pts[crossed][0]))}")
+            again = any((x < 0) == (v1 < 0) and x != 0 for x in values[:crossed])
+            when = label(pts[crossed][0])
+            headline = _sentence_case(
+                f"{subject} {'last ' if again else ''}turned {sign} {self._at(when)}")
         else:
             headline = _sentence_case(f"{subject} {_drift(v0, v1)} between {t0} and {t1}")
 
@@ -1747,7 +1883,8 @@ class _Drafter:
         commentary = ""
         from_peak = _delta(v1, values[ipk], share_scale) if 0 < ipk < len(values) - 1 else None
         peak_drop = from_peak is not None and (
-            from_peak <= -1 if share_scale else from_peak <= -3)
+            from_peak <= -1 if share_scale else from_peak <= -3) and not self._unclear(
+            who, pts[ipk][0], k1, picked=True)
         if dip is not None:
             i0, i1, side = dip
             where = "below" if side == "negative" else "above"
@@ -1766,18 +1903,32 @@ class _Drafter:
                 "c-trend-peak",
                 f"It peaked {self._at(label(pts[ipk][0]))}, then {_move(from_peak)} by {t1}.",
                 from_peak, sid, src=src(k1, pts[ipk][0]))
+        elif unclear:
+            a, b = (f"{v:,.1f}" if max(abs(v0), abs(v1)) >= 1 else f"{v:.3g}" for v in (v0, v1))
+            each = " a day" if self.per_day else ""
+            for cid, text, v, k in (
+                    ("c-trend-start", f"The average was {a}{each} {self._at(t0)}", v0, k0),
+                    ("c-trend-end", f"{b} {self._at(t1)}", v1, k1)):
+                self.claims.append({"id": cid, "text": text, "value": _clean(float(v)),
+                                    "scene": sid, "from": {"op": "value", "of": at(k)}})
+            commentary = (f"The average was {a}{each} {self._at(t0)} and {b} {self._at(t1)}, "
+                          "a difference that ordinary ups and downs can explain.")
         else:
             steps = [(i, _delta(values[i], values[i - 1], share_scale))
                      for i in range(1, len(values))]
             # "Sharpest" only holds when every step could be measured.
             # ...and only when something actually moved.
-            if all(p is not None for _, p in steps) and any(abs(p) >= 0.05 for _, p in steps):
+            if self._uneven([k for k, _ in pts]):
+                steps = []           # four months' change is not one month's, only larger
+            if steps and all(p is not None for _, p in steps) and any(
+                    abs(p) >= 0.05 for _, p in steps):
                 i, p = max(steps, key=lambda ip: abs(ip[1]))
-                commentary = self._claim(
-                    "c-trend-step",
-                    f"The sharpest move came {self._at(label(pts[i][0]))}, when it {_move(p)} "
-                    f"from {label(pts[i - 1][0])}.", p, sid,
-                    src=src(pts[i][0], pts[i - 1][0]))
+                if not self._unclear(who, pts[i - 1][0], pts[i][0], picked=True):
+                    commentary = self._claim(
+                        "c-trend-step",
+                        f"The sharpest move came {self._at(label(pts[i][0]))}, when it "
+                        f"{_move(p)} from {label(pts[i - 1][0])}.", p, sid,
+                        src=src(pts[i][0], pts[i - 1][0]))
         return headline, commentary, ipk, peak_drop
 
     def _opener_scene(self, T, C, M, wide, periods, label, why: str) -> bool:
@@ -1976,13 +2127,24 @@ class _Drafter:
         # which it means, and the dot chart sorts by it (#106): "the biggest
         # shift" over the shortest line on the chart misleads.
         in_pct = "" if share_scale else " in percentage terms"
-        if movers:
-            top, tp = max(movers, key=lambda lp: abs(lp[1]))
+        # A difference the days inside the two periods explain is not a change
+        # to report, let alone the biggest one (#122).
+        flat = [lab for lab, _ in movers if self._unclear(lab, p0, p1)]
+        clear = [(lab, p) for lab, p in movers if lab not in flat]
+        for lab in flat:
+            self._say_steady(subj(lab), t0, t1)
+        if movers and not clear and not crossers and not dips:
+            headline = _sentence_case(
+                f"No {cname}{qual} changed clearly between {t0} and {t1}")
+            commentary = ("Every difference on this chart is one that ordinary day-to-day "
+                          "ups and downs can explain.")
+        elif clear:
+            top, tp = max(clear, key=lambda lp: abs(lp[1]))
             # A tie at the top is not "the biggest" (#113).
             # Nor are two changes the reader would see worded the same: "Queens
             # tripled, the biggest change" beside "Bronx ... tripled" (#137).
             alone = not any(lab != top and (abs(abs(p) - abs(tp)) <= 1e-9 * max(1.0, abs(tp))
-                                            or _move(p) == _move(tp))
+                                            or abs(p) > abs(tp) or _move(p) == _move(tp))
                             for lab, p in movers)
             if top in self.changed and complete and alone:
                 # The trend scene already stated this change; add the comparison only.
@@ -1998,7 +2160,7 @@ class _Drafter:
                     "c-shift", f"{subj(top)} {_move(tp)} between {t0} and {t1}{biggest}", tp, sid,
                     src=src(top, 1 if complete and alone else None))
             highlight.append(top)
-            rest = [(lab, p) for lab, p in movers if lab != top]
+            rest = [(lab, p) for lab, p in clear if lab != top]
             opposite = [(lab, p) for lab, p in rest if (p > 0) != (tp > 0) and abs(p) >= 0.05]
             # Don't restate the line scene's subject when another label can make the point.
             fresh = [(lab, p) for lab, p in opposite if lab not in self.featured]
@@ -2022,6 +2184,11 @@ class _Drafter:
                                          f"{subj(lab)}, by contrast, {_move(p)}.", p, sid,
                                          src=src(lab))
                 highlight.append(lab)
+            elif flat:
+                commentary = _sentence_case(
+                    (f"{_and(flat)} showed" if len(flat) <= 3 else f"The other {cname} values "
+                     "showed" if len(flat) == len(movers) - 1 else "Several others showed")
+                    + " no clear change.")
             elif rest and complete:
                 lab, p = min(rest, key=lambda lp: abs(lp[1]))
                 if _move(p) != _move(tp) and not any(
@@ -2146,6 +2313,8 @@ class _Drafter:
         rose, fell = [], []
         for c, (v0, v1) in ends.iterrows():
             tol = 0.005 * max(abs(v0), abs(v1), 1e-12)
+            if self._unclear(str(c), own[str(c)][0], own[str(c)][1]):
+                continue
             if v1 - v0 > tol:
                 rose.append(str(c))
             elif v0 - v1 > tol:
@@ -2267,6 +2436,14 @@ class _Drafter:
                                 f"{label(periods[-1])}).")
             return False
         t0, t1 = label(periods[0]), label(periods[-1])
+
+        def ahead(p) -> bool:                # is the lead at p more than chance (#122)?
+            (ma, ea), (mb, eb) = (self.spread.get(c, {}).get(p, (None, 0)) for c in (old, new))
+            return ma is None or mb is None or abs(ma - mb) >= 3 * (ea * ea + eb * eb) ** 0.5
+        if not (ahead(periods[0]) and ahead(periods[-1])):
+            self.reasons.append(f"(skipped) bump-chart: {new} ranks above {old} in {t1} by no "
+                                "more than ordinary day-to-day variation.")
+            return False
         rank0 = {str(k): i + 1 for i, k in enumerate(first.sort_values(ascending=False).index)}
         rank1 = {str(k): i + 1 for i, k in enumerate(last.sort_values(ascending=False).index)}
         took_i = next(i for i, p in enumerate(periods) if str(full.loc[p].idxmax()) == new
@@ -2575,6 +2752,7 @@ class _Drafter:
                          if x not in have)
             work = work.copy()
             work[c] = work[c].astype(object).where(~blank, label)
+            self.blank_names.add(label)
             n = int(blank.sum())
             total = float(work[M].sum())
             share = (f", {float(work.loc[blank, M].sum()) / total:.0%} of all {M}"
@@ -2702,6 +2880,11 @@ class _Drafter:
             if C is not None:
                 grouped = work.groupby(["__t", C])[M].agg(agg)
                 wide = grouped.unstack(C)          # index: period, columns: category
+                blanks = [c for c in wide.columns if str(c).startswith(NOT_RECORDED)
+                          and str(c) in self.blank_names]
+                if additive and blanks:
+                    # No unlabelled rows in a period is none, not a missing figure.
+                    wide[blanks] = wide[blanks].fillna(0)
                 sums = grouped.groupby(level=0).sum()
                 self._find_season(T.name, M, periods, [float(v) for v in
                                                        sums.reindex(periods)], label)
@@ -2712,6 +2895,10 @@ class _Drafter:
                 point_scale = (None if self.compare == "percent" else
                                share_scale or rate_scale)
                 last_vals = wide.loc[periods[-1]].dropna()
+                if len(last_vals) > len(blanks) + 1:
+                    named_vals = last_vals.drop(labels=[c for c in blanks if c in last_vals.index])
+                else:
+                    named_vals = last_vals
                 # 1. time x measure
                 if room():
                     ok = False
@@ -2723,9 +2910,9 @@ class _Drafter:
                         pass
                     elif additive and not shares:
                         ok = self._total_or_leader(T.name, C, M, wide, periods, iso, label,
-                                                   last_vals)
+                                                   named_vals)
                     else:
-                        leader = str(last_vals.idxmax())
+                        leader = str(named_vals.idxmax())
                         # A series that went below zero and came back is the
                         # story a reader must see; follow it, not the largest (#59).
                         dippers = [] if shares else [
@@ -2752,13 +2939,22 @@ class _Drafter:
                         col = next(c for c in wide.columns if str(c) == leader)
                         ok = self._line_scene(
                             T.name, M, list(wide[col].items()), iso, label,
-                            subject, why, proper=True, share_scale=point_scale)
+                            subject, why, proper=True, share_scale=point_scale, who=leader)
                     planned += ok
                     if not ok:
                         self.reasons.append(f"(skipped) line-reveal: fewer than 3 {T.name} "
                                             "periods.")
                 if self.totals:              # the trend may be the total; its parts are compared
                     wide = wide.drop(columns=list(self.totals))
+                if additive and blanks and wide.shape[1] - len(blanks) >= 2:
+                    part = float(wide[blanks].to_numpy().sum())
+                    if nonneg and part < 0.05 * float(wide.fillna(0).to_numpy().sum()):
+                        # In the total, but a handful of unlabelled rows is not
+                        # one more region to compare with the others.
+                        wide = wide.drop(columns=blanks)
+                        self.reasons.append(f"(note) {_and([str(c) for c in blanks])} is in the "
+                                            f"total, and under 5% of it, so it is not compared "
+                                            f"with the other {C} values")
                 # 2. one panel per category, unless the opener already split them
                 if any(sc["id"] == "scene-opener" for sc in self.scene_list):
                     self.reasons.append("(skipped) small-multiples: the opener already "
@@ -2798,7 +2994,13 @@ class _Drafter:
             self._note_combined(work, [C], M, C)
             vals = work.groupby(C)[M].agg(agg)
             total = float(vals.sum())
-            if bool((vals >= 0).all()) and (97 <= total <= 103 or 0.97 <= total <= 1.03):
+            if self.combined and agg == "mean":
+                self.reasons.append(f"(skipped) waffle: the values are averages of {M}, which "
+                                    "are not parts of a whole.")
+            elif bool((vals >= 0).all()) and self._answers_per_row(df, prof, M):
+                self.reasons.append(f"(skipped) waffle: each {C} adds up to 100 across its own "
+                                    f"columns, so {M} is not a share of all of them.")
+            elif bool((vals >= 0).all()) and (97 <= total <= 103 or 0.97 <= total <= 1.03):
                 planned += self._waffle_scene(
                     C, M, [(str(k), float(v)) for k, v in vals.items()], None,
                     f"{M} sums to ~{'100' if total > 2 else '1'} across {C}")
@@ -2811,6 +3013,15 @@ class _Drafter:
         if planned == 0:
             self._fallback(work, prof, M, C, T, agg)
 
+    def _answers_per_row(self, df, prof, M: str) -> bool:
+        """A survey table: one row per question, one column per answer, each
+        row adding up to 100 (or 1). A column's own sum means nothing then."""
+        cols = [p.name for p in prof if p.role == "measure"]
+        if len(cols) < 3 or M not in cols:
+            return False
+        rows = df[cols].dropna().sum(axis=1)
+        return bool(len(rows)) and bool(rows.between(97, 103).all() or rows.between(.97, 1.03).all())
+
     def _fallback(self, work, prof, M, C, T, agg) -> None:
         in_order = False      # bars in the data's own order (days of the week, time)
         counts = None
@@ -2819,6 +3030,21 @@ class _Drafter:
             vals = work.groupby(C)[M].agg(agg)
             if self.combined and agg == "sum":
                 counts = {str(k): int(v) for k, v in work.groupby(C)[M].size().items()}
+            if T is not None and agg == "sum" and "__t" in work:
+                cells = work.groupby([C, "__t"])[M].sum()
+                spans = cells.groupby(level=0).size()
+                if spans.nunique() > 1:
+                    # Nine years of one shop against two of another is not a
+                    # comparison: rank what each has in a typical period.
+                    vals = cells.groupby(level=0).mean()
+                    lo, hi = spans.idxmin(), spans.idxmax()
+                    self.agg, self.combined, counts = "mean", True, None
+                    self.reasons = [x for x in self.reasons
+                                    if not x.startswith("(note) rows that share ")]
+                    self.reasons.append(
+                        f"(note) {hi} has {int(spans[hi])} {T.name} periods and {lo} has "
+                        f"{int(spans[lo])}, so they are compared by their average {M} per "
+                        f"{T.name}, not by totals over different stretches of time")
             rows, L = [(str(k), float(v)) for k, v in vals.items()], C
             if next(p for p in prof if p.name == C).detail == "weekday" \
                     and len(rows) <= MAX_BAR_ROWS:

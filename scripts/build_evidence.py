@@ -291,6 +291,7 @@ def c_no_scene(ctx):
 
 
 def c_year_inside(ctx): ctx.edit_prose("scene-trend", "came in 2003", "came in 2005")
+def c_year_both(ctx):   ctx.replace_everywhere("came in 2003", "came in 2005")
 def c_bare_level(ctx):  ctx.edit_prose("scene-shift", "between 1960 and 2023,",
                                        "between 1960 and 2023, to 94 years,")
 
@@ -741,6 +742,8 @@ CASES: list[Case] = [
          "A false multiple: \"five times what it was\" (#72)", c_what_it_was),
     Case("wrong-year-inside-range", "reported", "china",
          "A wrong year that is inside the data's range (#75)", c_year_inside),
+    Case("wrong-year-in-claim-too", "reported", "china",
+         "A wrong year edited into the claim as well as the text (#121)", c_year_both),
     Case("bare-wrong-level", "reported", "life",
          "A wrong level in the headline, with no change word (#75)", c_bare_level),
     Case("year-like-count", "reported", "china",

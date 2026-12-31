@@ -1668,6 +1668,80 @@ def test_on_a_phone_a_vizzu_axis_with_many_periods_drops_labels_that_would_touch
         assert 4 <= drawn <= 9, (first, second)
 
 
+# Vizzu draws the labels in the order of their text, so months come as Apr,
+# Aug, Dec: each was clear of the one drawn before it and sat on its real
+# neighbours (#141). And the last period was labelled only by luck (#87).
+MONTHS15 = [f"{m} {y}" for y in (2024, 2025) for m in (
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")][:15]
+
+
+@pytest.fixture(scope="module")
+def monthly_stories(tmp_path_factory):
+    rows = [{"year": m, "source": s, "value": 100 + 9 * i + k}
+            for k, m in enumerate(MONTHS15) for i, s in enumerate(("Solar", "Coal"))]
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            story = {"meta": dict(META, mode=mode), "scenes": [_many_scene("rows")],
+                     "datasets": {"rows": rows}}
+            res = build(story, tmp_path_factory.mktemp(f"months-{mode}-{extras}") / "p",
+                        vendor=True, a11y_extras=extras, check_claims=False)
+            if [w for w in res.bundle.warnings if "Vendor:" in w]:
+                pytest.skip("vendoring needs the network at build time")
+            out[mode, extras] = res.html
+    return out
+
+
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("w", [390, 768])
+def test_month_labels_on_a_narrow_vizzu_axis_are_evenly_spaced_with_both_ends(
+        pw, monthly_stories, mode, extras, w):
+    page, errors, _ = _open_offline(pw, monthly_stories[mode, extras], w=w, h=900)
+    if mode == "slides":
+        page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+        page.keyboard.press("ArrowRight")
+    else:
+        page.evaluate("document.getElementById('o-many').scrollIntoView()")
+    page.wait_for_function(f"() => ({LABELS_JS})() !== null", timeout=20000)
+    page.wait_for_timeout(2000)
+    shown = page.evaluate("document.querySelector('[data-mount=\"o-many\"]')"
+                          ".dataset.axisShown").split("|")
+    at = [MONTHS15.index(m) for m in shown]
+    assert at == sorted(at) and at[0] == 0 and at[-1] == 14, shown
+    steps = [b - a for a, b in zip(at, at[1:])]
+    # Every nth month; only the step into the last one may differ.
+    assert len(at) == 15 or (steps[0] >= 2 and len(set(steps[:-1])) == 1), shown
+    assert not errors, errors
+    page.close()
+
+
+# ---- #140: a page with many points opens without freezing ----
+
+def test_panels_with_hundreds_of_points_do_not_freeze_the_page(pw, tmp_path):
+    import random
+    r = random.Random(1)
+    rows = [{"x": i, "series": f"Shop {k}", "y": r.randint(400, 1000)}
+            for k in range(8) for i in range(260)]
+    story = {"meta": META, "datasets": {"d": rows},
+             "scenes": [{"id": "s-panels", "kind": "simple", "dataset": "d",
+                         "headline": "Weekly", "alt": "Eight panels."}]}
+    from dstory import recipe_js
+    res = build(story, tmp_path / "p", vendor=True, check_claims=False,
+                scenes={"s-panels": recipe_js("small-multiples", "s-panels")})
+    page = pw.new_page(viewport={"width": 1280, "height": 800})
+    page.add_init_script("window.__long = []; new PerformanceObserver(l => l.getEntries()"
+                         ".forEach(e => __long.push(e.duration)))"
+                         ".observe({type: 'longtask', buffered: true})")
+    page.goto(res.html.resolve().as_uri())
+    page.wait_for_function("() => document.querySelectorAll('.sm-end').length === 8",
+                           timeout=60000)
+    page.wait_for_timeout(3000)
+    # Walking the drawn path took 7 s here, twice; the rows take a few ms.
+    assert max(page.evaluate("__long"), default=0) < 2500
+    page.close()
+
+
 @pytest.mark.parametrize("mode", ["scroll", "slides"])
 def test_where_there_is_room_every_vizzu_axis_label_is_drawn(pw, many_period_stories, mode):
     first, second = _axis_labels(pw, many_period_stories[13, mode, True], mode, w=1280, h=800)
