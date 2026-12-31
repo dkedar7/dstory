@@ -226,6 +226,25 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     // would cover it: the label stays where it was when the line is clear of
     // it, and otherwise goes just under the line when that is clear of the
     // rule and the name, or else above the highest part of the line it covers.
+    // The height of d3.curveMonotoneX at x, between points k and k + 1.
+    const at = i => [xScale(pts[i].x), yScale(pts[i].y)];
+    const rise = i => { const [a, c] = at(i), [b, d] = at(i + 1); return b > a ? (d - c) / (b - a) : 0; };
+    const lean = i => {                          // the curve's slope at an inner point
+      const w0 = at(i)[0] - at(i - 1)[0], w1 = at(i + 1)[0] - at(i)[0], s0 = rise(i - 1), s1 = rise(i);
+      const mean = w0 + w1 > 0 ? (s0 * w1 + s1 * w0) / (w0 + w1) : 0;
+      return (Math.sign(s0) + Math.sign(s1)) * Math.min(Math.abs(s0), Math.abs(s1), Math.abs(mean) / 2) || 0;
+    };
+    const curveAt = (k, x) => {
+      const [x0, y0] = at(k), [x1, y1] = at(k + 1), wide = x1 - x0, end = pts.length - 1;
+      if (!(wide > 0)) return y1;
+      let t0 = k > 0 ? lean(k) : null, t1 = k + 1 < end ? lean(k + 1) : null;
+      if (t0 === null && t1 === null) t0 = t1 = rise(k);
+      if (t0 === null) t0 = (3 * rise(k) - t1) / 2;
+      if (t1 === null) t1 = (3 * rise(k) - t0) / 2;
+      const u = (x - x0) / wide, v = 1 - u;
+      return v * v * v * y0 + 3 * v * v * u * (y0 + t0 * wide / 3)
+        + 3 * v * u * u * (y1 - t1 * wide / 3) + u * u * u * y1;
+    };
     const UP = 8, GAP = 5;                       // an 11 px figure is about 8 px tall
     const place = () => {
       const from = ex - textLen(label.node()) - 3;
@@ -236,8 +255,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       for (let k = pts.length - 2; k >= 0; k--) {
         const x = xScale(pts[k].x), y = yScale(pts[k].y);
         if (x >= from) { hi = Math.min(hi, y); lo = Math.max(lo, y); continue; }
-        const nx = xScale(pts[k + 1].x), ny = yScale(pts[k + 1].y);
-        const cut = nx > x ? ny + (y - ny) * (nx - from) / (nx - x) : ny;   // where it enters
+        const cut = curveAt(k, from);            // where the line comes in under it
         hi = Math.min(hi, cut); lo = Math.max(lo, cut);
         break;
       }

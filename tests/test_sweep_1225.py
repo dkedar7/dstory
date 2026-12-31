@@ -157,11 +157,19 @@ def _orders(seed=2, start="2026-03-01", end="2026-08-31", stores=("Airport", "Do
                          for d in pd.date_range(start, end) for s in stores])
 
 
+def _lead(d):
+    """The first scene's headline: a claim for a change, plain words for none (#122)."""
+    s = d.story["scenes"][0]
+    return s.get("headline") or s["frames"][0]["headline"]
+
+
 def test_the_issues_order_log_is_compared_month_by_month():
     d = draft(_orders(), title="Orders")
     texts = [c["text"] for c in d.story["claims"]]
-    # The monthly totals in the issue: 2,588 in March, 2,505 in August.
-    assert "Average daily orders fell 3.2% between Mar 2026 and Aug 2026" in texts
+    # The monthly totals in the issue: 2,588 in March (31 days), 2,505 in August.
+    assert _lead(d) == ("Average daily orders showed no clear change between Mar 2026 and "
+                        "Aug 2026")
+    assert "The average was 83.5 a day in Mar 2026" in texts and "80.8 in Aug 2026" in texts
     assert not any("152%" in t or "Mar 1, 2026" in t or "Aug 31, 2026" in t for t in texts)
     assert ("(note) date: 184 days of rows, so each whole month is compared by its average "
             "per day (Mar 2026 to Aug 2026), not one day against another") in d.explain()
@@ -190,7 +198,7 @@ def test_the_per_day_values_are_the_ones_the_chart_draws(tmp_path):
 
 def test_months_cut_short_at_either_end_are_left_out():
     d = draft(_orders(start="2026-03-15", end="2026-08-20"), title="Orders")
-    assert "between Apr 2026 and Jul 2026" in _claim(d, "c-trend")["text"]
+    assert "between Apr 2026 and Jul 2026" in _lead(d)
     assert "left out as partial: Mar 2026, Aug 2026" in d.explain()
 
 
@@ -199,7 +207,7 @@ def test_a_weekday_only_log_keeps_its_months_whole():
     df = _orders()
     df = df[pd.to_datetime(df.date).dt.weekday < 5]
     d = draft(df, title="Orders")
-    assert "between Mar 2026 and Aug 2026" in _claim(d, "c-trend")["text"]
+    assert "between Mar 2026 and Aug 2026" in _lead(d)
     assert "partial" not in d.explain()
 
 
@@ -219,9 +227,8 @@ def test_one_row_per_order_is_added_up_per_day():
             for d in pd.date_range("2026-01-01", "2026-04-30")
             for h, m in [(8, 5), (9, 40), (12, 15), (15, 30)][:r.randint(2, 4)]]
     d = draft(pd.DataFrame(rows), title="Coffee")
-    trend = _claim(d, "c-trend")
-    assert trend["text"].startswith("Average daily amount")
-    assert "between Jan 2026 and Apr 2026" in trend["text"]
+    assert _lead(d).startswith("Average daily amount")
+    assert "between Jan 2026 and Apr 2026" in _lead(d)
 
 
 def test_weekly_rows_are_already_periods():
@@ -238,8 +245,8 @@ def test_six_weeks_of_days_are_compared_week_by_week(tmp_path):
     df = pd.DataFrame([{"date": d.date().isoformat(), "orders": r.randint(20, 60)}
                        for d in pd.date_range("2026-03-04", "2026-04-20")])
     d = draft(df, title="Short")
-    assert _claim(d, "c-trend")["text"] == (
-        "Average daily orders rose 11% between Mar 9–15, 2026 and Apr 13–19, 2026")
+    assert _lead(d) == ("Average daily orders showed no clear change between Mar 9–15, 2026 "
+                        "and Apr 13–19, 2026")
     assert "left out as partial: Mar 2–8, 2026, Apr 20–26, 2026" in d.explain()
     # The vetter reads "Mar 9-15" as a date, not as a number nothing accounts for.
     report = _static_vet(tmp_path, d)
