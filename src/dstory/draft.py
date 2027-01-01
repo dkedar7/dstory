@@ -59,7 +59,7 @@ _TIME_TOKENS = {"year", "years", "yr", "fy", "season", "period", "date", "month"
                 "quarter", "time", "week", "day"}
 # Name tokens that mark a measure as non-additive: summing it across
 # categories would be meaningless (an average of rates, a sum of prices...).
-_NON_ADDITIVE_TOKENS = {"rate", "rates", "pct", "percent", "percentage", "share", "avg",
+_NON_ADDITIVE_TOKENS = {"rank", "ranking", "rate", "rates", "pct", "percent", "percentage", "share", "avg",
                         "average", "mean", "median", "index", "price", "score", "ratio",
                         "per", "expectancy", "temperature", "temp", "age", "density", "yield",
                         # Levels each person or thing has, not amounts that add up:
@@ -590,6 +590,82 @@ def _seasonal(keys: list[Any], values: list[float]) -> Optional[int]:
     return m if adjusted >= 0.4 and f >= (3 if m == 12 else 6) else None
 
 
+def _levels(days: list[tuple[Any, int, float]]) -> dict[Any, tuple[float, float]]:
+    """{period: (level, standard error)} from (period, weekday, value) days.
+
+    A shop that shuts at weekends has the same quiet Sunday every week: that
+    is a pattern, not chance, and counted as chance it hid a 50% rise (#142).
+    So a period's level is the average of its weekdays' averages (a month with
+    five Sundays is not lower for it), and its error comes from how days
+    differ from others of the same weekday: within the period when it has
+    each weekday twice or more (months), else from the weekday's usual share
+    of its week. Periods with under five days are left out."""
+    by: dict[Any, dict[int, list[float]]] = {}
+    for p, wd, v in days:
+        by.setdefault(p, {}).setdefault(wd, []).append(v)
+    by = {p: ws for p, ws in by.items() if sum(map(len, ws.values())) >= 5}
+    if not by:
+        return {}
+    avg = lambda xs: sum(xs) / len(xs)  # noqa: E731
+    usual = set().union(*by.values())
+    if all(set(ws) == usual and min(map(len, ws.values())) >= 2 for ws in by.values()):
+        out = {}
+        for p, ws in by.items():
+            k, n = len(ws), sum(map(len, ws.values()))
+            var = sum((v - avg(vs)) ** 2 for vs in ws.values() for v in vs) / (n - k)
+            out[p] = (avg([avg(vs) for vs in ws.values()]),
+                      (var * sum(1 / len(vs) for vs in ws.values())) ** 0.5 / k)
+        return out
+    plain = {p: avg([v for vs in ws.values() for v in vs]) for p, ws in by.items()}
+    ratio = all(m > 0 for m in plain.values()) and all(v >= 0 for _, _, v in days)
+    if len(by) < 3:
+        ratio, habit = False, {wd: 0.0 for wd in usual}      # too few to know a habit
+    else:
+        seen: dict[int, list[float]] = {}
+        for p, ws in by.items():
+            for wd, vs in ws.items():
+                seen.setdefault(wd, []).extend(v / plain[p] if ratio else v - plain[p]
+                                               for v in vs)
+        habit = {wd: avg(xs) for wd, xs in seen.items()}
+    out = {}
+    lost = (len(by) / (len(by) - 1)) if len(by) >= 3 else 1.0   # spent on the habit
+    for p, ws in by.items():
+        n = sum(map(len, ws.values()))
+        flat = [(habit[wd], v) for wd, vs in ws.items() for v in vs]
+        if ratio:
+            share = sum(h for h, _ in flat) / n
+            level = plain[p] / share if share > 0 else plain[p]
+            var = sum((v - level * h) ** 2 for h, v in flat) / (n - 1)
+        else:
+            level = avg([v - h for h, v in flat])
+            var = sum((v - h - level) ** 2 for h, v in flat) / (n - 1)
+        out[p] = (level, (var * lost / n) ** 0.5)
+    return out
+
+
+_RANK_NAME = re.compile(r"(?:.+ )?rank(?:ing)?(?: \d{4})?|position|pos|place|placing|standing|rk")
+_COUNTER_NAME = re.compile(r"unnamed \d+|#|index|idx|row|row (?:no|number|num|id)|no|nr|num|"
+                           r"(?:s|sl|sr|serial) ?(?:no|number)|level 0|")
+
+
+def _place_or_count(name: str, values: Any) -> str:
+    """"a rank" or "a row number" when a whole-number column is one, by its
+    name and, for a name that could be an amount (a price index), by its
+    values counting 0, 1, 2... or 1, 2, 3..., once or over and over."""
+    vals = values.dropna().tolist()
+    if not vals or any(v != int(v) or v < 0 for v in vals):
+        return ""
+    said = " ".join(re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name).lower().replace("_", " ")
+                    .replace(".", " ").replace("-", " ").replace(":", " ").split())
+    if _RANK_NAME.fullmatch(said) and min(vals) >= 1:
+        return "a rank"
+    start = vals[0]
+    if _COUNTER_NAME.fullmatch(said) and start in (0, 1) and len(vals) > 1 and vals[1] == start + 1 \
+            and all(b in (a + 1, start) for a, b in zip(vals, vals[1:])):
+        return "a row number"
+    return ""
+
+
 def _name_key(v: Any) -> str:
     return str(v).strip().rstrip(".").lower()
 
@@ -607,6 +683,25 @@ _NAME_DATES = [
     (re.compile(r"^(?P<mon>[A-Za-z]{3,9})\.? (?P<d>\d{1,2}),? (?P<y>\d{4})$"), "month day, year"),
 ]
 _DATE_ORDERS = ("dmy", "mdy")
+# A time after such a date (#143): "01/15/2026 03:22:10 PM", as open-data
+# portals write it, or "15.01.2026 15:22".
+_CLOCK = re.compile(r"^(?P<date>.*?\d)(?:,? +|T)(?P<h>\d{1,2}):(?P<m>\d{2})"
+                    r"(?::(?P<s>\d{2})(?:\.\d+)?)?(?: ?(?P<half>[AaPp])\.?[Mm]\.?)?$")
+_LOOKS_LIKE_DATE = re.compile(r"^\d{1,2}([/.-])\d{1,2}\1(?:\d{4}|\d{2})\b")
+
+
+def _split_clock(v: str) -> Optional[tuple[str, tuple[int, int, int]]]:
+    """("01/15/2026", (15, 22, 10)) for "01/15/2026 03:22:10 PM"; a value with
+    no time is its midnight; None when the time is not one."""
+    x = _CLOCK.match(v)
+    if not x:
+        return v, (0, 0, 0)
+    h, m, s = int(x.group("h")), int(x.group("m")), int(x.group("s") or 0)
+    if x.group("half"):
+        if not 1 <= h <= 12:
+            return None
+        h = h % 12 + (12 if x.group("half").lower() == "p" else 0)
+    return (x.group("date"), (h, m, s)) if h < 24 and m < 60 and s < 60 else None
 
 
 def _year_of_yy(y: str) -> int:
@@ -800,6 +895,7 @@ class _Drafter:
         # {category, or None for the whole: {period: (average, standard error)}}
         # when each value is an average of days: what ordinary variation is (#122).
         self.spread: dict[Optional[str], dict[Any, tuple[float, float]]] = {}
+        self.plain: dict[Optional[str], dict[Any, float]] = {}    # the averages as told
         self.steady: list[str] = []       # what was not worded as a change
         self.blank_names: set[str] = set()   # "Not recorded": the rows with no category
         self.time_notes: list[str] = []   # how the time column was read, for explain()
@@ -889,8 +985,26 @@ class _Drafter:
         and only one is evenly spaced, that one is taken; when nothing
         settles it, the column stays text and explain() names the option."""
         pd = self.pd
-        got, how = _read_local_dates(values, self.dates)
+        values = [v.strip() for v in values]
+        clocks = {v: _split_clock(v) for v in values}
+        timed = all(clocks.values()) and any(c[0] != v for v, c in clocks.items())
+        if timed:
+            dates, how = _read_local_dates(list(dict.fromkeys(
+                c[0] for c in clocks.values())), self.dates)
+            # A time belongs to a day: "Jan 2024 10:30" is not a date.
+            got = ({v: dates[d] + t for v, (d, t) in clocks.items()}
+                   if dates is not None and "day" in how else None)
+            how = how + ", with the time" if got is not None else how if dates is None else ""
+        else:
+            got, how = _read_local_dates(values, self.dates)
         if got is None:
+            like = [v for v in values if _LOOKS_LIKE_DATE.match(v)]
+            if not how and len(like) < len(values) and len(like) >= 0.8 * len(values):
+                odd = next(v for v in values if not _LOOKS_LIKE_DATE.match(v))
+                note = (f"(note) {name}: most values look like dates, but {odd!r} does not, so "
+                        "it is read as text; fix or remove such rows to get a time axis")
+                if note not in self.time_notes:
+                    self.time_notes.append(note)
             if how == "ambiguous":
                 note = (f"(note) {name}: every value reads as a date day first or month first "
                         f"({values[0]!r}), so it is not read as one; pass dates=\"dmy\" / "
@@ -913,6 +1027,20 @@ class _Drafter:
 
     def _profile(self, df) -> list[ColumnProfile]:
         prof = [self._profile_column(df[c]) for c in df.columns]
+        # A rank or a row number beside an amount is not one (#144): last
+        # place "led", and 300% higher than first.
+        found = {p.name: _place_or_count(p.name, df[p.name]) for p in prof
+                 if p.role == "measure" and p.name != self.measure}
+        if any(p.role == "measure" and not found.get(p.name) and p.detail != "years only"
+               for p in prof):
+            for p in prof:
+                if found.get(p.name):
+                    p.role, p.detail = "id", found[p.name]
+                    note = (f"(note) {p.name}: {found[p.name]}, not an amount, so it is not added "
+                            f"up or compared (measure=\"{p.name}\" / --measure \"{p.name}\" "
+                            "to chart it)")
+                    if note not in self.time_notes:
+                        self.time_notes.append(note)
         # Month names are the time axis only when no other column is: beside a
         # year column they are the months of each year, compared year on year.
         if sum(p.role == "temporal" for p in prof) > 1:
@@ -1572,26 +1700,32 @@ class _Drafter:
     def _measure_spread(self, work, C: Optional[str], M: str, *, log: bool, whole: bool) -> None:
         """How far a period's average may be from its true level, from how much
         its own days differ: the standard error, for each category and, when
-        the parts add up (`whole`), for their total."""
+        the parts add up (`whole`), for their total. What a weekday always
+        does is not chance, so it is taken out first (see _levels)."""
         if C is None:
             daily = work.groupby("__d")[M].agg("sum" if log else "mean").to_frame()
         else:
             daily = work.groupby(["__d", C])[M].agg("sum" if log else "mean").unstack(C)
         if log:
             daily = daily.fillna(0)              # a day with no row added nothing
-        month = work.groupby("__d")["__t"].first()
+        # Read once for every category (a year of 300 stores, #104).
+        month = work.groupby("__d")["__t"].first().reindex(daily.index)
+        of_day, weekday = list(month), [d.weekday() for d in daily.index]
+
+        def averages(s) -> dict[Any, float]:
+            return s.groupby(month).mean().to_dict()
 
         def by_period(s) -> dict[Any, tuple[float, float]]:
-            g = s.groupby(month.reindex(s.index))
-            n, mean, sd = g.count(), g.mean(), g.std()
-            return {k: (float(mean[k]), float(sd[k]) / float(n[k]) ** 0.5)
-                    for k in mean.index if n[k] >= 5}
+            return _levels([(p, wd, v) for p, wd, v in zip(of_day, weekday, s.tolist())
+                            if v == v])
         if whole:
             total = daily.sum(axis=1, min_count=daily.shape[1])
             self.spread[None] = by_period(total)
+            self.plain[None] = averages(total)
         if C is not None:
             for c in daily.columns:
                 self.spread[str(c)] = by_period(daily[c])
+                self.plain[str(c)] = averages(daily[c])
 
     def _unclear(self, who: Optional[str], a: Any, b: Any, *, picked: bool = False) -> bool:
         """Whether the difference between periods a and b is no larger than the
@@ -1607,11 +1741,29 @@ class _Drafter:
             return False
         bar = 4 if picked else 3
         (m0, e0), (m1, e1) = seen[a], seen[b]
-        if abs(m1 - m0) >= bar * (e0 * e0 + e1 * e1) ** 0.5:
+        gap = abs(m1 - m0)
+        if gap <= 1e-9 * max(abs(m0), abs(m1)):
+            # Level once each weekday counts the same: what is left is a month
+            # with one more Sunday. Two equal averages are simply steady.
+            r0, r1 = self.plain[who][a], self.plain[who][b]
+            return abs(r1 - r0) > 1e-9 * max(abs(r0), abs(r1))
+        if gap >= bar * (e0 * e0 + e1 * e1) ** 0.5:
             return False
-        run = [seen[k] for k in sorted(seen) if min(a, b) <= k <= max(a, b)]
+        keys = [k for k in sorted(seen) if min(a, b) <= k <= max(a, b)]
+        run = [seen[k] for k in keys]
         if picked or len(run) < 4:
             return True
+        if self.season:
+            # The line is fitted within each month of the year (Mays with
+            # Mays), or it would follow the season (#142).
+            of: dict[int, list[int]] = {}
+            for i, k in enumerate(keys):
+                of.setdefault(k.month, []).append(i)
+            off = [i - sum(of[k.month]) / len(of[k.month]) for i, k in enumerate(keys)]
+            lean = sum(o * m for o, (m, _) in zip(off, run))
+            error = sum((o * e) ** 2 for o, (_, e) in zip(off, run)) ** 0.5
+            return not (abs(lean) >= bar * error
+                        and lean * (m1 - m0) * (1 if a <= b else -1) > 0)
         steps = [y[0] - x[0] for x, y in zip(run, run[1:])]
         if len(steps) >= 4 and (all(d > 0 for d in steps) or all(d < 0 for d in steps)):
             return False

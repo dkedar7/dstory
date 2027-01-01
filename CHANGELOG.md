@@ -5,6 +5,29 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.20.1] - 2027-01-01
+
+### Fixed
+
+- **A rise hidden by quiet weekends.** The ordinary-variation check added in
+  0.20.0 counted the difference between weekdays and weekends as chance, so a
+  café closed at weekends whose sales rose 50% "showed no clear change". What a
+  weekday always does is now taken out first (#142).
+- **A fall made of noise in seasonal data.** Over whole years the check's trend
+  line followed the season: 12 of 20 files with a season and no trend stated a
+  change. It now compares Mays with Mays; none of the 20 does (#142).
+- **Local dates with a time** ("01/15/2026 03:22:10 PM", as open-data portals
+  export them, or "15.01.2026 15:22") are read as time. They were ranked as
+  categories. When nearly every value of a column looks like a date, `explain()`
+  names one that does not (#143).
+- **A rank or a row number is not charted as the amount** when the table has
+  one: "Utrecht leads on rank" was said of last place, and pandas' unnamed row
+  numbers became the story. `--measure rank` still charts it (#144).
+- **Axes of small whole numbers** printed the same number twice, so `draft`
+  blocked its own story when the tallest bar was 2 or 3. Five recipes now draw
+  fewer ticks instead (#145). In an existing project, copy the recipe again:
+  `dstory scene <project> <scene> --from bar-steps --force`.
+
 ## [0.20.0] - 2026-12-31
 
 ### Added

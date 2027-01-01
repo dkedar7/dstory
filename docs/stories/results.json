@@ -1,5 +1,5 @@
 {
-  "dstory": "0.20.0",
+  "dstory": "0.20.1",
   "browser": true,
   "stories": [
     {
@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 205.4,
-      "draft_seconds": 0.4,
-      "vet_seconds": 11.7,
+      "size_kb": 205.9,
+      "draft_seconds": 2.8,
+      "vet_seconds": 49.1,
       "vet": [
         {
           "name": "Renders correctly",
@@ -86,9 +86,9 @@
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 172.9,
-      "draft_seconds": 0.2,
-      "vet_seconds": 10.2,
+      "size_kb": 173.3,
+      "draft_seconds": 1.3,
+      "vet_seconds": 35.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -150,9 +150,9 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 214.8,
-      "draft_seconds": 0.6,
-      "vet_seconds": 18.4,
+      "size_kb": 215.2,
+      "draft_seconds": 1.2,
+      "vet_seconds": 33.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 204.3,
-      "draft_seconds": 0.4,
-      "vet_seconds": 11.6,
+      "size_kb": 204.7,
+      "draft_seconds": 2.6,
+      "vet_seconds": 40.3,
       "vet": [
         {
           "name": "Renders correctly",
@@ -270,9 +270,9 @@
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 171.5,
-      "draft_seconds": 0.4,
-      "vet_seconds": 9.3,
+      "size_kb": 171.9,
+      "draft_seconds": 1.5,
+      "vet_seconds": 49.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,9 +328,9 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 551.2,
-      "draft_seconds": 1.8,
-      "vet_seconds": 15.8,
+      "size_kb": 551.6,
+      "draft_seconds": 2.7,
+      "vet_seconds": 42.8,
       "vet": [
         {
           "name": "Renders correctly",
@@ -386,9 +386,9 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 643.5,
+      "size_kb": 643.9,
       "draft_seconds": 2.2,
-      "vet_seconds": 7.3,
+      "vet_seconds": 18.7,
       "vet": [
         {
           "name": "Renders correctly",

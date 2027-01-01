@@ -811,7 +811,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2026-12-31", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Denmark's electricity went renewable", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "tech-glow", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and others"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-shift", "text": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "value": 73.7, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Denmark"}}, "before": {"sum": "start", "where": {"country": "Denmark"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "India changed least: it rose 5.8 points.", "value": 5.8, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "India"}}, "before": {"sum": "start", "where": {"country": "India"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-shift", "kind": "simple", "headline": "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country", "commentary": "India changed least: it rose 5.8 points.", "source_line": "Source: Our World in Data, from Ember and others.", "dataset": "shift", "alt": "Dot chart, sorted by change, of value by country, 2000 versus 2024: Denmark goes from 15.5 to 89.2; India goes from 14 to 19.8.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2000", "end_label": "2024", "highlight": ["Denmark", "India"], "format": ",.1f"}}], "datasets": {"shift": [{"country": "China", "start": 16.6, "end": 33.7}, {"country": "Denmark", "start": 15.5, "end": 89.2}, {"country": "Germany", "start": 6.2, "end": 58.6}, {"country": "India", "start": 14, "end": 19.8}, {"country": "Japan", "start": 9.2, "end": 22.9}, {"country": "Spain", "start": 15.6, "end": 57.3}, {"country": "United Kingdom", "start": 2.6, "end": 50.6}, {"country": "United States", "start": 9.2, "end": 24.1}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -2451,6 +2451,16 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
   else if (sort === "end") rows = rows.slice().sort((a, b) => b.end - a.end);
 
   const rowH = 36;
+  // Axis values whose labels differ (#145): on 0 to 3 in whole numbers, five
+  // ticks would print 1 at both 0.5 and 1, so fewer are drawn.
+  const tickValues = (scale, n, f) => {
+    for (let k = n; k > 0; k--) {
+      const t = scale.ticks(k);
+      if (new Set(t.map(f)).size === t.length) return t;
+    }
+    return scale.ticks(n).filter((v, i, t) => !i || f(v) !== f(t[i - 1]));
+  };
+
   // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
   // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
   // than the desktop drawing, never narrower than the floor given.
@@ -2513,7 +2523,7 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
   const y = (_, i) => i * rowH + rowH / 2;
 
   g.append("g").attr("transform", `translate(0,${rows.length * rowH + 8})`)
-    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 70)))).tickFormat(fmt))
+    .call(d3.axisBottom(x).tickValues(tickValues(x, Math.max(2, Math.min(6, Math.floor(w / 70))), fmt)).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 

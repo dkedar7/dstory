@@ -2,7 +2,7 @@
   "dstory": {
     "tool": "dstory",
     "versions": {
-      "dstory": "0.20.0",
+      "dstory": "0.20.1",
       "unreleased": false
     },
     "command": "dstory draft uk-electricity.csv --title \"Britain quit coal in twelve years\" --source \"Our World in Data, from Ember and the Energy Institute\" --theme warm-print --vendor",
@@ -14,17 +14,17 @@
       "claims": 3
     },
     "build_seconds": [
-      17.8,
-      17.9,
-      17.2
+      50.3,
+      63.7,
+      29.6
     ],
-    "build_median": 17.8,
+    "build_median": 50.3,
     "file": "dstory/britain-quit-coal.html",
-    "bytes": 778721,
-    "sha256": "77dd21b7cba2cb9ecb51c7a46f60f22cc498e41cec86190800ac9c88310c1c7c",
+    "bytes": 779163,
+    "sha256": "cb14c7c59e68fa375115215cb4783a475b0dd94b837e0b4a0fd30e1f9948cbb4",
     "default": {
       "files": 1,
-      "bytes": 210357,
+      "bytes": 210799,
       "alone": {
         "sentences": 3,
         "charts": 0,
@@ -131,7 +131,7 @@
     ]
   },
   "axe": "4.14.1",
-  "built": "2026-12-31",
+  "built": "2027-01-01",
   "machine": "Windows, Python 3.10",
   "closeread": {
     "tool": "Closeread",

@@ -28,6 +28,16 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .filter(d => !isNaN(d.value));
   if (!rows.length) { console.warn("[beeswarm] empty dataset:", scene.dataset); return null; }
 
+  // Axis values whose labels differ (#145): on 0 to 3 in whole numbers, five
+  // ticks would print 1 at both 0.5 and 1, so fewer are drawn.
+  const tickValues = (scale, n, f) => {
+    for (let k = n; k > 0; k--) {
+      const t = scale.ticks(k);
+      if (new Set(t.map(f)).size === t.length) return t;
+    }
+    return scale.ticks(n).filter((v, i, t) => !i || f(v) !== f(t[i - 1]));
+  };
+
   // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
   // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
   // than the desktop drawing, never narrower than the floor given.
@@ -85,7 +95,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   }
 
   g.append("g").attr("transform", `translate(0,${h})`)
-    .call(d3.axisBottom(x).ticks(Math.max(2, Math.min(6, Math.floor(w / 80)))).tickFormat(fmt))
+    .call(d3.axisBottom(x).tickValues(tickValues(x, Math.max(2, Math.min(6, Math.floor(w / 80))), fmt)).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   if (cfg.axis_label) {

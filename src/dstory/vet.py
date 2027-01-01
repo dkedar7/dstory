@@ -4140,7 +4140,7 @@ def run_browser_checks(html_abs: Path, out_dir: Path) -> tuple[Dimension, Dimens
                        "ticks")
                 if sid in recipe_scenes:
                     renders.fail(msg + ". Copy the recipe again with " + recopy(sid)
-                                 + " (fixed in 0.15.13), or remove scene.config.tick_format.")
+                                 + " (newer copies draw fewer ticks instead), or remove scene.config.tick_format.")
                 else:
                     renders.note(msg + "; let the scale pick the format (x.tickFormat()).")
             try:

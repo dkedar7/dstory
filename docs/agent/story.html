@@ -2916,6 +2916,16 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
     fmt = big ? (v => si(v).replace(/G$/, "B")) : plain;
   }
 
+  // Axis values whose labels differ (#145): on 0 to 3 in whole numbers, five
+  // ticks would print 1 at both 0.5 and 1, so fewer are drawn.
+  const tickValues = (scale, n, f) => {
+    for (let k = n; k > 0; k--) {
+      const t = scale.ticks(k);
+      if (new Set(t.map(f)).size === t.length) return t;
+    }
+    return scale.ticks(n).filter((v, i, t) => !i || f(v) !== f(t[i - 1]));
+  };
+
   // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
   // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
   // than the desktop drawing, never narrower than the floor given.
@@ -2948,7 +2958,7 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
   if (y.domain()[0] === y.domain()[1]) y.domain([0, 1]);
 
   g.append("g")
-    .call(d3.axisLeft(y).ticks(4).tickSize(-w).tickFormat(""))
+    .call(d3.axisLeft(y).tickValues(tickValues(y, 4, fmt)).tickSize(-w).tickFormat(""))
     .call(s => s.select(".domain").remove())
     .selectAll("line").attr("stroke", "var(--rule)").attr("stroke-opacity", 0.3);
   const xAxis = d3.axisBottom(x);
@@ -2965,7 +2975,7 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
   g.append("g")
-    .call(d3.axisLeft(y).ticks(4).tickFormat(fmt))
+    .call(d3.axisLeft(y).tickValues(tickValues(y, 4, fmt)).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 
@@ -3029,6 +3039,16 @@ STORY.register("scene-countries", function draw(mount, data, scene) {
     .filter(d => d.label != null && !isNaN(d.y));
   if (!rows.length) { console.warn("[bar-steps] empty dataset:", scene.dataset); return null; }
   const labels = rows.map(d => d.label);
+
+  // Axis values whose labels differ (#145): on 0 to 3 in whole numbers, five
+  // ticks would print 1 at both 0.5 and 1, so fewer are drawn.
+  const tickValues = (scale, n, f) => {
+    for (let k = n; k > 0; k--) {
+      const t = scale.ticks(k);
+      if (new Set(t.map(f)).size === t.length) return t;
+    }
+    return scale.ticks(n).filter((v, i, t) => !i || f(v) !== f(t[i - 1]));
+  };
 
   // Draw at the width the reader sees (#68): a 720-wide drawing shrunk into
   // a phone's 290 px column printed its 11 px labels at 4 px. Never wider
@@ -3116,7 +3136,7 @@ STORY.register("scene-countries", function draw(mount, data, scene) {
       d3.select(this).append("title").text(full);
     });
   g.append("g")
-    .call(d3.axisLeft(y).ticks(5).tickFormat(fmt))
+    .call(d3.axisLeft(y).tickValues(tickValues(y, 5, fmt)).tickFormat(fmt))
     .call(s => s.select(".domain").remove())
     .selectAll("text").attr("class", "annotation");
 

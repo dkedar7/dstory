@@ -2828,3 +2828,77 @@ def test_drafted_readings_through_the_day_draw_and_pass_vet(tmp_path, mode):
         res = build(d.story, tmp_path / name, scenes=d.scenes, vendor=True)
         rep = vet(res.html, data=tmp_path / name / "data.json", strict=True)
         assert rep.passed, (name, mode, [i for dim in rep.dimensions for i in dim.issues])
+
+
+# Whole numbers up to 3 (#145): five ticks on 0 to 3 are 0, 0.5, 1..., and the
+# format prints 1 for both 0.5 and 1. Every recipe with a number axis draws
+# fewer ticks instead, in a format of whole numbers.
+SMALL_RECIPES = {
+    "bar-steps": {"kind": "scrolly", "config": {"format": ",.0f"}},
+    "line-reveal": {"kind": "simple", "config": {"format": ",.0f"}},
+    "range-dots": {"kind": "simple", "config": {"format": ",.0f"}},
+    "beeswarm": {"kind": "simple", "config": {"format": ",.0f"}},
+    "annotated-scatter": {"kind": "simple", "config": {"x_format": ",.0f", "y_format": ",.0f"}},
+}
+
+
+def _small_rows(recipe, top):
+    vals = [top, 1, 0, 1]
+    names = ["Ajax", "PSV", "Utrecht", "Twente"]
+    if recipe == "line-reveal":
+        return [{"date": f"20{20 + i}-01-01", "value": v} for i, v in enumerate(vals)]
+    if recipe == "range-dots":
+        return [{"label": n, "start": 0, "end": v} for n, v in zip(names, vals)]
+    if recipe == "annotated-scatter":
+        return [{"label": n, "x": v, "y": top - v} for n, v in zip(names, vals)]
+    return [{"label": n, "value": v} for n, v in zip(names, vals)]
+
+
+@pytest.fixture(scope="module")
+def small_number_stories(tmp_path_factory):
+    scenes, data, js = [], {}, {}
+    for recipe, how in SMALL_RECIPES.items():
+        for top in (1, 2, 3):
+            sid = f"{recipe}-{top}"
+            scene = {"id": sid, "headline": f"Counts up to {top}", "dataset": sid,
+                     "alt": "Small counts.", **how}
+            if how["kind"] == "scrolly":
+                scene["steps"] = [{"headline": n, "commentary": "One bar."}
+                                  for n in ("Ajax", "PSV")]
+            scenes.append(scene)
+            data[sid] = _small_rows(recipe, top)
+            js[sid] = recipe_js(recipe, sid)
+    out = {}
+    for mode in ("scroll", "slides"):
+        for extras in (True, False):
+            d = tmp_path_factory.mktemp(f"small-{mode}-{extras}")
+            out[mode, extras] = build(
+                {"meta": dict(META, mode=mode), "scenes": scenes, "datasets": data}, d / "p",
+                scenes=js, vendor=True, a11y_extras=extras, check_claims=False).html
+    return out
+
+
+@pytest.mark.parametrize("mode", ["scroll", "slides"])
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+@pytest.mark.parametrize("w,h", [(1440, 900), (390, 844)])
+def test_small_whole_numbers_never_repeat_on_an_axis(pw, small_number_stories, mode, extras, w, h):
+    from dstory.vet import REPEATED_TICKS_AUDIT_JS
+    page = pw.new_page(viewport={"width": w, "height": h})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.goto(small_number_stories[mode, extras].as_uri(), wait_until="load")
+    n = len(SMALL_RECIPES) * 3
+    for _ in range(40):                       # walk to the end, so that every scene draws
+        drawn = page.evaluate("[...document.querySelectorAll('[data-mount]')]"
+                              ".filter(m => m.querySelector('svg .tick')).length")
+        if drawn == n:
+            break
+        page.keyboard.press("ArrowRight" if mode == "slides" else "PageDown")
+        page.wait_for_timeout(200)
+    assert drawn == n
+    assert page.evaluate(REPEATED_TICKS_AUDIT_JS) == []
+    ticks = page.evaluate("[...document.querySelectorAll(\"[data-mount='bar-steps-3'] .tick text\")]"
+                          ".map(t => t.textContent)")
+    assert ticks == ["0", "1", "2", "3"]
+    page.close()
+    assert not errors, errors
