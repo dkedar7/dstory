@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 215.5,
+      "size_kb": 215.4,
       "draft_seconds": 0.4,
-      "vet_seconds": 11.6,
+      "vet_seconds": 11.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -88,7 +88,7 @@
       ],
       "size_kb": 182.2,
       "draft_seconds": 0.2,
-      "vet_seconds": 10.0,
+      "vet_seconds": 9.9,
       "vet": [
         {
           "name": "Renders correctly",
@@ -151,7 +151,7 @@
         "United Kingdom overtook Canada to rank first by 2024"
       ],
       "size_kb": 225.1,
-      "draft_seconds": 0.5,
+      "draft_seconds": 0.4,
       "vet_seconds": 18.1,
       "vet": [
         {
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 214.4,
+      "size_kb": 214.3,
       "draft_seconds": 0.4,
-      "vet_seconds": 11.7,
+      "vet_seconds": 11.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -270,9 +270,9 @@
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 180.8,
-      "draft_seconds": 0.3,
-      "vet_seconds": 8.9,
+      "size_kb": 180.7,
+      "draft_seconds": 0.2,
+      "vet_seconds": 8.8,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,8 +328,8 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 560.6,
-      "draft_seconds": 1.6,
+      "size_kb": 560.5,
+      "draft_seconds": 1.4,
       "vet_seconds": 15.7,
       "vet": [
         {
@@ -386,9 +386,9 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 652.7,
+      "size_kb": 652.6,
       "draft_seconds": 0.8,
-      "vet_seconds": 7.7,
+      "vet_seconds": 7.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -446,7 +446,7 @@
       ],
       "size_kb": 182.9,
       "draft_seconds": 0.3,
-      "vet_seconds": 9.9,
+      "vet_seconds": 9.6,
       "vet": [
         {
           "name": "Renders correctly",
@@ -504,8 +504,8 @@
         "Wind rose 95-fold between 2000 and 2025"
       ],
       "size_kb": 1285.0,
-      "draft_seconds": 1.4,
-      "vet_seconds": 10.8,
+      "draft_seconds": 0.9,
+      "vet_seconds": 10.9,
       "vet": [
         {
           "name": "Renders correctly",
@@ -565,7 +565,7 @@
       ],
       "size_kb": 193.2,
       "draft_seconds": 0.3,
-      "vet_seconds": 10.8,
+      "vet_seconds": 10.4,
       "vet": [
         {
           "name": "Renders correctly",

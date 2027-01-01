@@ -995,7 +995,7 @@ is `docs/compare/index.html`.
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
 | Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 761 KB (`--vendor`, fonts included) |
+| As one file | 1,490 KB (`embed-resources: true`) | 770 KB (`--vendor`, fonts included) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for nothing |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |

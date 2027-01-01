@@ -688,7 +688,7 @@
    "result": {
     "bundled": true,
     "html": "china-co2-per-person/dist/story.html",
-    "bytes": 753988,
+    "bytes": 763387,
     "self_contained": true,
     "remote": [],
     "vendored": [

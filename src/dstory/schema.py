@@ -226,7 +226,7 @@ class Scene(BaseModel):
     chrome: bool = True
 
     # tooltip: false turns off the value shown when a reader points at a mark.
-    tooltip: bool = True
+    tooltip: Optional[bool] = None
 
     # scrolly: list of step text panels (chart code is in scenes/<id>.js)
     steps: Optional[list[Step]] = None

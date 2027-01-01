@@ -82,7 +82,7 @@
     {
       "theme": "editorial-noir",
       "file": "coal-to-wind.editorial-noir.html",
-      "size_kb": 206.7,
+      "size_kb": 206.6,
       "vet": [
         {
           "name": "Renders correctly",
