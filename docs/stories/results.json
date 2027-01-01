@@ -29,8 +29,8 @@
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
       "size_kb": 205.9,
-      "draft_seconds": 2.8,
-      "vet_seconds": 49.1,
+      "draft_seconds": 0.4,
+      "vet_seconds": 11.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -87,8 +87,8 @@
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
       "size_kb": 173.3,
-      "draft_seconds": 1.3,
-      "vet_seconds": 35.2,
+      "draft_seconds": 0.3,
+      "vet_seconds": 10.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -151,8 +151,8 @@
         "United Kingdom overtook Canada to rank first by 2024"
       ],
       "size_kb": 215.2,
-      "draft_seconds": 1.2,
-      "vet_seconds": 33.0,
+      "draft_seconds": 0.6,
+      "vet_seconds": 18.2,
       "vet": [
         {
           "name": "Renders correctly",
@@ -213,8 +213,8 @@
         "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
       "size_kb": 204.7,
-      "draft_seconds": 2.6,
-      "vet_seconds": 40.3,
+      "draft_seconds": 0.5,
+      "vet_seconds": 11.4,
       "vet": [
         {
           "name": "Renders correctly",
@@ -271,8 +271,8 @@
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
       "size_kb": 171.9,
-      "draft_seconds": 1.5,
-      "vet_seconds": 49.2,
+      "draft_seconds": 0.3,
+      "vet_seconds": 9.0,
       "vet": [
         {
           "name": "Renders correctly",
@@ -329,8 +329,8 @@
         "Record minutes fell 32% between 1908 and 2026"
       ],
       "size_kb": 551.6,
-      "draft_seconds": 2.7,
-      "vet_seconds": 42.8,
+      "draft_seconds": 1.3,
+      "vet_seconds": 15.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -387,8 +387,8 @@
         "United States leads on tonnes co2 per person"
       ],
       "size_kb": 643.9,
-      "draft_seconds": 2.2,
-      "vet_seconds": 18.7,
+      "draft_seconds": 0.9,
+      "vet_seconds": 7.5,
       "vet": [
         {
           "name": "Renders correctly",
@@ -445,7 +445,7 @@
         "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country"
       ],
       "size_kb": 174.1,
-      "draft_seconds": 0.3,
+      "draft_seconds": 0.4,
       "vet_seconds": 9.9,
       "vet": [
         {
@@ -504,7 +504,7 @@
         "Wind rose 95-fold between 2000 and 2025"
       ],
       "size_kb": 1276.2,
-      "draft_seconds": 2.7,
+      "draft_seconds": 1.1,
       "vet_seconds": 10.9,
       "vet": [
         {

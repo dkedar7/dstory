@@ -991,14 +991,14 @@ is `docs/compare/index.html`.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 19 s | 18 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 760 KB (`--vendor`, fonts included) |
+| Build time, median of 3 | 19 s | 17 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 761 KB (`--vendor`, fonts included) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for nothing |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2026-12-31 by `scripts/build_compare.py` (the Closeread side on
+Measured on 2027-01-01 by `scripts/build_compare.py` (the Closeread side on
 2026-12-27, so the two build times were not taken back to back). The
 Closeread document was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it
