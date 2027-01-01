@@ -5,6 +5,23 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **Tooltips** (#80). Pointing at a mark of any cookbook recipe or Vizzu scene
+  shows its name and value, in the story's theme; on a phone, a tap does in a
+  scroll story. `STORY.tooltip(selection, d => "text")` gives a scene script of
+  your own the same. `"tooltip": false` on a scene turns it off. Recipes already
+  copied into a project get it when copied again.
+- `examples/seattle_bikes.py`: a real task from start to finish, from a city's
+  raw download of 124,000 hourly bike counts to a vetted story. It is also the
+  tenth live story.
+
+### Fixed
+
+- In slides, a click on a chart turned the page and also left the arrow keys with
+  that chart, so they no longer moved the deck. They belong to the chart only
+  when it is reached with Tab.
+
 ## [0.20.1] - 2027-01-01
 
 ### Fixed

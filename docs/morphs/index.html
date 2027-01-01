@@ -535,6 +535,27 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
+/* Tooltips (STORY.tooltip): the value of the mark under the pointer. */
+.story-tip {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg-elev, var(--bg)); color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font: 500 13px/1.45 var(--font-mono);
+  white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.story-tip__mark {
+  position: fixed; left: -6px; top: -6px; z-index: 59;
+  box-sizing: border-box; width: 12px; height: 12px;
+  border: 2px solid var(--ink); border-radius: 50%;
+  pointer-events: none;
+}
+.story-tip[hidden], .story-tip__mark[hidden] { display: none; }
+@media print { .story-tip, .story-tip__mark { display: none; } }
+
 /* Source line under each scene with data. Small text is set in --ink-soft:
    --ink-faint is for rules and marks, and is under 4.5:1 on the page
    background in most themes (WCAG 1.4.3). The same holds for the byline,
@@ -811,7 +832,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "The Morph Space", "subtitle": "A dstory vizzu showcase", "deck": "Four geometries, two coordinate systems, seven channels. The animation isn't a chart type — it's the transition between any two. Scroll, and hold on to the colors.", "author": "dstory", "published": "2026", "theme": "data-fi", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Synthetic demo data — every number invented for legibility"}], "lang": "en", "dir": "ltr", "description": "A live demonstration of dstory's declarative vizzu morphs: bar to pie to bubble to treemap, and beyond."}, "claims": [], "scenes": [{"id": "scene-five-lenses", "kind": "vizzu", "headline": "One dataset, five visual logics", "commentary": "", "source_line": "Synthetic data. Total sales by region, five ways.", "dataset": "regions", "alt": "An animated sequence showing the same five regional sales values as a column chart, radial bars, a pie, packed bubbles, and a treemap.", "width": "default", "chrome": true, "series": [{"name": "Region", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Start flat: a column chart", "commentary": "Five regions, one measure. Height carries the value.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": "Sales", "size": null}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Wrap the axis: radial bars", "commentary": "Same channels, polar coordinates. The x-axis curls into a circle.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": null, "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Drop an axis: a pie", "commentary": "Move the measure onto x and the wedges become parts of a whole.", "config": {"channels": {"x": {"set": ["Region", "Sales"]}, "y": null, "color": "Region", "label": "Region", "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Change geometry: packed bubbles", "commentary": "No axes at all now — area carries the value, the layout packs itself.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Tile the plane: a treemap", "commentary": "Same areas, squared off. Five frames, zero re-orientation — the colors never moved.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "rectangle", "coordSystem": "cartesian"}}]}, {"id": "scene-time", "kind": "vizzu", "headline": "Three temporal logics", "commentary": "", "source_line": "Synthetic data. Revenue by category, 2019–2024.", "dataset": "timeline", "alt": "An animated sequence showing six years of sales by category as a stacked column chart, then a flowing streamgraph, then separated ribbon lines.", "width": "default", "chrome": true, "series": [{"name": "Year", "type": "dimension"}, {"name": "Category", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Stacked columns: the totals story", "commentary": "Each year is a tower; categories stack inside it.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "none"}, "color": "Category"}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Streamgraph: the flow story", "commentary": "Same stack, center-aligned and smoothed — composition over time as a current.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "center"}, "color": "Category"}, "geometry": "area", "coordSystem": "cartesian"}}, {"headline": "Lines: the trajectory story", "commentary": "Unstack entirely. Now each category competes on its own terms — and software wins.", "config": {"channels": {"x": "Year", "y": {"set": "Sales", "align": "none"}, "color": "Category"}, "geometry": "line", "coordSystem": "cartesian"}}]}, {"id": "scene-encoding", "kind": "vizzu", "headline": "Three encoding emphases", "commentary": "", "source_line": "Synthetic data, loosely shaped like the classic development chart.", "dataset": "countries", "alt": "An animated sequence showing ten countries as a GDP-versus-lifespan scatter, then dots grouped by continent, then population-sized bubbles.", "width": "default", "chrome": true, "series": [{"name": "Country", "type": "dimension"}, {"name": "Continent", "type": "dimension"}, {"name": "GDP", "type": "measure"}, {"name": "Lifespan", "type": "measure"}, {"name": "Pop", "type": "measure"}], "frames": [{"headline": "Scatter: the relationship", "commentary": "GDP per capita against life expectancy — each dot one country.", "config": {"channels": {"x": "GDP", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Dot plot: the comparison", "commentary": "Collapse x onto the continent. The within-group spread becomes the point.", "config": {"channels": {"x": "Continent", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Bubbles: the magnitude", "commentary": "Drop both axes; let population set the area. India was a small dot a moment ago.", "config": {"channels": {"x": null, "y": null, "noop": null, "size": "Pop", "color": "Continent", "label": "Country"}, "geometry": "circle", "coordSystem": "cartesian"}}]}, {"id": "scene-radar", "kind": "vizzu", "headline": "The polar wrap", "commentary": "", "source_line": "Synthetic data. Two player profiles, five skills.", "dataset": "skills", "alt": "An animated sequence showing two player skill profiles as overlapping lines, then wrapped into a radar chart.", "width": "default", "chrome": true, "series": [{"name": "Skill", "type": "dimension"}, {"name": "Player", "type": "dimension"}, {"name": "Score", "type": "measure"}], "frames": [{"headline": "Two profiles as lines", "commentary": "Five skills along x, one line per player.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "cartesian"}}, {"headline": "Wrap: a radar chart", "commentary": "Identical channels, polar coordinates. The endpoints join and the shapes become signatures.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "polar"}}]}, {"id": "scene-outro-note", "kind": "simple", "headline": "Thirteen frames. Zero JavaScript.", "commentary": "Everything above is declared in data.json — channels, geometry, coordinate system per frame. The full configuration space is documented in the chart reference, with a copy-paste snippet for every shape.", "source_line": "", "width": "narrow", "chrome": true}], "datasets": {"regions": [{"Region": "Asia-Pacific", "Sales": 4200}, {"Region": "Europe", "Sales": 3100}, {"Region": "North America", "Sales": 2800}, {"Region": "Latin America", "Sales": 1300}, {"Region": "Africa", "Sales": 900}], "timeline": [{"Year": "2019", "Category": "Hardware", "Sales": 320}, {"Year": "2020", "Category": "Hardware", "Sales": 340}, {"Year": "2021", "Category": "Hardware", "Sales": 310}, {"Year": "2022", "Category": "Hardware", "Sales": 290}, {"Year": "2023", "Category": "Hardware", "Sales": 260}, {"Year": "2024", "Category": "Hardware", "Sales": 240}, {"Year": "2019", "Category": "Software", "Sales": 180}, {"Year": "2020", "Category": "Software", "Sales": 220}, {"Year": "2021", "Category": "Software", "Sales": 290}, {"Year": "2022", "Category": "Software", "Sales": 380}, {"Year": "2023", "Category": "Software", "Sales": 470}, {"Year": "2024", "Category": "Software", "Sales": 560}, {"Year": "2019", "Category": "Services", "Sales": 150}, {"Year": "2020", "Category": "Services", "Sales": 170}, {"Year": "2021", "Category": "Services", "Sales": 210}, {"Year": "2022", "Category": "Services", "Sales": 260}, {"Year": "2023", "Category": "Services", "Sales": 330}, {"Year": "2024", "Category": "Services", "Sales": 410}, {"Year": "2019", "Category": "Licensing", "Sales": 90}, {"Year": "2020", "Category": "Licensing", "Sales": 95}, {"Year": "2021", "Category": "Licensing", "Sales": 100}, {"Year": "2022", "Category": "Licensing", "Sales": 100}, {"Year": "2023", "Category": "Licensing", "Sales": 105}, {"Year": "2024", "Category": "Licensing", "Sales": 110}], "countries": [{"Country": "Norway", "Continent": "Europe", "GDP": 82, "Lifespan": 83.2, "Pop": 5}, {"Country": "Germany", "Continent": "Europe", "GDP": 54, "Lifespan": 81.1, "Pop": 84}, {"Country": "Poland", "Continent": "Europe", "GDP": 36, "Lifespan": 77.9, "Pop": 38}, {"Country": "Japan", "Continent": "Asia", "GDP": 42, "Lifespan": 84.7, "Pop": 124}, {"Country": "South Korea", "Continent": "Asia", "GDP": 47, "Lifespan": 83.2, "Pop": 52}, {"Country": "India", "Continent": "Asia", "GDP": 8, "Lifespan": 70.2, "Pop": 1430}, {"Country": "United States", "Continent": "Americas", "GDP": 70, "Lifespan": 78.9, "Pop": 335}, {"Country": "Brazil", "Continent": "Americas", "GDP": 16, "Lifespan": 75.7, "Pop": 216}, {"Country": "Nigeria", "Continent": "Africa", "GDP": 5, "Lifespan": 54.6, "Pop": 224}, {"Country": "South Africa", "Continent": "Africa", "GDP": 14, "Lifespan": 65.3, "Pop": 60}], "skills": [{"Skill": "Pace", "Player": "Veteran", "Score": 62}, {"Skill": "Vision", "Player": "Veteran", "Score": 95}, {"Skill": "Passing", "Player": "Veteran", "Score": 91}, {"Skill": "Defense", "Player": "Veteran", "Score": 78}, {"Skill": "Finishing", "Player": "Veteran", "Score": 84}, {"Skill": "Pace", "Player": "Rookie", "Score": 94}, {"Skill": "Vision", "Player": "Rookie", "Score": 61}, {"Skill": "Passing", "Player": "Rookie", "Score": 70}, {"Skill": "Defense", "Player": "Rookie", "Score": 55}, {"Skill": "Finishing", "Player": "Rookie", "Score": 72}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "The Morph Space", "subtitle": "A dstory vizzu showcase", "deck": "Four geometries, two coordinate systems, seven channels. The animation isn't a chart type — it's the transition between any two. Scroll, and hold on to the colors.", "author": "dstory", "published": "2026", "theme": "data-fi", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Synthetic demo data — every number invented for legibility"}], "lang": "en", "dir": "ltr", "description": "A live demonstration of dstory's declarative vizzu morphs: bar to pie to bubble to treemap, and beyond."}, "claims": [], "scenes": [{"id": "scene-five-lenses", "kind": "vizzu", "headline": "One dataset, five visual logics", "commentary": "", "source_line": "Synthetic data. Total sales by region, five ways.", "dataset": "regions", "alt": "An animated sequence showing the same five regional sales values as a column chart, radial bars, a pie, packed bubbles, and a treemap.", "width": "default", "chrome": true, "tooltip": true, "series": [{"name": "Region", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Start flat: a column chart", "commentary": "Five regions, one measure. Height carries the value.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": "Sales", "size": null}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Wrap the axis: radial bars", "commentary": "Same channels, polar coordinates. The x-axis curls into a circle.", "config": {"channels": {"x": "Region", "y": "Sales", "color": "Region", "label": null, "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Drop an axis: a pie", "commentary": "Move the measure onto x and the wedges become parts of a whole.", "config": {"channels": {"x": {"set": ["Region", "Sales"]}, "y": null, "color": "Region", "label": "Region", "size": null}, "geometry": "rectangle", "coordSystem": "polar"}}, {"headline": "Change geometry: packed bubbles", "commentary": "No axes at all now — area carries the value, the layout packs itself.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Tile the plane: a treemap", "commentary": "Same areas, squared off. Five frames, zero re-orientation — the colors never moved.", "config": {"channels": {"x": null, "y": null, "size": "Sales", "color": "Region", "label": "Region"}, "geometry": "rectangle", "coordSystem": "cartesian"}}]}, {"id": "scene-time", "kind": "vizzu", "headline": "Three temporal logics", "commentary": "", "source_line": "Synthetic data. Revenue by category, 2019–2024.", "dataset": "timeline", "alt": "An animated sequence showing six years of sales by category as a stacked column chart, then a flowing streamgraph, then separated ribbon lines.", "width": "default", "chrome": true, "tooltip": true, "series": [{"name": "Year", "type": "dimension"}, {"name": "Category", "type": "dimension"}, {"name": "Sales", "type": "measure"}], "frames": [{"headline": "Stacked columns: the totals story", "commentary": "Each year is a tower; categories stack inside it.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "none"}, "color": "Category"}, "geometry": "rectangle", "coordSystem": "cartesian"}}, {"headline": "Streamgraph: the flow story", "commentary": "Same stack, center-aligned and smoothed — composition over time as a current.", "config": {"channels": {"x": "Year", "y": {"set": ["Category", "Sales"], "align": "center"}, "color": "Category"}, "geometry": "area", "coordSystem": "cartesian"}}, {"headline": "Lines: the trajectory story", "commentary": "Unstack entirely. Now each category competes on its own terms — and software wins.", "config": {"channels": {"x": "Year", "y": {"set": "Sales", "align": "none"}, "color": "Category"}, "geometry": "line", "coordSystem": "cartesian"}}]}, {"id": "scene-encoding", "kind": "vizzu", "headline": "Three encoding emphases", "commentary": "", "source_line": "Synthetic data, loosely shaped like the classic development chart.", "dataset": "countries", "alt": "An animated sequence showing ten countries as a GDP-versus-lifespan scatter, then dots grouped by continent, then population-sized bubbles.", "width": "default", "chrome": true, "tooltip": true, "series": [{"name": "Country", "type": "dimension"}, {"name": "Continent", "type": "dimension"}, {"name": "GDP", "type": "measure"}, {"name": "Lifespan", "type": "measure"}, {"name": "Pop", "type": "measure"}], "frames": [{"headline": "Scatter: the relationship", "commentary": "GDP per capita against life expectancy — each dot one country.", "config": {"channels": {"x": "GDP", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Dot plot: the comparison", "commentary": "Collapse x onto the continent. The within-group spread becomes the point.", "config": {"channels": {"x": "Continent", "y": "Lifespan", "color": "Continent", "noop": "Country", "size": null, "label": null}, "geometry": "circle", "coordSystem": "cartesian"}}, {"headline": "Bubbles: the magnitude", "commentary": "Drop both axes; let population set the area. India was a small dot a moment ago.", "config": {"channels": {"x": null, "y": null, "noop": null, "size": "Pop", "color": "Continent", "label": "Country"}, "geometry": "circle", "coordSystem": "cartesian"}}]}, {"id": "scene-radar", "kind": "vizzu", "headline": "The polar wrap", "commentary": "", "source_line": "Synthetic data. Two player profiles, five skills.", "dataset": "skills", "alt": "An animated sequence showing two player skill profiles as overlapping lines, then wrapped into a radar chart.", "width": "default", "chrome": true, "tooltip": true, "series": [{"name": "Skill", "type": "dimension"}, {"name": "Player", "type": "dimension"}, {"name": "Score", "type": "measure"}], "frames": [{"headline": "Two profiles as lines", "commentary": "Five skills along x, one line per player.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "cartesian"}}, {"headline": "Wrap: a radar chart", "commentary": "Identical channels, polar coordinates. The endpoints join and the shapes become signatures.", "config": {"channels": {"x": "Skill", "y": "Score", "color": "Player"}, "geometry": "line", "coordSystem": "polar"}}]}, {"id": "scene-outro-note", "kind": "simple", "headline": "Thirteen frames. Zero JavaScript.", "commentary": "Everything above is declared in data.json — channels, geometry, coordinate system per frame. The full configuration space is documented in the chart reference, with a copy-paste snippet for every shape.", "source_line": "", "width": "narrow", "chrome": true, "tooltip": true}], "datasets": {"regions": [{"Region": "Asia-Pacific", "Sales": 4200}, {"Region": "Europe", "Sales": 3100}, {"Region": "North America", "Sales": 2800}, {"Region": "Latin America", "Sales": 1300}, {"Region": "Africa", "Sales": 900}], "timeline": [{"Year": "2019", "Category": "Hardware", "Sales": 320}, {"Year": "2020", "Category": "Hardware", "Sales": 340}, {"Year": "2021", "Category": "Hardware", "Sales": 310}, {"Year": "2022", "Category": "Hardware", "Sales": 290}, {"Year": "2023", "Category": "Hardware", "Sales": 260}, {"Year": "2024", "Category": "Hardware", "Sales": 240}, {"Year": "2019", "Category": "Software", "Sales": 180}, {"Year": "2020", "Category": "Software", "Sales": 220}, {"Year": "2021", "Category": "Software", "Sales": 290}, {"Year": "2022", "Category": "Software", "Sales": 380}, {"Year": "2023", "Category": "Software", "Sales": 470}, {"Year": "2024", "Category": "Software", "Sales": 560}, {"Year": "2019", "Category": "Services", "Sales": 150}, {"Year": "2020", "Category": "Services", "Sales": 170}, {"Year": "2021", "Category": "Services", "Sales": 210}, {"Year": "2022", "Category": "Services", "Sales": 260}, {"Year": "2023", "Category": "Services", "Sales": 330}, {"Year": "2024", "Category": "Services", "Sales": 410}, {"Year": "2019", "Category": "Licensing", "Sales": 90}, {"Year": "2020", "Category": "Licensing", "Sales": 95}, {"Year": "2021", "Category": "Licensing", "Sales": 100}, {"Year": "2022", "Category": "Licensing", "Sales": 100}, {"Year": "2023", "Category": "Licensing", "Sales": 105}, {"Year": "2024", "Category": "Licensing", "Sales": 110}], "countries": [{"Country": "Norway", "Continent": "Europe", "GDP": 82, "Lifespan": 83.2, "Pop": 5}, {"Country": "Germany", "Continent": "Europe", "GDP": 54, "Lifespan": 81.1, "Pop": 84}, {"Country": "Poland", "Continent": "Europe", "GDP": 36, "Lifespan": 77.9, "Pop": 38}, {"Country": "Japan", "Continent": "Asia", "GDP": 42, "Lifespan": 84.7, "Pop": 124}, {"Country": "South Korea", "Continent": "Asia", "GDP": 47, "Lifespan": 83.2, "Pop": 52}, {"Country": "India", "Continent": "Asia", "GDP": 8, "Lifespan": 70.2, "Pop": 1430}, {"Country": "United States", "Continent": "Americas", "GDP": 70, "Lifespan": 78.9, "Pop": 335}, {"Country": "Brazil", "Continent": "Americas", "GDP": 16, "Lifespan": 75.7, "Pop": 216}, {"Country": "Nigeria", "Continent": "Africa", "GDP": 5, "Lifespan": 54.6, "Pop": 224}, {"Country": "South Africa", "Continent": "Africa", "GDP": 14, "Lifespan": 65.3, "Pop": 60}], "skills": [{"Skill": "Pace", "Player": "Veteran", "Score": 62}, {"Skill": "Vision", "Player": "Veteran", "Score": 95}, {"Skill": "Passing", "Player": "Veteran", "Score": 91}, {"Skill": "Defense", "Player": "Veteran", "Score": 78}, {"Skill": "Finishing", "Player": "Veteran", "Score": 84}, {"Skill": "Pace", "Player": "Rookie", "Score": 94}, {"Skill": "Vision", "Player": "Rookie", "Score": 61}, {"Skill": "Passing", "Player": "Rookie", "Score": 70}, {"Skill": "Defense", "Player": "Rookie", "Score": 55}, {"Skill": "Finishing", "Player": "Rookie", "Score": 72}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1078,6 +1099,158 @@ function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
 
+// ---------- tooltips (#80) ----------
+// STORY.tooltip(g, marks, { along }) names the mark under the pointer, where
+// `marks` are [{ x, y, w, h, text }] in the coordinates of the SVG group `g`
+// (w and h are for bars; a mark may have `boxes`, a list of such places).
+// along: "x" takes the nearest mark by x wherever the pointer is in the
+// chart, as on a line; "y" the nearest row; without it, the nearest mark
+// within reach. STORY.tooltip(selection, d => "text") does the same for the
+// elements of a D3 selection, for a scene script of your own.
+// A mouse or pen hovers; a tap shows a mark in a scroll story (in a deck a tap
+// turns the page). By keyboard, the chart explorer reads the same values out.
+// "tooltip": false on a scene turns it off. The text is set as text, never as
+// HTML.
+const TIP = { mounts: new WeakMap(), box: null, dot: null, owner: null };
+const TIP_REACH = 32;     // px
+
+function tipParts() {
+  if (TIP.box) return;
+  TIP.box = el("div", { class: "story-tip", "aria-hidden": "true", hidden: "" });
+  TIP.dot = el("div", { class: "story-tip__mark", "aria-hidden": "true", hidden: "" });
+  document.body.append(TIP.dot, TIP.box);
+  window.addEventListener("scroll", hideTip, { passive: true });
+  window.addEventListener("resize", hideTip);
+}
+
+function hideTip() {
+  if (TIP.box) TIP.box.hidden = TIP.dot.hidden = true;
+  TIP.owner = null;
+}
+
+// Where a mark is on the screen: [{ left, top, right, bottom }].
+function tipPlaces(set, mark) {
+  if (mark.node) {
+    const r = mark.node.getBoundingClientRect();
+    return r.width || r.height ? [r] : [];
+  }
+  const m = set.node.getScreenCTM?.();
+  if (!m) return [];
+  return (mark.boxes || [mark]).map(b => {
+    const left = m.a * b.x + m.e, top = m.d * b.y + m.f;
+    return { left, top, right: left + m.a * (b.w || 0), bottom: top + m.d * (b.h || 0) };
+  });
+}
+
+function showTip(state, hit) {
+  tipParts();
+  const { place, mark } = hit, edge = 8;
+  const text = typeof mark.text === "function" ? mark.text() : mark.text;
+  TIP.owner = state;
+  TIP.box.textContent = text;
+  TIP.box.hidden = false;
+  const cx = (place.left + place.right) / 2;
+  const small = place.right - place.left < 2 && place.bottom - place.top < 2;
+  TIP.dot.hidden = !small;
+  TIP.dot.style.transform = `translate(${cx}px, ${place.top}px)`;
+  const r = TIP.box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+  const left = Math.max(edge, Math.min(wide - r.width - edge, cx - r.width / 2));
+  const above = place.top - r.height - 12;
+  const top = above >= edge ? above
+    : Math.min(window.innerHeight - r.height - edge, place.bottom + 12);
+  TIP.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+
+// The mark nearest the pointer, or null.
+function nearestMark(state, px, py) {
+  let best = null;
+  for (const set of state.sets) {
+    if (!set.node?.isConnected && !set.marks[0]?.node?.isConnected) continue;
+    for (const mark of set.marks) {
+      for (const place of tipPlaces(set, mark)) {
+        const dx = Math.max(place.left - px, 0, px - place.right);
+        const dy = Math.max(place.top - py, 0, py - place.bottom);
+        const far = Math.hypot(dx, dy);
+        if (!set.along && far > TIP_REACH) continue;
+        const key = set.along === "x" ? [dx, dy] : set.along === "y" ? [dy, dx] : [far, 0];
+        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1]))
+          best = { key, mark, place };
+      }
+    }
+  }
+  return best;
+}
+
+function tooltip(target, marks, opts = {}) {
+  const nodes = typeof target?.nodes === "function" ? target.nodes()
+    : target instanceof Element ? [target] : [...(target || [])];
+  const first = nodes.find(Boolean);
+  const mount = first?.closest?.("[data-mount]");
+  if (!mount || mount.dataset.tooltip === "off") return;
+  const set = typeof marks === "function"
+    ? { node: null, along: opts.along, marks: nodes.map((node, i) => (
+      { node, text: () => marks.call(node, node.__data__, i) })) }
+    : { node: first, along: opts.along, marks };
+  if (!set.marks.length) return;
+  let state = TIP.mounts.get(mount);
+  if (state) { state.sets.push(set); return; }
+  state = { sets: [set] };
+  TIP.mounts.set(mount, state);
+
+  const point = (e) => {
+    const hit = nearestMark(state, e.clientX, e.clientY);
+    if (hit) showTip(state, hit); else if (TIP.owner === state) hideTip();
+  };
+  let frame = 0;
+  mount.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;      // a finger that moves is scrolling
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => point(e));
+  });
+  mount.addEventListener("pointerleave", (e) => {
+    cancelAnimationFrame(frame);
+    if (e.pointerType !== "touch" && TIP.owner === state) hideTip();
+  });
+  mount.addEventListener("click", (e) => {      // a tap, never a scroll
+    if (e.pointerType === "touch" && !document.body.classList.contains("story-mode--slides")) point(e);
+  });
+  document.addEventListener("click", (e) => {
+    if (TIP.owner === state && !mount.contains(e.target)) hideTip();
+  });
+}
+
+// A Vizzu chart is a canvas: it says itself which marker the pointer is over.
+function vizzuTips(chart, mount) {
+  if (mount.dataset.tooltip === "off") return;
+  let mouse = false, x = 0, y = 0;
+  const seen = (e) => { mouse = e.pointerType !== "touch"; x = e.clientX; y = e.clientY; };
+  mount.addEventListener("pointermove", seen, { capture: true, passive: true });
+  mount.addEventListener("pointerleave", () => { mouse = false; if (TIP.owner === chart) hideTip(); });
+  const num = (v) => v.toLocaleString("en-US",
+    Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
+  chart.on("pointermove", (e) => {
+    const t = e.target?.tagName === "plot-marker-label" ? e.target.parent : e.target;
+    if (!mouse || t?.tagName !== "plot-marker") { if (TIP.owner === chart) hideTip(); return; }
+    const names = Object.values(t.categories || {}).join(", ");
+    const values = Object.entries(t.values || {}).filter(([, v]) => typeof v === "number")
+      .map(([k, v]) => /^(value|y|amount)$/i.test(k) ? num(v) : `${k}: ${num(v)}`);
+    if (!values.length) return;
+    const one = values.length === 1 && !values[0].includes(": ") && names;
+    showTip(chart, { mark: { text: one ? `${names}: ${values[0]}` : [names, ...values].filter(Boolean).join("\n") },
+      place: { left: x - 2, right: x + 2, top: y - 4, bottom: y + 4 } });
+  });
+}
+
+// How to write these dates: "2024", "Mar 2024", "Mar 5, 2024" or with the time,
+// whichever tells them apart.
+function dateText(dates) {
+  const every = f => dates.every(d => f(d));
+  const midnight = every(d => +d % 864e5 === 0);
+  const first = midnight && every(d => d.getUTCDate() === 1);
+  return d3.utcFormat(first && every(d => d.getUTCMonth() === 0) ? "%Y"
+    : first ? "%b %Y" : midnight ? "%b %-d, %Y" : "%b %-d, %Y, %H:%M");
+}
+
 // ---------- figure scenes (#77) ----------
 // scene.figure names a picture of the author's own: a matplotlib figure saved
 // as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
@@ -1136,7 +1309,7 @@ function mountFigure(mount, scene) {
   }
   return null;
 }
-window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null, tooltip, dateText };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1244,6 +1417,10 @@ function buildScene(scene) {
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
     node.classList.add("scene--w-" + scene.width);
+  }
+  if (scene.tooltip === false) {
+    const mount = node.matches("[data-mount]") ? node : node.querySelector("[data-mount]");
+    if (mount) mount.dataset.tooltip = "off";
   }
   // Text alternative for the chart (scene.alt) → expose the mount to
   // screen readers. Without it the chart is a silent <div> of SVG paths.
@@ -1850,6 +2027,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
 
   await chart.initializing;
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
+  try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -1989,6 +2167,9 @@ function setupSlidesController(builtScenes, data) {
     const next = slides[idx];
 
     if (prev.el !== next.el) {
+      // A chart left behind must not keep the arrow keys.
+      if (prev.el.contains(document.activeElement)) document.activeElement.blur();
+      hideTip();
       prev.el.classList.remove("is-current");
       prev.el.setAttribute("aria-hidden", "true");
       next.el.classList.add("is-current");
@@ -2629,7 +2810,14 @@ if (document.readyState === "complete") {
     mount.setAttribute("aria-roledescription", "chart");
     mount.setAttribute("aria-describedby", hintId());
     mount.setAttribute("data-explore", scene.id);
+    let pressed = false;
+    mount.addEventListener("pointerdown", () => {
+      pressed = true;
+      setTimeout(() => { pressed = false; }, 0);
+    });
     mount.addEventListener("focus", () => {
+      st.byKey = !pressed;
+      if (pressed && document.body.classList.contains("story-mode--slides")) return;
       liveRegion().classList.add("is-visible");
       say(summaryText(scene, rows, roles, groups));
     });
@@ -2640,6 +2828,9 @@ if (document.readyState === "complete") {
 
   function onKey(e, mount, st) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a deck a click on a chart turns the page; it also focuses the chart,
+    // which must not take the arrow keys from the deck for that.
+    if (!st.byKey && document.body.classList.contains("story-mode--slides")) return;
     const g = st.groups[st.g];
     const last = g.idx.length - 1;
     let handled = true;

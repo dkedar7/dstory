@@ -535,6 +535,27 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
+/* Tooltips (STORY.tooltip): the value of the mark under the pointer. */
+.story-tip {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg-elev, var(--bg)); color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font: 500 13px/1.45 var(--font-mono);
+  white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.story-tip__mark {
+  position: fixed; left: -6px; top: -6px; z-index: 59;
+  box-sizing: border-box; width: 12px; height: 12px;
+  border: 2px solid var(--ink); border-radius: 50%;
+  pointer-events: none;
+}
+.story-tip[hidden], .story-tip__mark[hidden] { display: none; }
+@media print { .story-tip, .story-tip__mark { display: none; } }
+
 /* Source line under each scene with data. Small text is set in --ink-soft:
    --ink-faint is for rules and marks, and is under 4.5:1 on the page
    background in most themes (WCAG 1.4.3). The same holds for the byline,
@@ -811,7 +832,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Cookbook: range-dots", "subtitle": "", "deck": "", "author": "", "published": "", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative data, made up for this demo"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [], "scenes": [{"id": "scene-range-dots", "kind": "simple", "headline": "Everyone gained — nobody gained alike", "commentary": "Thirty years of progress, sorted by how far each moved.", "source_line": "Source: synthetic demo data.", "dataset": "range-dots", "alt": "Dumbbell chart: life expectancy 1990 to 2020 in seven countries; Turkey rose from 64.3 to 77.5 years, the United States from 75.2 to 78.9.", "width": "default", "chrome": true, "config": {"start_label": "1990", "end_label": "2020", "highlight": ["South Korea"], "format": ".1f"}}], "datasets": {"range-dots": [{"label": "South Korea", "start": 71.4, "end": 83.2}, {"label": "Turkey", "start": 64.3, "end": 77.5}, {"label": "Brazil", "start": 66.3, "end": 75.7}, {"label": "Poland", "start": 70.9, "end": 77.9}, {"label": "United States", "start": 75.2, "end": 78.9}, {"label": "Japan", "start": 78.8, "end": 84.7}, {"label": "Germany", "start": 75.2, "end": 81.1}]}, "extra_css": ".hero{min-height:0;padding:2.5rem 1.5rem 0}.hero__scrollcue{display:none}.hero__headline{font-size:var(--step-2);margin:0}.story{padding-top:2rem}"};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Cookbook: range-dots", "subtitle": "", "deck": "", "author": "", "published": "", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative data, made up for this demo"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [], "scenes": [{"id": "scene-range-dots", "kind": "simple", "headline": "Everyone gained — nobody gained alike", "commentary": "Thirty years of progress, sorted by how far each moved.", "source_line": "Source: synthetic demo data.", "dataset": "range-dots", "alt": "Dumbbell chart: life expectancy 1990 to 2020 in seven countries; Turkey rose from 64.3 to 77.5 years, the United States from 75.2 to 78.9.", "width": "default", "chrome": true, "tooltip": true, "config": {"start_label": "1990", "end_label": "2020", "highlight": ["South Korea"], "format": ".1f"}}], "datasets": {"range-dots": [{"label": "South Korea", "start": 71.4, "end": 83.2}, {"label": "Turkey", "start": 64.3, "end": 77.5}, {"label": "Brazil", "start": 66.3, "end": 75.7}, {"label": "Poland", "start": 70.9, "end": 77.9}, {"label": "United States", "start": 75.2, "end": 78.9}, {"label": "Japan", "start": 78.8, "end": 84.7}, {"label": "Germany", "start": 75.2, "end": 81.1}]}, "extra_css": ".hero{min-height:0;padding:2.5rem 1.5rem 0}.hero__scrollcue{display:none}.hero__headline{font-size:var(--step-2);margin:0}.story{padding-top:2rem}"};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1077,6 +1098,158 @@ function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
 
+// ---------- tooltips (#80) ----------
+// STORY.tooltip(g, marks, { along }) names the mark under the pointer, where
+// `marks` are [{ x, y, w, h, text }] in the coordinates of the SVG group `g`
+// (w and h are for bars; a mark may have `boxes`, a list of such places).
+// along: "x" takes the nearest mark by x wherever the pointer is in the
+// chart, as on a line; "y" the nearest row; without it, the nearest mark
+// within reach. STORY.tooltip(selection, d => "text") does the same for the
+// elements of a D3 selection, for a scene script of your own.
+// A mouse or pen hovers; a tap shows a mark in a scroll story (in a deck a tap
+// turns the page). By keyboard, the chart explorer reads the same values out.
+// "tooltip": false on a scene turns it off. The text is set as text, never as
+// HTML.
+const TIP = { mounts: new WeakMap(), box: null, dot: null, owner: null };
+const TIP_REACH = 32;     // px
+
+function tipParts() {
+  if (TIP.box) return;
+  TIP.box = el("div", { class: "story-tip", "aria-hidden": "true", hidden: "" });
+  TIP.dot = el("div", { class: "story-tip__mark", "aria-hidden": "true", hidden: "" });
+  document.body.append(TIP.dot, TIP.box);
+  window.addEventListener("scroll", hideTip, { passive: true });
+  window.addEventListener("resize", hideTip);
+}
+
+function hideTip() {
+  if (TIP.box) TIP.box.hidden = TIP.dot.hidden = true;
+  TIP.owner = null;
+}
+
+// Where a mark is on the screen: [{ left, top, right, bottom }].
+function tipPlaces(set, mark) {
+  if (mark.node) {
+    const r = mark.node.getBoundingClientRect();
+    return r.width || r.height ? [r] : [];
+  }
+  const m = set.node.getScreenCTM?.();
+  if (!m) return [];
+  return (mark.boxes || [mark]).map(b => {
+    const left = m.a * b.x + m.e, top = m.d * b.y + m.f;
+    return { left, top, right: left + m.a * (b.w || 0), bottom: top + m.d * (b.h || 0) };
+  });
+}
+
+function showTip(state, hit) {
+  tipParts();
+  const { place, mark } = hit, edge = 8;
+  const text = typeof mark.text === "function" ? mark.text() : mark.text;
+  TIP.owner = state;
+  TIP.box.textContent = text;
+  TIP.box.hidden = false;
+  const cx = (place.left + place.right) / 2;
+  const small = place.right - place.left < 2 && place.bottom - place.top < 2;
+  TIP.dot.hidden = !small;
+  TIP.dot.style.transform = `translate(${cx}px, ${place.top}px)`;
+  const r = TIP.box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+  const left = Math.max(edge, Math.min(wide - r.width - edge, cx - r.width / 2));
+  const above = place.top - r.height - 12;
+  const top = above >= edge ? above
+    : Math.min(window.innerHeight - r.height - edge, place.bottom + 12);
+  TIP.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+
+// The mark nearest the pointer, or null.
+function nearestMark(state, px, py) {
+  let best = null;
+  for (const set of state.sets) {
+    if (!set.node?.isConnected && !set.marks[0]?.node?.isConnected) continue;
+    for (const mark of set.marks) {
+      for (const place of tipPlaces(set, mark)) {
+        const dx = Math.max(place.left - px, 0, px - place.right);
+        const dy = Math.max(place.top - py, 0, py - place.bottom);
+        const far = Math.hypot(dx, dy);
+        if (!set.along && far > TIP_REACH) continue;
+        const key = set.along === "x" ? [dx, dy] : set.along === "y" ? [dy, dx] : [far, 0];
+        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1]))
+          best = { key, mark, place };
+      }
+    }
+  }
+  return best;
+}
+
+function tooltip(target, marks, opts = {}) {
+  const nodes = typeof target?.nodes === "function" ? target.nodes()
+    : target instanceof Element ? [target] : [...(target || [])];
+  const first = nodes.find(Boolean);
+  const mount = first?.closest?.("[data-mount]");
+  if (!mount || mount.dataset.tooltip === "off") return;
+  const set = typeof marks === "function"
+    ? { node: null, along: opts.along, marks: nodes.map((node, i) => (
+      { node, text: () => marks.call(node, node.__data__, i) })) }
+    : { node: first, along: opts.along, marks };
+  if (!set.marks.length) return;
+  let state = TIP.mounts.get(mount);
+  if (state) { state.sets.push(set); return; }
+  state = { sets: [set] };
+  TIP.mounts.set(mount, state);
+
+  const point = (e) => {
+    const hit = nearestMark(state, e.clientX, e.clientY);
+    if (hit) showTip(state, hit); else if (TIP.owner === state) hideTip();
+  };
+  let frame = 0;
+  mount.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;      // a finger that moves is scrolling
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => point(e));
+  });
+  mount.addEventListener("pointerleave", (e) => {
+    cancelAnimationFrame(frame);
+    if (e.pointerType !== "touch" && TIP.owner === state) hideTip();
+  });
+  mount.addEventListener("click", (e) => {      // a tap, never a scroll
+    if (e.pointerType === "touch" && !document.body.classList.contains("story-mode--slides")) point(e);
+  });
+  document.addEventListener("click", (e) => {
+    if (TIP.owner === state && !mount.contains(e.target)) hideTip();
+  });
+}
+
+// A Vizzu chart is a canvas: it says itself which marker the pointer is over.
+function vizzuTips(chart, mount) {
+  if (mount.dataset.tooltip === "off") return;
+  let mouse = false, x = 0, y = 0;
+  const seen = (e) => { mouse = e.pointerType !== "touch"; x = e.clientX; y = e.clientY; };
+  mount.addEventListener("pointermove", seen, { capture: true, passive: true });
+  mount.addEventListener("pointerleave", () => { mouse = false; if (TIP.owner === chart) hideTip(); });
+  const num = (v) => v.toLocaleString("en-US",
+    Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
+  chart.on("pointermove", (e) => {
+    const t = e.target?.tagName === "plot-marker-label" ? e.target.parent : e.target;
+    if (!mouse || t?.tagName !== "plot-marker") { if (TIP.owner === chart) hideTip(); return; }
+    const names = Object.values(t.categories || {}).join(", ");
+    const values = Object.entries(t.values || {}).filter(([, v]) => typeof v === "number")
+      .map(([k, v]) => /^(value|y|amount)$/i.test(k) ? num(v) : `${k}: ${num(v)}`);
+    if (!values.length) return;
+    const one = values.length === 1 && !values[0].includes(": ") && names;
+    showTip(chart, { mark: { text: one ? `${names}: ${values[0]}` : [names, ...values].filter(Boolean).join("\n") },
+      place: { left: x - 2, right: x + 2, top: y - 4, bottom: y + 4 } });
+  });
+}
+
+// How to write these dates: "2024", "Mar 2024", "Mar 5, 2024" or with the time,
+// whichever tells them apart.
+function dateText(dates) {
+  const every = f => dates.every(d => f(d));
+  const midnight = every(d => +d % 864e5 === 0);
+  const first = midnight && every(d => d.getUTCDate() === 1);
+  return d3.utcFormat(first && every(d => d.getUTCMonth() === 0) ? "%Y"
+    : first ? "%b %Y" : midnight ? "%b %-d, %Y" : "%b %-d, %Y, %H:%M");
+}
+
 // ---------- figure scenes (#77) ----------
 // scene.figure names a picture of the author's own: a matplotlib figure saved
 // as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
@@ -1135,7 +1308,7 @@ function mountFigure(mount, scene) {
   }
   return null;
 }
-window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null, tooltip, dateText };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1243,6 +1416,10 @@ function buildScene(scene) {
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
     node.classList.add("scene--w-" + scene.width);
+  }
+  if (scene.tooltip === false) {
+    const mount = node.matches("[data-mount]") ? node : node.querySelector("[data-mount]");
+    if (mount) mount.dataset.tooltip = "off";
   }
   // Text alternative for the chart (scene.alt) → expose the mount to
   // screen readers. Without it the chart is a silent <div> of SVG paths.
@@ -1849,6 +2026,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
 
   await chart.initializing;
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
+  try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -1988,6 +2166,9 @@ function setupSlidesController(builtScenes, data) {
     const next = slides[idx];
 
     if (prev.el !== next.el) {
+      // A chart left behind must not keep the arrow keys.
+      if (prev.el.contains(document.activeElement)) document.activeElement.blur();
+      hideTip();
       prev.el.classList.remove("is-current");
       prev.el.setAttribute("aria-hidden", "true");
       next.el.classList.add("is-current");
@@ -2329,6 +2510,10 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
     .transition().delay((_, i) => REDUCE ? 0 : i * 60 + 650).duration(250)
     .attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map((d, i) => ({ x: Math.min(x(d.start), x(d.end)), y: y(d, i),
+    w: Math.abs(x(d.end) - x(d.start)) || 1, h: 2, text: `${d.label}\n${cfg.start_label || "before"}: ${fmt(d.start)}\n` +
+      `${cfg.end_label || "after"}: ${fmt(d.end)}` })), { along: "y" });
   return null;
 });
 
@@ -2806,7 +2991,14 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
     mount.setAttribute("aria-roledescription", "chart");
     mount.setAttribute("aria-describedby", hintId());
     mount.setAttribute("data-explore", scene.id);
+    let pressed = false;
+    mount.addEventListener("pointerdown", () => {
+      pressed = true;
+      setTimeout(() => { pressed = false; }, 0);
+    });
     mount.addEventListener("focus", () => {
+      st.byKey = !pressed;
+      if (pressed && document.body.classList.contains("story-mode--slides")) return;
       liveRegion().classList.add("is-visible");
       say(summaryText(scene, rows, roles, groups));
     });
@@ -2817,6 +3009,9 @@ STORY.register("scene-range-dots", function draw(mount, data, scene) {
 
   function onKey(e, mount, st) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a deck a click on a chart turns the page; it also focuses the chart,
+    // which must not take the arrow keys from the deck for that.
+    if (!st.byKey && document.body.classList.contains("story-mode--slides")) return;
     const g = st.groups[st.g];
     const last = g.idx.length - 1;
     let handled = true;

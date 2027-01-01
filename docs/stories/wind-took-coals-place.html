@@ -559,6 +559,27 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
+/* Tooltips (STORY.tooltip): the value of the mark under the pointer. */
+.story-tip {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg-elev, var(--bg)); color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font: 500 13px/1.45 var(--font-mono);
+  white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.story-tip__mark {
+  position: fixed; left: -6px; top: -6px; z-index: 59;
+  box-sizing: border-box; width: 12px; height: 12px;
+  border: 2px solid var(--ink); border-radius: 50%;
+  pointer-events: none;
+}
+.story-tip[hidden], .story-tip__mark[hidden] { display: none; }
+@media print { .story-tip, .story-tip__mark { display: none; } }
+
 /* Source line under each scene with data. Small text is set in --ink-soft:
    --ink-faint is for rules and marks, and is under 4.5:1 on the page
    background in most themes (WCAG 1.4.3). The same holds for the byline,
@@ -835,7 +856,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Wind took coal's place in Britain's electricity", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and the Energy Institute"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total terawatt hours fell 22.5% between 2000 and 2025", "value": -22.5139, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "before": {"sum": "terawatt_hours", "where": {"year": "2000"}}}}, {"id": "c-trend-peak", "text": "It peaked in 2005, then fell 27% by 2025.", "value": -26.6198, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "before": {"sum": "terawatt_hours", "where": {"year": "2005"}}}}, {"id": "c-opener-lead", "text": "In 2025, Gas made up 31% of the total", "value": 0.311088, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "terawatt_hours", "where": {"year": "2025", "source": "Gas"}}, "whole": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "rank": {"by": "source", "is": 1}}}, {"id": "c-opener-next", "text": "Wind was next, at 29%.", "value": 0.293634, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "terawatt_hours", "where": {"year": "2025", "source": "Wind"}}, "whole": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "rank": {"by": "source", "is": 2}}}, {"id": "c-shift", "text": "Wind rose 95-fold between 2000 and 2025", "value": 9433.3333, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"source": "Wind"}}, "before": {"sum": "start", "where": {"source": "Wind"}}}}], "scenes": [{"id": "scene-opener", "kind": "vizzu", "headline": "", "commentary": "", "source_line": "Source: Our World in Data, from Ember and the Energy Institute.", "dataset": "opener", "alt": "Animated chart of total terawatt hours by year, 2000 to 2025, as bars stacked by source (from 377 to 292), which then split into one line per source; in 2025 Gas is the largest part.", "width": "default", "chrome": true, "series": [{"name": "year", "type": "dimension"}, {"name": "source", "type": "dimension"}, {"name": "terawatt_hours", "type": "measure"}], "frames": [{"headline": "Total terawatt hours fell 22.5% between 2000 and 2025", "commentary": "It peaked in 2005, then fell 27% by 2025.", "config": {"channels": {"x": "year", "y": {"set": ["source", "terawatt_hours"], "title": "terawatt hours"}, "color": "source", "label": null}, "geometry": "rectangle"}}, {"headline": "In 2025, Gas made up 31% of the total", "commentary": "Wind was next, at 29%.", "config": {"channels": {"x": "year", "y": {"set": "terawatt_hours", "title": "terawatt hours"}, "color": "source", "label": null}, "geometry": "line"}}]}, {"id": "scene-shift", "kind": "simple", "headline": "Wind rose 95-fold between 2000 and 2025", "commentary": "Solar started from zero in 2000.", "source_line": "Source: Our World in Data, from Ember and the Energy Institute.", "dataset": "shift", "alt": "Slope chart of terawatt hours by source, 2000 versus 2025: Wind goes from 0.90 to 85.8; Solar goes from 0 to 19.3.", "width": "default", "chrome": true, "config": {"label": "source", "start": "start", "end": "end", "start_label": "2000", "end_label": "2025", "highlight": ["Wind", "Solar"], "format": ",.0f"}}], "datasets": {"opener": [{"year": "2000", "source": "Bioenergy", "terawatt_hours": 3.9}, {"year": "2000", "source": "Coal", "terawatt_hours": 120}, {"year": "2000", "source": "Gas", "terawatt_hours": 148.1}, {"year": "2000", "source": "Nuclear", "terawatt_hours": 85.1}, {"year": "2000", "source": "Other", "terawatt_hours": 19.1}, {"year": "2000", "source": "Solar", "terawatt_hours": 0}, {"year": "2000", "source": "Wind", "terawatt_hours": 0.9}, {"year": "2005", "source": "Bioenergy", "terawatt_hours": 9.1}, {"year": "2005", "source": "Coal", "terawatt_hours": 134.6}, {"year": "2005", "source": "Gas", "terawatt_hours": 152.6}, {"year": "2005", "source": "Nuclear", "terawatt_hours": 81.6}, {"year": "2005", "source": "Other", "terawatt_hours": 17.4}, {"year": "2005", "source": "Solar", "terawatt_hours": 0}, {"year": "2005", "source": "Wind", "terawatt_hours": 2.9}, {"year": "2010", "source": "Bioenergy", "terawatt_hours": 12.3}, {"year": "2010", "source": "Coal", "terawatt_hours": 107.6}, {"year": "2010", "source": "Gas", "terawatt_hours": 175.7}, {"year": "2010", "source": "Nuclear", "terawatt_hours": 62.1}, {"year": "2010", "source": "Other", "terawatt_hours": 14.1}, {"year": "2010", "source": "Solar", "terawatt_hours": 0}, {"year": "2010", "source": "Wind", "terawatt_hours": 10.3}, {"year": "2015", "source": "Bioenergy", "terawatt_hours": 29.3}, {"year": "2015", "source": "Coal", "terawatt_hours": 75.9}, {"year": "2015", "source": "Gas", "terawatt_hours": 99.9}, {"year": "2015", "source": "Nuclear", "terawatt_hours": 70.3}, {"year": "2015", "source": "Other", "terawatt_hours": 15.7}, {"year": "2015", "source": "Solar", "terawatt_hours": 7.5}, {"year": "2015", "source": "Wind", "terawatt_hours": 40.3}, {"year": "2020", "source": "Bioenergy", "terawatt_hours": 38.6}, {"year": "2020", "source": "Coal", "terawatt_hours": 5.7}, {"year": "2020", "source": "Gas", "terawatt_hours": 111.9}, {"year": "2020", "source": "Nuclear", "terawatt_hours": 50.2}, {"year": "2020", "source": "Other", "terawatt_hours": 15.7}, {"year": "2020", "source": "Solar", "terawatt_hours": 12.6}, {"year": "2020", "source": "Wind", "terawatt_hours": 75.6}, {"year": "2025", "source": "Bioenergy", "terawatt_hours": 41.2}, {"year": "2025", "source": "Coal", "terawatt_hours": 0.3}, {"year": "2025", "source": "Gas", "terawatt_hours": 90.9}, {"year": "2025", "source": "Nuclear", "terawatt_hours": 36.4}, {"year": "2025", "source": "Other", "terawatt_hours": 18.3}, {"year": "2025", "source": "Solar", "terawatt_hours": 19.3}, {"year": "2025", "source": "Wind", "terawatt_hours": 85.8}], "shift": [{"source": "Bioenergy", "start": 3.9, "end": 41.2}, {"source": "Coal", "start": 120, "end": 0.3}, {"source": "Gas", "start": 148.1, "end": 90.9}, {"source": "Nuclear", "start": 85.1, "end": 36.4}, {"source": "Other", "start": 19.1, "end": 18.3}, {"source": "Solar", "start": 0, "end": 19.3}, {"source": "Wind", "start": 0.9, "end": 85.8}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Wind took coal's place in Britain's electricity", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "editorial-noir", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Our World in Data, from Ember and the Energy Institute"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total terawatt hours fell 22.5% between 2000 and 2025", "value": -22.5139, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "before": {"sum": "terawatt_hours", "where": {"year": "2000"}}}}, {"id": "c-trend-peak", "text": "It peaked in 2005, then fell 27% by 2025.", "value": -26.6198, "unit": "pct", "scene": "scene-opener", "from": {"op": "pct", "after": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "before": {"sum": "terawatt_hours", "where": {"year": "2005"}}}}, {"id": "c-opener-lead", "text": "In 2025, Gas made up 31% of the total", "value": 0.311088, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "terawatt_hours", "where": {"year": "2025", "source": "Gas"}}, "whole": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "rank": {"by": "source", "is": 1}}}, {"id": "c-opener-next", "text": "Wind was next, at 29%.", "value": 0.293634, "scene": "scene-opener", "from": {"op": "share", "part": {"sum": "terawatt_hours", "where": {"year": "2025", "source": "Wind"}}, "whole": {"sum": "terawatt_hours", "where": {"year": "2025"}}, "rank": {"by": "source", "is": 2}}}, {"id": "c-shift", "text": "Wind rose 95-fold between 2000 and 2025", "value": 9433.3333, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"source": "Wind"}}, "before": {"sum": "start", "where": {"source": "Wind"}}}}], "scenes": [{"id": "scene-opener", "kind": "vizzu", "headline": "", "commentary": "", "source_line": "Source: Our World in Data, from Ember and the Energy Institute.", "dataset": "opener", "alt": "Animated chart of total terawatt hours by year, 2000 to 2025, as bars stacked by source (from 377 to 292), which then split into one line per source; in 2025 Gas is the largest part.", "width": "default", "chrome": true, "tooltip": true, "series": [{"name": "year", "type": "dimension"}, {"name": "source", "type": "dimension"}, {"name": "terawatt_hours", "type": "measure"}], "frames": [{"headline": "Total terawatt hours fell 22.5% between 2000 and 2025", "commentary": "It peaked in 2005, then fell 27% by 2025.", "config": {"channels": {"x": "year", "y": {"set": ["source", "terawatt_hours"], "title": "terawatt hours"}, "color": "source", "label": null}, "geometry": "rectangle"}}, {"headline": "In 2025, Gas made up 31% of the total", "commentary": "Wind was next, at 29%.", "config": {"channels": {"x": "year", "y": {"set": "terawatt_hours", "title": "terawatt hours"}, "color": "source", "label": null}, "geometry": "line"}}]}, {"id": "scene-shift", "kind": "simple", "headline": "Wind rose 95-fold between 2000 and 2025", "commentary": "Solar started from zero in 2000.", "source_line": "Source: Our World in Data, from Ember and the Energy Institute.", "dataset": "shift", "alt": "Slope chart of terawatt hours by source, 2000 versus 2025: Wind goes from 0.90 to 85.8; Solar goes from 0 to 19.3.", "width": "default", "chrome": true, "tooltip": true, "config": {"label": "source", "start": "start", "end": "end", "start_label": "2000", "end_label": "2025", "highlight": ["Wind", "Solar"], "format": ",.0f"}}], "datasets": {"opener": [{"year": "2000", "source": "Bioenergy", "terawatt_hours": 3.9}, {"year": "2000", "source": "Coal", "terawatt_hours": 120}, {"year": "2000", "source": "Gas", "terawatt_hours": 148.1}, {"year": "2000", "source": "Nuclear", "terawatt_hours": 85.1}, {"year": "2000", "source": "Other", "terawatt_hours": 19.1}, {"year": "2000", "source": "Solar", "terawatt_hours": 0}, {"year": "2000", "source": "Wind", "terawatt_hours": 0.9}, {"year": "2005", "source": "Bioenergy", "terawatt_hours": 9.1}, {"year": "2005", "source": "Coal", "terawatt_hours": 134.6}, {"year": "2005", "source": "Gas", "terawatt_hours": 152.6}, {"year": "2005", "source": "Nuclear", "terawatt_hours": 81.6}, {"year": "2005", "source": "Other", "terawatt_hours": 17.4}, {"year": "2005", "source": "Solar", "terawatt_hours": 0}, {"year": "2005", "source": "Wind", "terawatt_hours": 2.9}, {"year": "2010", "source": "Bioenergy", "terawatt_hours": 12.3}, {"year": "2010", "source": "Coal", "terawatt_hours": 107.6}, {"year": "2010", "source": "Gas", "terawatt_hours": 175.7}, {"year": "2010", "source": "Nuclear", "terawatt_hours": 62.1}, {"year": "2010", "source": "Other", "terawatt_hours": 14.1}, {"year": "2010", "source": "Solar", "terawatt_hours": 0}, {"year": "2010", "source": "Wind", "terawatt_hours": 10.3}, {"year": "2015", "source": "Bioenergy", "terawatt_hours": 29.3}, {"year": "2015", "source": "Coal", "terawatt_hours": 75.9}, {"year": "2015", "source": "Gas", "terawatt_hours": 99.9}, {"year": "2015", "source": "Nuclear", "terawatt_hours": 70.3}, {"year": "2015", "source": "Other", "terawatt_hours": 15.7}, {"year": "2015", "source": "Solar", "terawatt_hours": 7.5}, {"year": "2015", "source": "Wind", "terawatt_hours": 40.3}, {"year": "2020", "source": "Bioenergy", "terawatt_hours": 38.6}, {"year": "2020", "source": "Coal", "terawatt_hours": 5.7}, {"year": "2020", "source": "Gas", "terawatt_hours": 111.9}, {"year": "2020", "source": "Nuclear", "terawatt_hours": 50.2}, {"year": "2020", "source": "Other", "terawatt_hours": 15.7}, {"year": "2020", "source": "Solar", "terawatt_hours": 12.6}, {"year": "2020", "source": "Wind", "terawatt_hours": 75.6}, {"year": "2025", "source": "Bioenergy", "terawatt_hours": 41.2}, {"year": "2025", "source": "Coal", "terawatt_hours": 0.3}, {"year": "2025", "source": "Gas", "terawatt_hours": 90.9}, {"year": "2025", "source": "Nuclear", "terawatt_hours": 36.4}, {"year": "2025", "source": "Other", "terawatt_hours": 18.3}, {"year": "2025", "source": "Solar", "terawatt_hours": 19.3}, {"year": "2025", "source": "Wind", "terawatt_hours": 85.8}], "shift": [{"source": "Bioenergy", "start": 3.9, "end": 41.2}, {"source": "Coal", "start": 120, "end": 0.3}, {"source": "Gas", "start": 148.1, "end": 90.9}, {"source": "Nuclear", "start": 85.1, "end": 36.4}, {"source": "Other", "start": 19.1, "end": 18.3}, {"source": "Solar", "start": 0, "end": 19.3}, {"source": "Wind", "start": 0.9, "end": 85.8}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1785,6 +1806,158 @@ function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
 
+// ---------- tooltips (#80) ----------
+// STORY.tooltip(g, marks, { along }) names the mark under the pointer, where
+// `marks` are [{ x, y, w, h, text }] in the coordinates of the SVG group `g`
+// (w and h are for bars; a mark may have `boxes`, a list of such places).
+// along: "x" takes the nearest mark by x wherever the pointer is in the
+// chart, as on a line; "y" the nearest row; without it, the nearest mark
+// within reach. STORY.tooltip(selection, d => "text") does the same for the
+// elements of a D3 selection, for a scene script of your own.
+// A mouse or pen hovers; a tap shows a mark in a scroll story (in a deck a tap
+// turns the page). By keyboard, the chart explorer reads the same values out.
+// "tooltip": false on a scene turns it off. The text is set as text, never as
+// HTML.
+const TIP = { mounts: new WeakMap(), box: null, dot: null, owner: null };
+const TIP_REACH = 32;     // px
+
+function tipParts() {
+  if (TIP.box) return;
+  TIP.box = el("div", { class: "story-tip", "aria-hidden": "true", hidden: "" });
+  TIP.dot = el("div", { class: "story-tip__mark", "aria-hidden": "true", hidden: "" });
+  document.body.append(TIP.dot, TIP.box);
+  window.addEventListener("scroll", hideTip, { passive: true });
+  window.addEventListener("resize", hideTip);
+}
+
+function hideTip() {
+  if (TIP.box) TIP.box.hidden = TIP.dot.hidden = true;
+  TIP.owner = null;
+}
+
+// Where a mark is on the screen: [{ left, top, right, bottom }].
+function tipPlaces(set, mark) {
+  if (mark.node) {
+    const r = mark.node.getBoundingClientRect();
+    return r.width || r.height ? [r] : [];
+  }
+  const m = set.node.getScreenCTM?.();
+  if (!m) return [];
+  return (mark.boxes || [mark]).map(b => {
+    const left = m.a * b.x + m.e, top = m.d * b.y + m.f;
+    return { left, top, right: left + m.a * (b.w || 0), bottom: top + m.d * (b.h || 0) };
+  });
+}
+
+function showTip(state, hit) {
+  tipParts();
+  const { place, mark } = hit, edge = 8;
+  const text = typeof mark.text === "function" ? mark.text() : mark.text;
+  TIP.owner = state;
+  TIP.box.textContent = text;
+  TIP.box.hidden = false;
+  const cx = (place.left + place.right) / 2;
+  const small = place.right - place.left < 2 && place.bottom - place.top < 2;
+  TIP.dot.hidden = !small;
+  TIP.dot.style.transform = `translate(${cx}px, ${place.top}px)`;
+  const r = TIP.box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+  const left = Math.max(edge, Math.min(wide - r.width - edge, cx - r.width / 2));
+  const above = place.top - r.height - 12;
+  const top = above >= edge ? above
+    : Math.min(window.innerHeight - r.height - edge, place.bottom + 12);
+  TIP.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+
+// The mark nearest the pointer, or null.
+function nearestMark(state, px, py) {
+  let best = null;
+  for (const set of state.sets) {
+    if (!set.node?.isConnected && !set.marks[0]?.node?.isConnected) continue;
+    for (const mark of set.marks) {
+      for (const place of tipPlaces(set, mark)) {
+        const dx = Math.max(place.left - px, 0, px - place.right);
+        const dy = Math.max(place.top - py, 0, py - place.bottom);
+        const far = Math.hypot(dx, dy);
+        if (!set.along && far > TIP_REACH) continue;
+        const key = set.along === "x" ? [dx, dy] : set.along === "y" ? [dy, dx] : [far, 0];
+        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1]))
+          best = { key, mark, place };
+      }
+    }
+  }
+  return best;
+}
+
+function tooltip(target, marks, opts = {}) {
+  const nodes = typeof target?.nodes === "function" ? target.nodes()
+    : target instanceof Element ? [target] : [...(target || [])];
+  const first = nodes.find(Boolean);
+  const mount = first?.closest?.("[data-mount]");
+  if (!mount || mount.dataset.tooltip === "off") return;
+  const set = typeof marks === "function"
+    ? { node: null, along: opts.along, marks: nodes.map((node, i) => (
+      { node, text: () => marks.call(node, node.__data__, i) })) }
+    : { node: first, along: opts.along, marks };
+  if (!set.marks.length) return;
+  let state = TIP.mounts.get(mount);
+  if (state) { state.sets.push(set); return; }
+  state = { sets: [set] };
+  TIP.mounts.set(mount, state);
+
+  const point = (e) => {
+    const hit = nearestMark(state, e.clientX, e.clientY);
+    if (hit) showTip(state, hit); else if (TIP.owner === state) hideTip();
+  };
+  let frame = 0;
+  mount.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;      // a finger that moves is scrolling
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => point(e));
+  });
+  mount.addEventListener("pointerleave", (e) => {
+    cancelAnimationFrame(frame);
+    if (e.pointerType !== "touch" && TIP.owner === state) hideTip();
+  });
+  mount.addEventListener("click", (e) => {      // a tap, never a scroll
+    if (e.pointerType === "touch" && !document.body.classList.contains("story-mode--slides")) point(e);
+  });
+  document.addEventListener("click", (e) => {
+    if (TIP.owner === state && !mount.contains(e.target)) hideTip();
+  });
+}
+
+// A Vizzu chart is a canvas: it says itself which marker the pointer is over.
+function vizzuTips(chart, mount) {
+  if (mount.dataset.tooltip === "off") return;
+  let mouse = false, x = 0, y = 0;
+  const seen = (e) => { mouse = e.pointerType !== "touch"; x = e.clientX; y = e.clientY; };
+  mount.addEventListener("pointermove", seen, { capture: true, passive: true });
+  mount.addEventListener("pointerleave", () => { mouse = false; if (TIP.owner === chart) hideTip(); });
+  const num = (v) => v.toLocaleString("en-US",
+    Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
+  chart.on("pointermove", (e) => {
+    const t = e.target?.tagName === "plot-marker-label" ? e.target.parent : e.target;
+    if (!mouse || t?.tagName !== "plot-marker") { if (TIP.owner === chart) hideTip(); return; }
+    const names = Object.values(t.categories || {}).join(", ");
+    const values = Object.entries(t.values || {}).filter(([, v]) => typeof v === "number")
+      .map(([k, v]) => /^(value|y|amount)$/i.test(k) ? num(v) : `${k}: ${num(v)}`);
+    if (!values.length) return;
+    const one = values.length === 1 && !values[0].includes(": ") && names;
+    showTip(chart, { mark: { text: one ? `${names}: ${values[0]}` : [names, ...values].filter(Boolean).join("\n") },
+      place: { left: x - 2, right: x + 2, top: y - 4, bottom: y + 4 } });
+  });
+}
+
+// How to write these dates: "2024", "Mar 2024", "Mar 5, 2024" or with the time,
+// whichever tells them apart.
+function dateText(dates) {
+  const every = f => dates.every(d => f(d));
+  const midnight = every(d => +d % 864e5 === 0);
+  const first = midnight && every(d => d.getUTCDate() === 1);
+  return d3.utcFormat(first && every(d => d.getUTCMonth() === 0) ? "%Y"
+    : first ? "%b %Y" : midnight ? "%b %-d, %Y" : "%b %-d, %Y, %H:%M");
+}
+
 // ---------- figure scenes (#77) ----------
 // scene.figure names a picture of the author's own: a matplotlib figure saved
 // as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
@@ -1843,7 +2016,7 @@ function mountFigure(mount, scene) {
   }
   return null;
 }
-window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null, tooltip, dateText };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1951,6 +2124,10 @@ function buildScene(scene) {
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
     node.classList.add("scene--w-" + scene.width);
+  }
+  if (scene.tooltip === false) {
+    const mount = node.matches("[data-mount]") ? node : node.querySelector("[data-mount]");
+    if (mount) mount.dataset.tooltip = "off";
   }
   // Text alternative for the chart (scene.alt) → expose the mount to
   // screen readers. Without it the chart is a silent <div> of SVG paths.
@@ -2557,6 +2734,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
 
   await chart.initializing;
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
+  try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -2696,6 +2874,9 @@ function setupSlidesController(builtScenes, data) {
     const next = slides[idx];
 
     if (prev.el !== next.el) {
+      // A chart left behind must not keep the arrow keys.
+      if (prev.el.contains(document.activeElement)) document.activeElement.blur();
+      hideTip();
       prev.el.classList.remove("is-current");
       prev.el.setAttribute("aria-hidden", "true");
       next.el.classList.add("is-current");
@@ -3073,6 +3254,10 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
     .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
     .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.flatMap(d => [[0, d.start], [w, d.end]].map(([px, v]) => ({
+    x: px, y: y(v), text: `${d.label}\n${cfg.start_label || "Before"}: ${fmt(d.start)}\n` +
+      `${cfg.end_label || "After"}: ${fmt(d.end)}` }))));
   return null;
 });
 
@@ -3550,7 +3735,14 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
     mount.setAttribute("aria-roledescription", "chart");
     mount.setAttribute("aria-describedby", hintId());
     mount.setAttribute("data-explore", scene.id);
+    let pressed = false;
+    mount.addEventListener("pointerdown", () => {
+      pressed = true;
+      setTimeout(() => { pressed = false; }, 0);
+    });
     mount.addEventListener("focus", () => {
+      st.byKey = !pressed;
+      if (pressed && document.body.classList.contains("story-mode--slides")) return;
       liveRegion().classList.add("is-visible");
       say(summaryText(scene, rows, roles, groups));
     });
@@ -3561,6 +3753,9 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
 
   function onKey(e, mount, st) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a deck a click on a chart turns the page; it also focuses the chart,
+    // which must not take the arrow keys from the deck for that.
+    if (!st.byKey && document.body.classList.contains("story-mode--slides")) return;
     const g = st.groups[st.g];
     const last = g.idx.length - 1;
     let handled = true;

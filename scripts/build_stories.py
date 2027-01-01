@@ -7,7 +7,7 @@ browser, and writes a page that shows each story live next to its command,
 its data, how long it took, how big it is, and its vet report.
 
 Nothing is edited by hand between the command and the page. The data comes
-from scripts/fetch_story_data.py (Our World in Data, Wikipedia).
+from scripts/fetch_story_data.py (Our World in Data, Wikipedia, the City of Seattle).
 
 Usage:
   uv run --extra prep python scripts/build_stories.py             # rebuild docs/stories/
@@ -82,6 +82,11 @@ STORIES: list[dict[str, Any]] = [
      "about": "Electricity generated in the United Kingdom by source, in terawatt-hours, "
               "every fifth year from 2000 to 2025",
      "flags": ["--vendor"]},
+    {"slug": "seattle-bikes", "topic": "Cities", "csv": "stories/data/seattle-bikes.csv",
+     "title": "Seattle's bike commute came back", "theme": "scientific-bright", "mode": "scroll",
+     "source": "City of Seattle, Fremont Bridge bicycle and scooter counter",
+     "about": "Bicycles and scooters crossing Seattle's Fremont Bridge on an average weekday "
+              "and weekend day, January to November, 2013 to 2026", "flags": []},
 ]
 
 
@@ -377,8 +382,8 @@ the {n} files weigh {total_kb:.0f} KB.</p>
 
 <footer>
 <p>Built with dstory {esc(res['dstory'])} by <code>scripts/build_stories.py</code>; data fetched by
-<code>scripts/fetch_story_data.py</code>. Data: Our World in Data (CC BY 4.0) and Wikipedia
-(CC BY-SA 4.0). Draft time is one run on the machine that built this page, without the vet.
+<code>scripts/fetch_story_data.py</code>. Data: Our World in Data (CC BY 4.0), Wikipedia
+(CC BY-SA 4.0), and the City of Seattle (public domain). Draft time is one run on the machine that built this page, without the vet.
 See also the <a href="../evidence/index.html">vetter benchmark</a>, the
 <a href="../gallery/index.html">cookbook</a> and the <a href="../index.html">docs</a>.</p>
 </footer>

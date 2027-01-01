@@ -35,22 +35,25 @@ below.
 
 ## Next, in order
 
-1. **Tooltips on every recipe, and a preview that reloads as you save**
+1. **A preview that reloads as you save**, with what `vet` found on the page, for
+   projects and Markdown stories
    ([#80](https://github.com/dkedar7/dstory/issues/80)).
-2. **Maps** ([#79](https://github.com/dkedar7/dstory/issues/79)): choropleth and
-   symbol-map recipes that `draft` can pick.
-3. **Altair and Plotly figures as scenes**
-   ([#77](https://github.com/dkedar7/dstory/issues/77)).
-4. **The 40-scene demo rebuilt** so that it passes the vetter
-   ([#94](https://github.com/dkedar7/dstory/issues/94)).
-5. **Markdown stories with steps, slides and live preview**
-   ([#78](https://github.com/dkedar7/dstory/issues/78)).
-6. **Chapters, speaker notes and `dstory publish`**
-   ([#80](https://github.com/dkedar7/dstory/issues/80)).
-7. **A story drafted start to finish by an AI assistant**
-   ([#21](https://github.com/dkedar7/dstory/issues/21)).
-8. **What happened in between**: a draft should name the deepest fall or the
+2. **The story in the file without JavaScript**: headlines, numbers and tables as
+   plain HTML, for search, AI crawlers, link previews and archives
+   ([#146](https://github.com/dkedar7/dstory/issues/146)).
+3. **What happened in between**: a draft should name the deepest fall or the
    highest rise inside the range, not only compare its two ends.
+4. **Maps** ([#79](https://github.com/dkedar7/dstory/issues/79)): choropleth and
+   symbol-map recipes that `draft` can pick.
+5. **Altair and Plotly figures as scenes**
+   ([#77](https://github.com/dkedar7/dstory/issues/77)).
+6. **The 40-scene demo rebuilt** so that it passes the vetter
+   ([#94](https://github.com/dkedar7/dstory/issues/94)).
+7. **Chapters, speaker notes and `dstory publish`**
+   ([#80](https://github.com/dkedar7/dstory/issues/80)), and steps and slides in
+   Markdown stories ([#78](https://github.com/dkedar7/dstory/issues/78)).
+8. **A story drafted start to finish by an AI assistant**
+   ([#21](https://github.com/dkedar7/dstory/issues/21)).
 
 Bugs go first: wrong numbers and unreadable pages the same day, the rest oldest
 first. Releases are weekly, or the same day for a serious bug. The

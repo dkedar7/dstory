@@ -5,7 +5,7 @@
 [![A scene from a dstory story: a bar chart of CO2 per person, headed The United States is still well ahead](https://raw.githubusercontent.com/dkedar7/dstory/main/docs/agent/scene-countries.png)](https://dkedar7.github.io/dstory/agent/)
 
 **[Documentation](https://dkedar7.github.io/dstory/)** ·
-**[Live stories](https://dkedar7.github.io/dstory/stories/)**, nine stories on public data, each from one `dstory draft` command ·
+**[Live stories](https://dkedar7.github.io/dstory/stories/)**, ten stories on public data, each from one `dstory draft` command ·
 [More examples](#more-examples) ·
 [Roadmap](https://github.com/dkedar7/dstory/blob/main/ROADMAP.md)
 
@@ -27,12 +27,15 @@ It picks the charts and writes the
 headlines from your numbers, and every number in the prose is checked against
 the data before the file is written. A reader can click a number in a
 headline to see the rows and the arithmetic behind it, recomputed in their
-browser. Every chart comes with a data table, a
+browser, or point at a mark in a chart to see its value. Every chart comes with a data table, a
 CSV download, a keyboard explorer for screen readers, and a Listen button.
 Add `--mode slides` for a deck. Then edit `sales/data.json` and run
 `dstory bundle sales` to make it yours. The
-[nine live stories on public data](#live-stories-on-public-data) show what
-that one command writes, each next to its command. The rest of this page covers authoring by
+[ten live stories on public data](#live-stories-on-public-data) show what
+that one command writes, each next to its command.
+[examples/seattle_bikes.py](https://github.com/dkedar7/dstory/blob/main/examples/seattle_bikes.py)
+is a real task from start to finish: a city's raw download of 124,000 hourly
+bike counts, a few lines of pandas, a vetted story. The rest of this page covers authoring by
 hand.
 
 ## More examples
@@ -289,11 +292,11 @@ extra (`pip install "dstory[prep]"`).
 
 ### Live stories on public data
 
-**[Nine stories](https://dkedar7.github.io/dstory/stories/)**, each written
-by one `dstory draft` command from a small public CSV (Our World in Data and
-Wikipedia): UK electricity, solar module prices, G7 inflation, births per
+**[Ten stories](https://dkedar7.github.io/dstory/stories/)**, each written
+by one `dstory draft` command from a small public CSV (Our World in Data,
+Wikipedia and the City of Seattle): UK electricity, solar module prices, G7 inflation, births per
 woman, renewable electricity, the marathon record, CO2 per person, life
-expectancy and UK electricity generation. Between them they use all eight
+expectancy, UK electricity generation and Seattle's bike counter. Between them they use all eight
 themes, both modes and six of the chart recipes. The ninth opens with the
 animated Vizzu scene and is built with `--vendor`: save the file, turn off
 Wi-Fi, and it still plays.
@@ -1210,6 +1213,33 @@ chart cannot be reached or reads numbers that are not in its dataset. Turn it of
 with `"a11y": {"explorer": false}` in `meta` or a scene; `--no-a11y-extras`
 leaves it out along with the tables.
 
+### Every mark says its value
+
+Point at a mark and a small box in the story's theme names it: "Mar 2024:
+1,900,000", or a bar's label and figure. Every cookbook recipe does this, and so
+does every Vizzu scene. On a phone a tap shows it in a scroll story; in a deck a
+tap turns the page. By keyboard, the arrow keys above read out the same values.
+Turn it off with `"tooltip": false` on a scene.
+
+A recipe copied into a project before 0.21 has none: copy it again with
+`dstory scene <project> <scene> --from line-reveal --force`, or add the call
+yourself. In a scene script of your own it is one line, for the elements of a D3
+selection:
+
+```js
+STORY.tooltip(dots, d => `${d.name}: ${d.value}`);
+```
+
+For a line, which has no element per point, pass the places instead, in the
+coordinates of the group they are drawn in:
+
+```js
+STORY.tooltip(g, rows.map(d => ({ x: x(d.date), y: y(d.value), text: `${d.value}` })),
+  { along: "x" });       // the nearest point by x, wherever the pointer is
+```
+
+Bars take `w` and `h` too. The text is set as text, never as HTML.
+
 ### Every chart can be heard
 
 Next to each chart's **Data** summary sits a **▶ Listen** button. Press it and
@@ -1383,6 +1413,7 @@ dstory/
 ├── docs/gallery/       # live cookbook gallery: every recipe as a real story (GitHub Pages)
 ├── docs/stories/       # live stories on public data, one `dstory draft` command each
 ├── docs/figures/       # a matplotlib figure as a scene: the script, the drawings, the story in three themes
+├── examples/           # a real task, start to finish: seattle_bikes.py
 ├── docs/markdown/      # a story written as Markdown: the file, the story, and what dstory answers
 ├── docs/focus/         # a focus scene over one matplotlib chart: the script, the story, what the vetter checks
 ├── tests/              # pytest; browser e2e (kind × mode matrix included) skips without Chromium

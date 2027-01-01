@@ -28,9 +28,9 @@
         "Share by source from 2000 to 2024, one panel each",
         "Coal share fell 31 points between 2000 and 2024, the biggest shift of any source"
       ],
-      "size_kb": 205.9,
+      "size_kb": 215.5,
       "draft_seconds": 0.4,
-      "vet_seconds": 11.7,
+      "vet_seconds": 11.6,
       "vet": [
         {
           "name": "Renders correctly",
@@ -86,8 +86,8 @@
       "headlines": [
         "Dollars per watt fell 99.9% between 1975 and 2025"
       ],
-      "size_kb": 173.3,
-      "draft_seconds": 0.3,
+      "size_kb": 182.2,
+      "draft_seconds": 0.2,
       "vet_seconds": 10.0,
       "vet": [
         {
@@ -150,9 +150,9 @@
         "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country",
         "United Kingdom overtook Canada to rank first by 2024"
       ],
-      "size_kb": 215.2,
-      "draft_seconds": 0.6,
-      "vet_seconds": 18.2,
+      "size_kb": 225.1,
+      "draft_seconds": 0.5,
+      "vet_seconds": 18.1,
       "vet": [
         {
           "name": "Renders correctly",
@@ -212,9 +212,9 @@
         "Every country fell between 1960 and 2023",
         "South Korea fell 88% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 204.7,
-      "draft_seconds": 0.5,
-      "vet_seconds": 11.4,
+      "size_kb": 214.4,
+      "draft_seconds": 0.4,
+      "vet_seconds": 11.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -270,9 +270,9 @@
       "headlines": [
         "Denmark rose 74 points between 2000 and 2024, the biggest shift of any country"
       ],
-      "size_kb": 171.9,
+      "size_kb": 180.8,
       "draft_seconds": 0.3,
-      "vet_seconds": 9.0,
+      "vet_seconds": 8.9,
       "vet": [
         {
           "name": "Renders correctly",
@@ -328,8 +328,8 @@
       "headlines": [
         "Record minutes fell 32% between 1908 and 2026"
       ],
-      "size_kb": 551.6,
-      "draft_seconds": 1.3,
+      "size_kb": 560.6,
+      "draft_seconds": 1.6,
       "vet_seconds": 15.7,
       "vet": [
         {
@@ -386,9 +386,9 @@
       "headlines": [
         "United States leads on tonnes co2 per person"
       ],
-      "size_kb": 643.9,
-      "draft_seconds": 0.9,
-      "vet_seconds": 7.5,
+      "size_kb": 652.7,
+      "draft_seconds": 0.8,
+      "vet_seconds": 7.7,
       "vet": [
         {
           "name": "Renders correctly",
@@ -444,8 +444,8 @@
       "headlines": [
         "Japan rose 25% between 1960 and 2023, the biggest percentage change of any country"
       ],
-      "size_kb": 174.1,
-      "draft_seconds": 0.4,
+      "size_kb": 182.9,
+      "draft_seconds": 0.3,
       "vet_seconds": 9.9,
       "vet": [
         {
@@ -503,9 +503,69 @@
       "headlines": [
         "Wind rose 95-fold between 2000 and 2025"
       ],
-      "size_kb": 1276.2,
-      "draft_seconds": 1.1,
-      "vet_seconds": 10.9,
+      "size_kb": 1285.0,
+      "draft_seconds": 1.4,
+      "vet_seconds": 10.8,
+      "vet": [
+        {
+          "name": "Renders correctly",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Data fidelity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Editorial integrity",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Visual quality",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        },
+        {
+          "name": "Accessibility & ethics (static)",
+          "passed": true,
+          "skipped": false,
+          "notes": []
+        }
+      ]
+    },
+    {
+      "slug": "seattle-bikes",
+      "topic": "Cities",
+      "csv": "stories/data/seattle-bikes.csv",
+      "title": "Seattle's bike commute came back",
+      "theme": "scientific-bright",
+      "mode": "scroll",
+      "source": "City of Seattle, Fremont Bridge bicycle and scooter counter",
+      "about": "Bicycles and scooters crossing Seattle's Fremont Bridge on an average weekday and weekend day, January to November, 2013 to 2026",
+      "command": "dstory draft seattle-bikes.csv --title \"Seattle's bike commute came back\" --source \"City of Seattle, Fremont Bridge bicycle and scooter counter\" --theme scientific-bright",
+      "offline": false,
+      "rows": 28,
+      "columns": 3,
+      "scenes": 2,
+      "claims": 4,
+      "receipts": 4,
+      "charts": [
+        "line-reveal",
+        "slope-chart"
+      ],
+      "headlines": [
+        "Weekdays average crossings a day rose 28% between 2013 and 2026",
+        "Weekends rose 62% between 2013 and 2026, the biggest percentage change of any days"
+      ],
+      "size_kb": 193.2,
+      "draft_seconds": 0.3,
+      "vet_seconds": 10.8,
       "vet": [
         {
           "name": "Renders correctly",

@@ -1815,6 +1815,8 @@ class _Drafter:
         if self.season:
             start = self._start(periods)
             unit = "month" if self.season == 12 else "quarter"
+            if start == periods[0]:
+                return           # the first period is the same month already
             self.reasons.append(
                 f"(note) {M} repeats a pattern each year, so {label(periods[-1])} is compared "
                 f"with the same {unit} of the first year that has it ({label(start)}), not with "

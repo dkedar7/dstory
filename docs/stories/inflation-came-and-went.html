@@ -535,6 +535,27 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
+/* Tooltips (STORY.tooltip): the value of the mark under the pointer. */
+.story-tip {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg-elev, var(--bg)); color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font: 500 13px/1.45 var(--font-mono);
+  white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.story-tip__mark {
+  position: fixed; left: -6px; top: -6px; z-index: 59;
+  box-sizing: border-box; width: 12px; height: 12px;
+  border: 2px solid var(--ink); border-radius: 50%;
+  pointer-events: none;
+}
+.story-tip[hidden], .story-tip__mark[hidden] { display: none; }
+@media print { .story-tip, .story-tip__mark { display: none; } }
+
 /* Source line under each scene with data. Small text is set in --ink-soft:
    --ink-faint is for rules and marks, and is under 4.5:1 on the page
    background in most themes (WCAG 1.4.3). The same holds for the byline,
@@ -811,7 +832,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Inflation came and went", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "scientific-bright", "audience": "general-public", "mode": "slides", "sources": [{"name": "Our World in Data, from the IMF via the World Bank"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Italy inflation rose 0.4 points between 2019 and 2024", "value": 0.4, "unit": "pp", "scene": "scene-trend", "from": {"op": "pp", "after": {"sum": "inflation_pct", "where": {"year": "2024-01-01"}}, "before": {"sum": "inflation_pct", "where": {"year": "2019-01-01"}}, "scale": 1.0}}, {"id": "c-trend-peak", "text": "It peaked in 2022, then fell 7.2 points by 2024.", "value": -7.2, "unit": "pp", "scene": "scene-trend", "from": {"op": "pp", "after": {"sum": "inflation_pct", "where": {"year": "2024-01-01"}}, "before": {"sum": "inflation_pct", "where": {"year": "2022-01-01"}}, "scale": 1.0}}, {"id": "c-shift", "text": "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country", "value": 2.2, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Japan"}}, "before": {"sum": "start", "where": {"country": "Japan"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "Italy inflation changed least: it rose 0.4 points.", "value": 0.4, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Italy"}}, "before": {"sum": "start", "where": {"country": "Italy"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Italy inflation rose 0.4 points between 2019 and 2024", "commentary": "It peaked in 2022, then fell 7.2 points by 2024.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "trend", "alt": "Line chart of Italy inflation from 2019 to 2024: it goes from 0.60 to 1, peaking at 8.2 in 2022.", "width": "default", "chrome": true, "annotation": {"text": "Peak: 8.2", "x": "2022-01-01", "y": 8.2}, "config": {"x": "year", "y": "inflation_pct", "parse": "%Y-%m-%d", "format": ",.1f"}}, {"id": "scene-panels", "kind": "simple", "headline": "Every country but Japan peaked in 2022", "commentary": "All panels share one scale; the darker rule in each panel is zero, and Italy and Japan go below it.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "panels", "alt": "Small multiples, one line chart of inflation per country from 2019 to 2024: Canada goes from 1.9 to 2.4; France goes from 1.1 to 2; Germany goes from 1.4 to 2.3; Italy goes from 0.60 to 1; Japan goes from 0.50 to 2.7; United Kingdom goes from 1.7 to 3.3; United States goes from 1.8 to 2.9.", "width": "default", "chrome": true, "config": {"x": "year", "series": "country", "y": "inflation_pct", "parse": "%Y-%m-%d", "highlight": ["Japan"], "format": ",.1f", "scale": "shared"}}, {"id": "scene-shift", "kind": "simple", "headline": "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country", "commentary": "Italy inflation changed least: it rose 0.4 points.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "shift", "alt": "Slope chart of inflation by country, 2019 versus 2024: Japan goes from 0.50 to 2.7; Italy goes from 0.60 to 1.", "width": "default", "chrome": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2019", "end_label": "2024", "highlight": ["Japan", "Italy"], "format": ",.1f"}}, {"id": "scene-race", "kind": "simple", "headline": "United Kingdom overtook Canada to rank first by 2024", "commentary": "Canada led in 2019; United Kingdom has held the top spot since 2023.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "race", "alt": "Bump chart ranking each country by inflation from 2019 to 2024: United Kingdom climbs from rank 3 to rank 1, and Canada slips from rank 1 to rank 4.", "width": "default", "chrome": true, "config": {"x": "year", "series": "country", "y": "inflation_pct", "highlight": ["United Kingdom"]}}], "datasets": {"trend": [{"year": "2019-01-01", "inflation_pct": 0.6}, {"year": "2020-01-01", "inflation_pct": -0.1}, {"year": "2021-01-01", "inflation_pct": 1.9}, {"year": "2022-01-01", "inflation_pct": 8.2}, {"year": "2023-01-01", "inflation_pct": 5.6}, {"year": "2024-01-01", "inflation_pct": 1}], "panels": [{"year": "2019-01-01", "country": "Canada", "inflation_pct": 1.9}, {"year": "2020-01-01", "country": "Canada", "inflation_pct": 0.7}, {"year": "2021-01-01", "country": "Canada", "inflation_pct": 3.4}, {"year": "2022-01-01", "country": "Canada", "inflation_pct": 6.8}, {"year": "2023-01-01", "country": "Canada", "inflation_pct": 3.9}, {"year": "2024-01-01", "country": "Canada", "inflation_pct": 2.4}, {"year": "2019-01-01", "country": "France", "inflation_pct": 1.1}, {"year": "2020-01-01", "country": "France", "inflation_pct": 0.5}, {"year": "2021-01-01", "country": "France", "inflation_pct": 1.6}, {"year": "2022-01-01", "country": "France", "inflation_pct": 5.2}, {"year": "2023-01-01", "country": "France", "inflation_pct": 4.9}, {"year": "2024-01-01", "country": "France", "inflation_pct": 2}, {"year": "2019-01-01", "country": "Germany", "inflation_pct": 1.4}, {"year": "2020-01-01", "country": "Germany", "inflation_pct": 0.1}, {"year": "2021-01-01", "country": "Germany", "inflation_pct": 3.1}, {"year": "2022-01-01", "country": "Germany", "inflation_pct": 6.9}, {"year": "2023-01-01", "country": "Germany", "inflation_pct": 5.9}, {"year": "2024-01-01", "country": "Germany", "inflation_pct": 2.3}, {"year": "2019-01-01", "country": "Italy", "inflation_pct": 0.6}, {"year": "2020-01-01", "country": "Italy", "inflation_pct": -0.1}, {"year": "2021-01-01", "country": "Italy", "inflation_pct": 1.9}, {"year": "2022-01-01", "country": "Italy", "inflation_pct": 8.2}, {"year": "2023-01-01", "country": "Italy", "inflation_pct": 5.6}, {"year": "2024-01-01", "country": "Italy", "inflation_pct": 1}, {"year": "2019-01-01", "country": "Japan", "inflation_pct": 0.5}, {"year": "2020-01-01", "country": "Japan", "inflation_pct": 0}, {"year": "2021-01-01", "country": "Japan", "inflation_pct": -0.2}, {"year": "2022-01-01", "country": "Japan", "inflation_pct": 2.5}, {"year": "2023-01-01", "country": "Japan", "inflation_pct": 3.3}, {"year": "2024-01-01", "country": "Japan", "inflation_pct": 2.7}, {"year": "2019-01-01", "country": "United Kingdom", "inflation_pct": 1.7}, {"year": "2020-01-01", "country": "United Kingdom", "inflation_pct": 1}, {"year": "2021-01-01", "country": "United Kingdom", "inflation_pct": 2.5}, {"year": "2022-01-01", "country": "United Kingdom", "inflation_pct": 7.9}, {"year": "2023-01-01", "country": "United Kingdom", "inflation_pct": 6.8}, {"year": "2024-01-01", "country": "United Kingdom", "inflation_pct": 3.3}, {"year": "2019-01-01", "country": "United States", "inflation_pct": 1.8}, {"year": "2020-01-01", "country": "United States", "inflation_pct": 1.2}, {"year": "2021-01-01", "country": "United States", "inflation_pct": 4.7}, {"year": "2022-01-01", "country": "United States", "inflation_pct": 8}, {"year": "2023-01-01", "country": "United States", "inflation_pct": 4.1}, {"year": "2024-01-01", "country": "United States", "inflation_pct": 2.9}], "shift": [{"country": "Canada", "start": 1.9, "end": 2.4}, {"country": "France", "start": 1.1, "end": 2}, {"country": "Germany", "start": 1.4, "end": 2.3}, {"country": "Italy", "start": 0.6, "end": 1}, {"country": "Japan", "start": 0.5, "end": 2.7}, {"country": "United Kingdom", "start": 1.7, "end": 3.3}, {"country": "United States", "start": 1.8, "end": 2.9}], "race": [{"year": "2019", "country": "Canada", "inflation_pct": 1.9}, {"year": "2019", "country": "France", "inflation_pct": 1.1}, {"year": "2019", "country": "Germany", "inflation_pct": 1.4}, {"year": "2019", "country": "Italy", "inflation_pct": 0.6}, {"year": "2019", "country": "Japan", "inflation_pct": 0.5}, {"year": "2019", "country": "United Kingdom", "inflation_pct": 1.7}, {"year": "2019", "country": "United States", "inflation_pct": 1.8}, {"year": "2020", "country": "Canada", "inflation_pct": 0.7}, {"year": "2020", "country": "France", "inflation_pct": 0.5}, {"year": "2020", "country": "Germany", "inflation_pct": 0.1}, {"year": "2020", "country": "Italy", "inflation_pct": -0.1}, {"year": "2020", "country": "Japan", "inflation_pct": 0}, {"year": "2020", "country": "United Kingdom", "inflation_pct": 1}, {"year": "2020", "country": "United States", "inflation_pct": 1.2}, {"year": "2021", "country": "Canada", "inflation_pct": 3.4}, {"year": "2021", "country": "France", "inflation_pct": 1.6}, {"year": "2021", "country": "Germany", "inflation_pct": 3.1}, {"year": "2021", "country": "Italy", "inflation_pct": 1.9}, {"year": "2021", "country": "Japan", "inflation_pct": -0.2}, {"year": "2021", "country": "United Kingdom", "inflation_pct": 2.5}, {"year": "2021", "country": "United States", "inflation_pct": 4.7}, {"year": "2022", "country": "Canada", "inflation_pct": 6.8}, {"year": "2022", "country": "France", "inflation_pct": 5.2}, {"year": "2022", "country": "Germany", "inflation_pct": 6.9}, {"year": "2022", "country": "Italy", "inflation_pct": 8.2}, {"year": "2022", "country": "Japan", "inflation_pct": 2.5}, {"year": "2022", "country": "United Kingdom", "inflation_pct": 7.9}, {"year": "2022", "country": "United States", "inflation_pct": 8}, {"year": "2023", "country": "Canada", "inflation_pct": 3.9}, {"year": "2023", "country": "France", "inflation_pct": 4.9}, {"year": "2023", "country": "Germany", "inflation_pct": 5.9}, {"year": "2023", "country": "Italy", "inflation_pct": 5.6}, {"year": "2023", "country": "Japan", "inflation_pct": 3.3}, {"year": "2023", "country": "United Kingdom", "inflation_pct": 6.8}, {"year": "2023", "country": "United States", "inflation_pct": 4.1}, {"year": "2024", "country": "Canada", "inflation_pct": 2.4}, {"year": "2024", "country": "France", "inflation_pct": 2}, {"year": "2024", "country": "Germany", "inflation_pct": 2.3}, {"year": "2024", "country": "Italy", "inflation_pct": 1}, {"year": "2024", "country": "Japan", "inflation_pct": 2.7}, {"year": "2024", "country": "United Kingdom", "inflation_pct": 3.3}, {"year": "2024", "country": "United States", "inflation_pct": 2.9}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Inflation came and went", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "scientific-bright", "audience": "general-public", "mode": "slides", "sources": [{"name": "Our World in Data, from the IMF via the World Bank"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Italy inflation rose 0.4 points between 2019 and 2024", "value": 0.4, "unit": "pp", "scene": "scene-trend", "from": {"op": "pp", "after": {"sum": "inflation_pct", "where": {"year": "2024-01-01"}}, "before": {"sum": "inflation_pct", "where": {"year": "2019-01-01"}}, "scale": 1.0}}, {"id": "c-trend-peak", "text": "It peaked in 2022, then fell 7.2 points by 2024.", "value": -7.2, "unit": "pp", "scene": "scene-trend", "from": {"op": "pp", "after": {"sum": "inflation_pct", "where": {"year": "2024-01-01"}}, "before": {"sum": "inflation_pct", "where": {"year": "2022-01-01"}}, "scale": 1.0}}, {"id": "c-shift", "text": "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country", "value": 2.2, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Japan"}}, "before": {"sum": "start", "where": {"country": "Japan"}}, "scale": 1.0, "rank": {"by": "country", "is": 1}}}, {"id": "c-shift-least", "text": "Italy inflation changed least: it rose 0.4 points.", "value": 0.4, "unit": "pp", "scene": "scene-shift", "from": {"op": "pp", "after": {"sum": "end", "where": {"country": "Italy"}}, "before": {"sum": "start", "where": {"country": "Italy"}}, "scale": 1.0, "rank": {"by": "country", "is": -1}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Italy inflation rose 0.4 points between 2019 and 2024", "commentary": "It peaked in 2022, then fell 7.2 points by 2024.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "trend", "alt": "Line chart of Italy inflation from 2019 to 2024: it goes from 0.60 to 1, peaking at 8.2 in 2022.", "width": "default", "chrome": true, "tooltip": true, "annotation": {"text": "Peak: 8.2", "x": "2022-01-01", "y": 8.2}, "config": {"x": "year", "y": "inflation_pct", "parse": "%Y-%m-%d", "format": ",.1f"}}, {"id": "scene-panels", "kind": "simple", "headline": "Every country but Japan peaked in 2022", "commentary": "All panels share one scale; the darker rule in each panel is zero, and Italy and Japan go below it.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "panels", "alt": "Small multiples, one line chart of inflation per country from 2019 to 2024: Canada goes from 1.9 to 2.4; France goes from 1.1 to 2; Germany goes from 1.4 to 2.3; Italy goes from 0.60 to 1; Japan goes from 0.50 to 2.7; United Kingdom goes from 1.7 to 3.3; United States goes from 1.8 to 2.9.", "width": "default", "chrome": true, "tooltip": true, "config": {"x": "year", "series": "country", "y": "inflation_pct", "parse": "%Y-%m-%d", "highlight": ["Japan"], "format": ",.1f", "scale": "shared"}}, {"id": "scene-shift", "kind": "simple", "headline": "Japan inflation rose 2.2 points between 2019 and 2024, the biggest shift of any country", "commentary": "Italy inflation changed least: it rose 0.4 points.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "shift", "alt": "Slope chart of inflation by country, 2019 versus 2024: Japan goes from 0.50 to 2.7; Italy goes from 0.60 to 1.", "width": "default", "chrome": true, "tooltip": true, "config": {"label": "country", "start": "start", "end": "end", "start_label": "2019", "end_label": "2024", "highlight": ["Japan", "Italy"], "format": ",.1f"}}, {"id": "scene-race", "kind": "simple", "headline": "United Kingdom overtook Canada to rank first by 2024", "commentary": "Canada led in 2019; United Kingdom has held the top spot since 2023.", "source_line": "Source: Our World in Data, from the IMF via the World Bank.", "dataset": "race", "alt": "Bump chart ranking each country by inflation from 2019 to 2024: United Kingdom climbs from rank 3 to rank 1, and Canada slips from rank 1 to rank 4.", "width": "default", "chrome": true, "tooltip": true, "config": {"x": "year", "series": "country", "y": "inflation_pct", "highlight": ["United Kingdom"]}}], "datasets": {"trend": [{"year": "2019-01-01", "inflation_pct": 0.6}, {"year": "2020-01-01", "inflation_pct": -0.1}, {"year": "2021-01-01", "inflation_pct": 1.9}, {"year": "2022-01-01", "inflation_pct": 8.2}, {"year": "2023-01-01", "inflation_pct": 5.6}, {"year": "2024-01-01", "inflation_pct": 1}], "panels": [{"year": "2019-01-01", "country": "Canada", "inflation_pct": 1.9}, {"year": "2020-01-01", "country": "Canada", "inflation_pct": 0.7}, {"year": "2021-01-01", "country": "Canada", "inflation_pct": 3.4}, {"year": "2022-01-01", "country": "Canada", "inflation_pct": 6.8}, {"year": "2023-01-01", "country": "Canada", "inflation_pct": 3.9}, {"year": "2024-01-01", "country": "Canada", "inflation_pct": 2.4}, {"year": "2019-01-01", "country": "France", "inflation_pct": 1.1}, {"year": "2020-01-01", "country": "France", "inflation_pct": 0.5}, {"year": "2021-01-01", "country": "France", "inflation_pct": 1.6}, {"year": "2022-01-01", "country": "France", "inflation_pct": 5.2}, {"year": "2023-01-01", "country": "France", "inflation_pct": 4.9}, {"year": "2024-01-01", "country": "France", "inflation_pct": 2}, {"year": "2019-01-01", "country": "Germany", "inflation_pct": 1.4}, {"year": "2020-01-01", "country": "Germany", "inflation_pct": 0.1}, {"year": "2021-01-01", "country": "Germany", "inflation_pct": 3.1}, {"year": "2022-01-01", "country": "Germany", "inflation_pct": 6.9}, {"year": "2023-01-01", "country": "Germany", "inflation_pct": 5.9}, {"year": "2024-01-01", "country": "Germany", "inflation_pct": 2.3}, {"year": "2019-01-01", "country": "Italy", "inflation_pct": 0.6}, {"year": "2020-01-01", "country": "Italy", "inflation_pct": -0.1}, {"year": "2021-01-01", "country": "Italy", "inflation_pct": 1.9}, {"year": "2022-01-01", "country": "Italy", "inflation_pct": 8.2}, {"year": "2023-01-01", "country": "Italy", "inflation_pct": 5.6}, {"year": "2024-01-01", "country": "Italy", "inflation_pct": 1}, {"year": "2019-01-01", "country": "Japan", "inflation_pct": 0.5}, {"year": "2020-01-01", "country": "Japan", "inflation_pct": 0}, {"year": "2021-01-01", "country": "Japan", "inflation_pct": -0.2}, {"year": "2022-01-01", "country": "Japan", "inflation_pct": 2.5}, {"year": "2023-01-01", "country": "Japan", "inflation_pct": 3.3}, {"year": "2024-01-01", "country": "Japan", "inflation_pct": 2.7}, {"year": "2019-01-01", "country": "United Kingdom", "inflation_pct": 1.7}, {"year": "2020-01-01", "country": "United Kingdom", "inflation_pct": 1}, {"year": "2021-01-01", "country": "United Kingdom", "inflation_pct": 2.5}, {"year": "2022-01-01", "country": "United Kingdom", "inflation_pct": 7.9}, {"year": "2023-01-01", "country": "United Kingdom", "inflation_pct": 6.8}, {"year": "2024-01-01", "country": "United Kingdom", "inflation_pct": 3.3}, {"year": "2019-01-01", "country": "United States", "inflation_pct": 1.8}, {"year": "2020-01-01", "country": "United States", "inflation_pct": 1.2}, {"year": "2021-01-01", "country": "United States", "inflation_pct": 4.7}, {"year": "2022-01-01", "country": "United States", "inflation_pct": 8}, {"year": "2023-01-01", "country": "United States", "inflation_pct": 4.1}, {"year": "2024-01-01", "country": "United States", "inflation_pct": 2.9}], "shift": [{"country": "Canada", "start": 1.9, "end": 2.4}, {"country": "France", "start": 1.1, "end": 2}, {"country": "Germany", "start": 1.4, "end": 2.3}, {"country": "Italy", "start": 0.6, "end": 1}, {"country": "Japan", "start": 0.5, "end": 2.7}, {"country": "United Kingdom", "start": 1.7, "end": 3.3}, {"country": "United States", "start": 1.8, "end": 2.9}], "race": [{"year": "2019", "country": "Canada", "inflation_pct": 1.9}, {"year": "2019", "country": "France", "inflation_pct": 1.1}, {"year": "2019", "country": "Germany", "inflation_pct": 1.4}, {"year": "2019", "country": "Italy", "inflation_pct": 0.6}, {"year": "2019", "country": "Japan", "inflation_pct": 0.5}, {"year": "2019", "country": "United Kingdom", "inflation_pct": 1.7}, {"year": "2019", "country": "United States", "inflation_pct": 1.8}, {"year": "2020", "country": "Canada", "inflation_pct": 0.7}, {"year": "2020", "country": "France", "inflation_pct": 0.5}, {"year": "2020", "country": "Germany", "inflation_pct": 0.1}, {"year": "2020", "country": "Italy", "inflation_pct": -0.1}, {"year": "2020", "country": "Japan", "inflation_pct": 0}, {"year": "2020", "country": "United Kingdom", "inflation_pct": 1}, {"year": "2020", "country": "United States", "inflation_pct": 1.2}, {"year": "2021", "country": "Canada", "inflation_pct": 3.4}, {"year": "2021", "country": "France", "inflation_pct": 1.6}, {"year": "2021", "country": "Germany", "inflation_pct": 3.1}, {"year": "2021", "country": "Italy", "inflation_pct": 1.9}, {"year": "2021", "country": "Japan", "inflation_pct": -0.2}, {"year": "2021", "country": "United Kingdom", "inflation_pct": 2.5}, {"year": "2021", "country": "United States", "inflation_pct": 4.7}, {"year": "2022", "country": "Canada", "inflation_pct": 6.8}, {"year": "2022", "country": "France", "inflation_pct": 5.2}, {"year": "2022", "country": "Germany", "inflation_pct": 6.9}, {"year": "2022", "country": "Italy", "inflation_pct": 8.2}, {"year": "2022", "country": "Japan", "inflation_pct": 2.5}, {"year": "2022", "country": "United Kingdom", "inflation_pct": 7.9}, {"year": "2022", "country": "United States", "inflation_pct": 8}, {"year": "2023", "country": "Canada", "inflation_pct": 3.9}, {"year": "2023", "country": "France", "inflation_pct": 4.9}, {"year": "2023", "country": "Germany", "inflation_pct": 5.9}, {"year": "2023", "country": "Italy", "inflation_pct": 5.6}, {"year": "2023", "country": "Japan", "inflation_pct": 3.3}, {"year": "2023", "country": "United Kingdom", "inflation_pct": 6.8}, {"year": "2023", "country": "United States", "inflation_pct": 4.1}, {"year": "2024", "country": "Canada", "inflation_pct": 2.4}, {"year": "2024", "country": "France", "inflation_pct": 2}, {"year": "2024", "country": "Germany", "inflation_pct": 2.3}, {"year": "2024", "country": "Italy", "inflation_pct": 1}, {"year": "2024", "country": "Japan", "inflation_pct": 2.7}, {"year": "2024", "country": "United Kingdom", "inflation_pct": 3.3}, {"year": "2024", "country": "United States", "inflation_pct": 2.9}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -1335,6 +1356,158 @@ function register(id, fn) {
   SCENE_RENDERERS[id] = fn;
 }
 
+// ---------- tooltips (#80) ----------
+// STORY.tooltip(g, marks, { along }) names the mark under the pointer, where
+// `marks` are [{ x, y, w, h, text }] in the coordinates of the SVG group `g`
+// (w and h are for bars; a mark may have `boxes`, a list of such places).
+// along: "x" takes the nearest mark by x wherever the pointer is in the
+// chart, as on a line; "y" the nearest row; without it, the nearest mark
+// within reach. STORY.tooltip(selection, d => "text") does the same for the
+// elements of a D3 selection, for a scene script of your own.
+// A mouse or pen hovers; a tap shows a mark in a scroll story (in a deck a tap
+// turns the page). By keyboard, the chart explorer reads the same values out.
+// "tooltip": false on a scene turns it off. The text is set as text, never as
+// HTML.
+const TIP = { mounts: new WeakMap(), box: null, dot: null, owner: null };
+const TIP_REACH = 32;     // px
+
+function tipParts() {
+  if (TIP.box) return;
+  TIP.box = el("div", { class: "story-tip", "aria-hidden": "true", hidden: "" });
+  TIP.dot = el("div", { class: "story-tip__mark", "aria-hidden": "true", hidden: "" });
+  document.body.append(TIP.dot, TIP.box);
+  window.addEventListener("scroll", hideTip, { passive: true });
+  window.addEventListener("resize", hideTip);
+}
+
+function hideTip() {
+  if (TIP.box) TIP.box.hidden = TIP.dot.hidden = true;
+  TIP.owner = null;
+}
+
+// Where a mark is on the screen: [{ left, top, right, bottom }].
+function tipPlaces(set, mark) {
+  if (mark.node) {
+    const r = mark.node.getBoundingClientRect();
+    return r.width || r.height ? [r] : [];
+  }
+  const m = set.node.getScreenCTM?.();
+  if (!m) return [];
+  return (mark.boxes || [mark]).map(b => {
+    const left = m.a * b.x + m.e, top = m.d * b.y + m.f;
+    return { left, top, right: left + m.a * (b.w || 0), bottom: top + m.d * (b.h || 0) };
+  });
+}
+
+function showTip(state, hit) {
+  tipParts();
+  const { place, mark } = hit, edge = 8;
+  const text = typeof mark.text === "function" ? mark.text() : mark.text;
+  TIP.owner = state;
+  TIP.box.textContent = text;
+  TIP.box.hidden = false;
+  const cx = (place.left + place.right) / 2;
+  const small = place.right - place.left < 2 && place.bottom - place.top < 2;
+  TIP.dot.hidden = !small;
+  TIP.dot.style.transform = `translate(${cx}px, ${place.top}px)`;
+  const r = TIP.box.getBoundingClientRect(), wide = document.documentElement.clientWidth;
+  const left = Math.max(edge, Math.min(wide - r.width - edge, cx - r.width / 2));
+  const above = place.top - r.height - 12;
+  const top = above >= edge ? above
+    : Math.min(window.innerHeight - r.height - edge, place.bottom + 12);
+  TIP.box.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+}
+
+// The mark nearest the pointer, or null.
+function nearestMark(state, px, py) {
+  let best = null;
+  for (const set of state.sets) {
+    if (!set.node?.isConnected && !set.marks[0]?.node?.isConnected) continue;
+    for (const mark of set.marks) {
+      for (const place of tipPlaces(set, mark)) {
+        const dx = Math.max(place.left - px, 0, px - place.right);
+        const dy = Math.max(place.top - py, 0, py - place.bottom);
+        const far = Math.hypot(dx, dy);
+        if (!set.along && far > TIP_REACH) continue;
+        const key = set.along === "x" ? [dx, dy] : set.along === "y" ? [dy, dx] : [far, 0];
+        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1]))
+          best = { key, mark, place };
+      }
+    }
+  }
+  return best;
+}
+
+function tooltip(target, marks, opts = {}) {
+  const nodes = typeof target?.nodes === "function" ? target.nodes()
+    : target instanceof Element ? [target] : [...(target || [])];
+  const first = nodes.find(Boolean);
+  const mount = first?.closest?.("[data-mount]");
+  if (!mount || mount.dataset.tooltip === "off") return;
+  const set = typeof marks === "function"
+    ? { node: null, along: opts.along, marks: nodes.map((node, i) => (
+      { node, text: () => marks.call(node, node.__data__, i) })) }
+    : { node: first, along: opts.along, marks };
+  if (!set.marks.length) return;
+  let state = TIP.mounts.get(mount);
+  if (state) { state.sets.push(set); return; }
+  state = { sets: [set] };
+  TIP.mounts.set(mount, state);
+
+  const point = (e) => {
+    const hit = nearestMark(state, e.clientX, e.clientY);
+    if (hit) showTip(state, hit); else if (TIP.owner === state) hideTip();
+  };
+  let frame = 0;
+  mount.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "touch") return;      // a finger that moves is scrolling
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => point(e));
+  });
+  mount.addEventListener("pointerleave", (e) => {
+    cancelAnimationFrame(frame);
+    if (e.pointerType !== "touch" && TIP.owner === state) hideTip();
+  });
+  mount.addEventListener("click", (e) => {      // a tap, never a scroll
+    if (e.pointerType === "touch" && !document.body.classList.contains("story-mode--slides")) point(e);
+  });
+  document.addEventListener("click", (e) => {
+    if (TIP.owner === state && !mount.contains(e.target)) hideTip();
+  });
+}
+
+// A Vizzu chart is a canvas: it says itself which marker the pointer is over.
+function vizzuTips(chart, mount) {
+  if (mount.dataset.tooltip === "off") return;
+  let mouse = false, x = 0, y = 0;
+  const seen = (e) => { mouse = e.pointerType !== "touch"; x = e.clientX; y = e.clientY; };
+  mount.addEventListener("pointermove", seen, { capture: true, passive: true });
+  mount.addEventListener("pointerleave", () => { mouse = false; if (TIP.owner === chart) hideTip(); });
+  const num = (v) => v.toLocaleString("en-US",
+    Math.abs(v) < 1 ? { maximumSignificantDigits: 3 } : { maximumFractionDigits: 2 });
+  chart.on("pointermove", (e) => {
+    const t = e.target?.tagName === "plot-marker-label" ? e.target.parent : e.target;
+    if (!mouse || t?.tagName !== "plot-marker") { if (TIP.owner === chart) hideTip(); return; }
+    const names = Object.values(t.categories || {}).join(", ");
+    const values = Object.entries(t.values || {}).filter(([, v]) => typeof v === "number")
+      .map(([k, v]) => /^(value|y|amount)$/i.test(k) ? num(v) : `${k}: ${num(v)}`);
+    if (!values.length) return;
+    const one = values.length === 1 && !values[0].includes(": ") && names;
+    showTip(chart, { mark: { text: one ? `${names}: ${values[0]}` : [names, ...values].filter(Boolean).join("\n") },
+      place: { left: x - 2, right: x + 2, top: y - 4, bottom: y + 4 } });
+  });
+}
+
+// How to write these dates: "2024", "Mar 2024", "Mar 5, 2024" or with the time,
+// whichever tells them apart.
+function dateText(dates) {
+  const every = f => dates.every(d => f(d));
+  const midnight = every(d => +d % 864e5 === 0);
+  const first = midnight && every(d => d.getUTCDate() === 1);
+  return d3.utcFormat(first && every(d => d.getUTCMonth() === 0) ? "%Y"
+    : first ? "%b %Y" : midnight ? "%b %-d, %Y" : "%b %-d, %Y, %H:%M");
+}
+
 // ---------- figure scenes (#77) ----------
 // scene.figure names a picture of the author's own: a matplotlib figure saved
 // as SVG, or an SVG / PNG file ("figures/trend.svg", or {src, narrow} with a
@@ -1393,7 +1566,7 @@ function mountFigure(mount, scene) {
   }
   return null;
 }
-window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null };
+window.STORY = { register, figure: mountFigure, focus: (id) => FOCUS[id] || null, tooltip, dateText };
 
 // Wait for Motion to load before init (so opening animations actually animate).
 function waitForMotion(timeoutMs = 2500) {
@@ -1501,6 +1674,10 @@ function buildScene(scene) {
   // Apply width modifier if set (default | narrow | wide | full)
   if (scene.width && scene.width !== "default") {
     node.classList.add("scene--w-" + scene.width);
+  }
+  if (scene.tooltip === false) {
+    const mount = node.matches("[data-mount]") ? node : node.querySelector("[data-mount]");
+    if (mount) mount.dataset.tooltip = "off";
   }
   // Text alternative for the chart (scene.alt) → expose the mount to
   // screen readers. Without it the chart is a silent <div> of SVG paths.
@@ -2107,6 +2284,7 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
 
   await chart.initializing;
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
+  try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
   try {
     await chart.animate({
@@ -2246,6 +2424,9 @@ function setupSlidesController(builtScenes, data) {
     const next = slides[idx];
 
     if (prev.el !== next.el) {
+      // A chart left behind must not keep the arrow keys.
+      if (prev.el.contains(document.activeElement)) document.activeElement.blur();
+      hideTip();
       prev.el.classList.remove("is-current");
       prev.el.setAttribute("aria-hidden", "true");
       next.el.classList.add("is-current");
@@ -2566,6 +2747,14 @@ STORY.register("scene-trend", function draw(mount, data, scene) {
       .attr("opacity", 0).text(a.text)
       .transition().delay(REDUCE ? 0 : 1400).duration(400).attr("opacity", 1);
   }
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  if (STORY.tooltip) {
+    const exact = cfg.format ? fmt : v => d3.format(v !== 0 && Math.abs(v) < 1 ? ",.3~r" : ",.2~f")(v);
+    const day = KIND === "time" ? STORY.dateText(rows.map(d => d.x))
+      : KIND === "label" ? i => labels[i] : d3.format("");
+    STORY.tooltip(g, rows.map(d => ({ x: x(d.x), y: y(d.y), text: `${day(d.x)}: ${exact(d.y)}` })),
+      { along: "x" });
+  }
   return null;
 });
 
@@ -2731,6 +2920,8 @@ STORY.register("scene-panels", function draw(mount, data, scene) {
     return d3.scaleLinear().domain([lo, hi]).nice().range([cellH - 28, 8]);
   };
   const shared = yFor(raw);
+  const day = !STORY.tooltip ? null : parse ? STORY.dateText(raw.map(d => new Date(d.x)))
+    : labels ? i => labels[i] : d3.format("");
 
   names.forEach((name, i) => {
     const px = (i % cols) * (cellW + gapX) + 8;
@@ -2838,6 +3029,9 @@ STORY.register("scene-panels", function draw(mount, data, scene) {
       const clear = above === ey - 7;
       label.attr("y", clear || crossesRule || below + 3 > cellH - 21 ? above : below);
     };
+    // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+    STORY.tooltip?.(cell, pts.map(d => ({ x: xScale(d.x), y: yScale(d.y),
+      text: `${name}, ${day(parse ? new Date(d.x) : d.x)}: ${fmt(d.y)}` })));
     place();
     if (document.fonts) document.fonts.ready.then(place);   // a web font changes the width
   });
@@ -3057,6 +3251,10 @@ STORY.register("scene-shift", function draw(mount, data, scene) {
     .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
     .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.flatMap(d => [[0, d.start], [w, d.end]].map(([px, v]) => ({
+    x: px, y: y(v), text: `${d.label}\n${cfg.start_label || "Before"}: ${fmt(d.start)}\n` +
+      `${cfg.end_label || "After"}: ${fmt(d.end)}` }))));
   return null;
 });
 
@@ -3282,6 +3480,10 @@ STORY.register("scene-race", function draw(mount, data, scene) {
       .text(`${lastP.rank}. ${name}`)
       .call(sel => fitText(sel, "right", () => name, (_, n) => `${lastP.rank}. ${n}`));
   }
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  const num = d3.format(",.2~f");
+  STORY.tooltip?.(g, [...bySeries].flatMap(([name, points]) => points.map(d => ({
+    x: x(d.x), y: y(d.rank), text: `${name}, ${d.x}\n${num(d.y)} (number ${d.rank})` }))));
   return null;
 });
 
@@ -3759,7 +3961,14 @@ STORY.register("scene-race", function draw(mount, data, scene) {
     mount.setAttribute("aria-roledescription", "chart");
     mount.setAttribute("aria-describedby", hintId());
     mount.setAttribute("data-explore", scene.id);
+    let pressed = false;
+    mount.addEventListener("pointerdown", () => {
+      pressed = true;
+      setTimeout(() => { pressed = false; }, 0);
+    });
     mount.addEventListener("focus", () => {
+      st.byKey = !pressed;
+      if (pressed && document.body.classList.contains("story-mode--slides")) return;
       liveRegion().classList.add("is-visible");
       say(summaryText(scene, rows, roles, groups));
     });
@@ -3770,6 +3979,9 @@ STORY.register("scene-race", function draw(mount, data, scene) {
 
   function onKey(e, mount, st) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a deck a click on a chart turns the page; it also focuses the chart,
+    // which must not take the arrow keys from the deck for that.
+    if (!st.byKey && document.body.classList.contains("story-mode--slides")) return;
     const g = st.groups[st.g];
     const last = g.idx.length - 1;
     let handled = true;

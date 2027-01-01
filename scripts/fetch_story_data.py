@@ -8,6 +8,7 @@ where every number on the page comes from.
 Sources:
   Our World in Data (CC BY 4.0), https://ourworldindata.org/grapher/<chart>
   Wikipedia (CC BY-SA 4.0), "Marathon world record progression"
+  City of Seattle (public domain), Fremont Bridge bicycle and scooter counter
 
 Usage:
   uv run --extra prep python scripts/fetch_story_data.py              # download and write
@@ -143,14 +144,26 @@ def marathon(cache):
     write("marathon-record.csv", pd.DataFrame(rows))
 
 
-ALL = [solar, inflation, fertility, renewables, marathon, generation]
+def bikes(cache):
+    """Crossings of Seattle's Fremont Bridge on an average weekday and weekend
+    day, 2013 to 2026, as examples/seattle_bikes.py works them out."""
+    sys.path.insert(0, str(ROOT / "examples"))
+    from seattle_bikes import URL as EXPORT, average_days
+    raw = pd.read_csv(io.StringIO(fetch(EXPORT, "fremont-bridge.csv", cache)), thousands=",")
+    write("seattle-bikes.csv", average_days(raw))
+
+
+ALL = [solar, inflation, fertility, renewables, marathon, generation, bikes]
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--cache", type=Path, help="keep raw downloads here and reuse them")
+    ap.add_argument("--only", choices=[f.__name__ for f in ALL], help="fetch one dataset")
     args = ap.parse_args(argv)
     for fn in ALL:
+        if args.only and fn.__name__ != args.only:
+            continue
         fn(args.cache)
     return 0
 
