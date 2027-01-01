@@ -172,5 +172,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .transition().delay((_, i) => REDUCE ? 0 : i * 60 + 650).duration(250)
     .attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map((d, i) => ({ x: Math.min(x(d.start), x(d.end)), y: y(d, i),
+    w: Math.abs(x(d.end) - x(d.start)) || 1, h: 2, text: `${d.label}\n${cfg.start_label || "before"}: ${fmt(d.start)}\n` +
+      `${cfg.end_label || "after"}: ${fmt(d.end)}` })), { along: "y" });
   return null;
 });

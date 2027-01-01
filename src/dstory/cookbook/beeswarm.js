@@ -146,5 +146,8 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
   const H = margin.top + legendH + h + margin.bottom;
   svg.attr("viewBox", `0 0 ${W} ${H}`);
   g.attr("transform", `translate(${margin.left},${margin.top + legendH})`);
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map(d => ({ x: d.x, y: d.y,
+    text: `${d.label == null ? "" : `${d.label}: `}${fmt(d.value)}${d.group == null ? "" : `\n${d.group}`}` })));
   return null;
 });

@@ -134,5 +134,10 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("opacity", (_, idx) => lit(idx) ? 1 : 0);
   }
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map(d => ({ x: x(d.label), w: x.bandwidth(),
+    y: Math.min(y(0), y(d.y)), h: Math.abs(y(d.y) - y(0)), text: `${d.label}: ${fmt(d.y)}` })),
+    { along: "x" });
+
   return { onStep(i) { spotlight(i); } };
 });

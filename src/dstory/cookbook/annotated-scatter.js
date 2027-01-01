@@ -114,5 +114,8 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("opacity", 0).text(d => d.label)
     .transition().delay(REDUCE ? 0 : 500).duration(300).attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map(d => ({ x: x(d.x), y: y(d.y),
+    text: `${d.label == null ? "" : `${d.label}\n`}${cfg.x_label || X}: ${fx(d.x)}\n${cfg.y_label || Y}: ${fy(d.y)}` })));
   return null;
 });

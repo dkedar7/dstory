@@ -225,6 +225,9 @@ class Scene(BaseModel):
     #   layouts, or any scene where the package's defaults get in the way.
     chrome: bool = True
 
+    # tooltip: false turns off the value shown when a reader points at a mark.
+    tooltip: bool = True
+
     # scrolly: list of step text panels (chart code is in scenes/<id>.js)
     steps: Optional[list[Step]] = None
 

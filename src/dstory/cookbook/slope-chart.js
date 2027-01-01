@@ -208,5 +208,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .call(sel => fitText(sel, "right", d => d.label, (d, n) => `${fmt(d.end)}  ${n}`))
     .transition().delay(REDUCE ? 0 : 750).duration(300).attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.flatMap(d => [[0, d.start], [w, d.end]].map(([px, v]) => ({
+    x: px, y: y(v), text: `${d.label}\n${cfg.start_label || "Before"}: ${fmt(d.start)}\n` +
+      `${cfg.end_label || "After"}: ${fmt(d.end)}` }))));
   return null;
 });

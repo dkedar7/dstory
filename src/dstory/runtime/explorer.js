@@ -222,7 +222,14 @@
     mount.setAttribute("aria-roledescription", "chart");
     mount.setAttribute("aria-describedby", hintId());
     mount.setAttribute("data-explore", scene.id);
+    let pressed = false;
+    mount.addEventListener("pointerdown", () => {
+      pressed = true;
+      setTimeout(() => { pressed = false; }, 0);
+    });
     mount.addEventListener("focus", () => {
+      st.byKey = !pressed;
+      if (pressed && document.body.classList.contains("story-mode--slides")) return;
       liveRegion().classList.add("is-visible");
       say(summaryText(scene, rows, roles, groups));
     });
@@ -233,6 +240,9 @@
 
   function onKey(e, mount, st) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // In a deck a click on a chart turns the page; it also focuses the chart,
+    // which must not take the arrow keys from the deck for that.
+    if (!st.byKey && document.body.classList.contains("story-mode--slides")) return;
     const g = st.groups[st.g];
     const last = g.idx.length - 1;
     let handled = true;

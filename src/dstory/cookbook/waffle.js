@@ -119,5 +119,12 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .attr("x", 22).attr("dy", "0.32em")
     .text(d => `${d.label} — ${d.pct}%`);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  const num = d3.format(",.2~f");
+  STORY.tooltip?.(g, rowsWithPct.map((d, ci) => ({ text: `${d.label}: ${d.pct}%` +
+      (Math.abs(total - 100) < 0.5 || Math.abs(total - 1) < 0.005 ? "" : `\n${num(d.value)}`),
+    boxes: flat.flatMap((c, i) => c !== ci ? [] : [{ x: (i % grid) * (cell + gap),
+      y: gridSize - cell - Math.floor(i / grid) * (cell + gap), w: cell, h: cell }]) }))
+    .filter(d => d.boxes.length));
   return null;
 });

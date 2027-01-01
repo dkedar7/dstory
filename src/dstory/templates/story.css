@@ -454,6 +454,27 @@ body.story-mode--slides .scene--pinned > .scene__pin > .figure { height: 100%; m
 }
 .annotation--strong { fill: var(--accent); font-weight: 600; }
 
+/* Tooltips (STORY.tooltip): the value of the mark under the pointer. */
+.story-tip {
+  position: fixed; left: 0; top: 0; z-index: 60;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--bg-elev, var(--bg)); color: var(--ink);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.18);
+  font: 500 13px/1.45 var(--font-mono);
+  white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.story-tip__mark {
+  position: fixed; left: -6px; top: -6px; z-index: 59;
+  box-sizing: border-box; width: 12px; height: 12px;
+  border: 2px solid var(--ink); border-radius: 50%;
+  pointer-events: none;
+}
+.story-tip[hidden], .story-tip__mark[hidden] { display: none; }
+@media print { .story-tip, .story-tip__mark { display: none; } }
+
 /* Source line under each scene with data. Small text is set in --ink-soft:
    --ink-faint is for rules and marks, and is under 4.5:1 on the page
    background in most themes (WCAG 1.4.3). The same holds for the byline,

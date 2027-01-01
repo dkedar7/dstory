@@ -151,5 +151,13 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .attr("opacity", 0).text(a.text)
       .transition().delay(REDUCE ? 0 : 1400).duration(400).attr("opacity", 1);
   }
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  if (STORY.tooltip) {
+    const exact = cfg.format ? fmt : v => d3.format(v !== 0 && Math.abs(v) < 1 ? ",.3~r" : ",.2~f")(v);
+    const day = KIND === "time" ? STORY.dateText(rows.map(d => d.x))
+      : KIND === "label" ? i => labels[i] : d3.format("");
+    STORY.tooltip(g, rows.map(d => ({ x: x(d.x), y: y(d.y), text: `${day(d.x)}: ${exact(d.y)}` })),
+      { along: "x" });
+  }
   return null;
 });

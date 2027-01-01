@@ -158,6 +158,8 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     return d3.scaleLinear().domain([lo, hi]).nice().range([cellH - 28, 8]);
   };
   const shared = yFor(raw);
+  const day = !STORY.tooltip ? null : parse ? STORY.dateText(raw.map(d => new Date(d.x)))
+    : labels ? i => labels[i] : d3.format("");
 
   names.forEach((name, i) => {
     const px = (i % cols) * (cellW + gapX) + 8;
@@ -265,6 +267,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       const clear = above === ey - 7;
       label.attr("y", clear || crossesRule || below + 3 > cellH - 21 ? above : below);
     };
+    // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+    STORY.tooltip?.(cell, pts.map(d => ({ x: xScale(d.x), y: yScale(d.y),
+      text: `${name}, ${day(parse ? new Date(d.x) : d.x)}: ${fmt(d.y)}` })));
     place();
     if (document.fonts) document.fonts.ready.then(place);   // a web font changes the width
   });

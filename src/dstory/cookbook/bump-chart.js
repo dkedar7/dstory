@@ -218,5 +218,9 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
       .text(`${lastP.rank}. ${name}`)
       .call(sel => fitText(sel, "right", () => name, (_, n) => `${lastP.rank}. ${n}`));
   }
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  const num = d3.format(",.2~f");
+  STORY.tooltip?.(g, [...bySeries].flatMap(([name, points]) => points.map(d => ({
+    x: x(d.x), y: y(d.rank), text: `${name}, ${d.x}\n${num(d.y)} (number ${d.rank})` }))));
   return null;
 });

@@ -1530,7 +1530,7 @@ def to_markdown(story: dict[str, Any], scenes: dict[str, str], *,
                              "write and is left out.")
             else:
                 body.append("annotation: " + " ".join(pairs))
-        for key in ("width", "chrome", "a11y", "table_columns", "table_format",
+        for key in ("width", "chrome", "tooltip", "a11y", "table_columns", "table_format",
                     "plain_numbers", "style"):
             if sc.get(key) not in (None, "default", True, {}, []):
                 notes.append(f"{sid}: {key} has no spelling in a chart block yet and is "

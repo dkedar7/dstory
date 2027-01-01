@@ -180,5 +180,7 @@ STORY.register("__SCENE_ID__", function draw(mount, data, scene) {
     .transition().duration(REDUCE ? 0 : 300).delay((_, i) => REDUCE ? 0 : i * 90 + 320)
     .attr("opacity", 1);
 
+  // What a reader sees on pointing at a mark (#80); "tooltip": false turns it off.
+  STORY.tooltip?.(g, rows.map(d => ({ x: x(d.x), y: mid, text: `${d.date}: ${d.full}` })));
   return null;
 });
