@@ -69,12 +69,46 @@ _NON_ADDITIVE_TOKENS = {"rank", "ranking", "rate", "rates", "pct", "percent", "p
                         "ratings", "grade", "gpa", "bmi", "height", "weight", "mass",
                         "length", "width", "depth", "mm", "cm", "kg", "lb", "lbs",
                         "duration", "speed", "pressure", "humidity", "elevation", "altitude",
-                        "latitude", "longitude", "lat", "lon", "lng"}
+                        "latitude", "longitude", "lat", "lon", "lng",
+                        # How one ticket or visit went (#147).
+                        "satisfaction", "csat", "nps", "ces"}
+# The time one thing took ("hours_to_resolve", "response_time_min",
+# "delivery_days", "days_open") is a level as well: added up, it follows how
+# many tickets came in, and "hours to resolve doubled" when each took half as
+# long (#147). Time spent ("hours", "minutes_watched", "days_lost") adds up.
+_UNIT_TOKENS = {"ms", "sec", "secs", "second", "seconds", "min", "mins", "minute", "minutes",
+                "hr", "hrs", "hour", "hours", "day", "days", "week", "weeks", "month", "months"}
+_TOOK_TOKENS = {"open", "delivery", "lead", "response", "resolution", "transit", "cycle",
+                "handling", "processing", "shipping", "late", "overdue", "since", "until"}
+_TOOK_ALONE = {"latency", "turnaround", "wait", "waiting", "waited", "delay"}
+_SPENT_TOKENS = {"total", "sum", "spent", "worked"}
+_OTHER_TIMES = {"full", "part", "on", "first", "one", "over", "down", "up", "screen", "play"}
 # A measure named like these already says how rows combine: no "total" or
 # "average" is added to its name (#123).
 _SUM_WORDS = {"total", "totals", "sum", "count", "counts", "number", "num", "n"}
 _MEAN_WORDS = {"avg", "average", "mean", "median"}
 _AGG = ("auto", "sum", "mean", "count")
+
+
+def _is_level(name: str) -> bool:
+    """Whether a measure's name says each row has its own level of it, which
+    adds up to nothing: a rate, a price, a salary, a score, a time taken."""
+    words = [w for w in re.split(r"[^a-z0-9]+", re.sub(
+        r"(?<=[a-z])(?=[A-Z])", " ", str(name)).lower()) if w]
+    tokens = set(words)
+    if tokens & _NON_ADDITIVE_TOKENS:
+        return True
+    if tokens & _SPENT_TOKENS:
+        return False
+    if tokens & _TOOK_ALONE:
+        return True
+    for i, w in enumerate(words):
+        if (w in _UNIT_TOKENS or w == "time") and words[i + 1:i + 2] == ["to"]:
+            return True                  # hours to resolve, time to close
+    at = words.index("time") if "time" in tokens else 0
+    if at and words[at - 1] not in _OTHER_TIMES and set(words[at + 1:]) <= _UNIT_TOKENS | {"in"}:
+        return True                      # response time, lead time (days); not full time
+    return bool(tokens & _UNIT_TOKENS and tokens & _TOOK_TOKENS)
 # Name tokens that mark a measure as a percent-unit rate or share: compared in
 # percentage points, not relative percent (#67). "per" (deaths per 1,000)
 # rules it out.
@@ -892,6 +926,8 @@ class _Drafter:
         # labels drawn in row order (month names without a year, #116).
         self.x_parse: Optional[str] = "%Y-%m-%d"
         self.per_day = False              # values are averages per day of each period (#115)
+        self.day_sums = False             # ...and each day is several rows added up (#147)
+        self.row_means = False            # days of several rows, averaged
         # {category, or None for the whole: {period: (average, standard error)}}
         # when each value is an average of days: what ordinary variation is (#122).
         self.spread: dict[Optional[str], dict[Any, tuple[float, float]]] = {}
@@ -1661,12 +1697,14 @@ class _Drafter:
             ndays = work.groupby("__t")["__d"].nunique()
             out = work.groupby(by)[M].sum().reset_index()
             out[M] = out[M] / out["__t"].map(ndays)
+            self.day_sums = True
             self._measure_spread(work, C, M, log=True, whole=True)
         else:
             self._measure_spread(work, C, M, log=False, whole=additive or C is None)
             # One row per day (and category): a missing day was not reported,
             # so each period's value is the average of the days it has.
             out = work.groupby(by)[M].mean().reset_index()
+            self.row_means = int(cells.max()) > 1
             if C:
                 missing = cells.unstack(C).isna()
                 if missing.to_numpy().any():
@@ -1686,7 +1724,9 @@ class _Drafter:
                  else (lambda k: _week_label(k, pd)))
         if grain == "W":
             self.axis_label = lambda k: f"{k:%b} {k.day}"
-        how = "its average per day" if additive else "its average"
+        how = ("the average of its rows" if self.row_means else
+               "its total per day" if self.day_sums else
+               "its average per day" if additive else "its average")
         note = (f"(note) {T}: {len(distinct)} days of rows, so each whole {unit} is compared "
                 f"by {how} ({label(whole[0].start_time)} to {label(whole[-1].start_time)}), "
                 "not one day against another")
@@ -1695,6 +1735,12 @@ class _Drafter:
             note += (f"; left out as partial: {', '.join(gone[:4])}"
                      + (f" and {len(gone) - 4} more" if len(gone) > 4 else ""))
         self.time_notes.append(note)
+        if self.day_sums:
+            self.time_notes.append(
+                f"(note) a day has several rows, so they are added up"
+                + ("" if self.agg_choice != "auto" else f": {M} is read as an amount that adds up")
+                + f", and the story says \"{self._mname(M)}\" (pass agg=\"mean\" / --agg mean "
+                "for the average row)")
         return out, label
 
     def _measure_spread(self, work, C: Optional[str], M: str, *, log: bool, whole: bool) -> None:
@@ -1824,10 +1870,11 @@ class _Drafter:
                 "first-last to change)")
 
     def _subject(self, M: str, *, total: bool) -> str:
-        """How the measure is named in a headline: "Total orders", or
-        "Average daily orders" when each period is its average per day."""
+        """How the measure is named in a headline: "Total orders", or, when
+        each period is its average per day, "Average daily orders" (one row a
+        day) or "Total orders per day" (a day's rows added up, #147)."""
         if self.per_day:
-            return f"Average daily {_humanize(M)}"
+            return _sentence_case(self._mname(M))
         return f"Total {_humanize(M)}" if total else _sentence_case(self._mname(M))
 
     def _mname(self, M: str) -> str:
@@ -1835,11 +1882,13 @@ class _Drafter:
         name says how: "total salary" or "average salary", so a sum is never
         worded as each group's own value (#123)."""
         name = _humanize(M)
+        tokens = set(re.split(r"[^a-z0-9]+", M.lower()))
+        if self.day_sums:
+            return f"{name if tokens & _SUM_WORDS else f'total {name}'} per day"
         if self.per_day:
             return f"average daily {name}"
-        if not self.combined:
+        if not self.combined and not self.row_means:
             return name
-        tokens = set(re.split(r"[^a-z0-9]+", M.lower()))
         if self.agg == "sum":
             return name if tokens & _SUM_WORDS else f"total {name}"
         return name if tokens & _MEAN_WORDS else f"average {name}"
@@ -2173,7 +2222,7 @@ class _Drafter:
         # The axis title reads like the headline ("terawatt hours"), not like
         # the column ("terawatt_hours"). A column that is already words is
         # left as the plain channel it always was.
-        named = _humanize(M)
+        named = self._mname(M) if self.per_day else _humanize(M)
 
         def measure(series: Any) -> Any:
             return series if named == M else {"set": series, "title": named}
@@ -2184,7 +2233,7 @@ class _Drafter:
         rows = [{T: axis(p), C: str(c), M: _clean(full.loc[p, c])}
                 for p in periods for c in full.columns]
         cname = _humanize(C)
-        alt = (f"Animated chart of total {named} by {T}, {t0} to {t1}, as bars stacked by "
+        alt = (f"Animated chart of {named if self.per_day else f'total {named}'} by {T}, {t0} to {t1}, as bars stacked by "
                f"{cname} (from {_fmt_value(pts[0][1])} to {_fmt_value(pts[-1][1])}), which then "
                f"split into one line per {cname}"
                + ("" if total1 <= 0 else
@@ -2994,7 +3043,7 @@ class _Drafter:
 
         tokens = set(re.split(r"[^a-z0-9]+", M.lower()))
         additive = (self.agg_choice == "sum" or self.agg_choice == "auto"
-                    and not (tokens & _NON_ADDITIVE_TOKENS) and not self.series_melt)
+                    and not _is_level(M) and not self.series_melt)
         work = df.dropna(subset=[M]).copy()
         work[M] = pd.to_numeric(work[M], errors="coerce")
         work = work.dropna(subset=[M])
@@ -3030,10 +3079,10 @@ class _Drafter:
             if self.daily and not self.intraday:
                 work, label = self._whole_periods(work, T.name, C, M, additive, label)
                 if self.per_day:
-                    role[M].detail = "averaged per day of each period"
-            if not self.daily:
-                self._note_combined(work, ["__t"] + ([C] if C is not None else []), M,
-                                    f"{T.name} and {C}" if C is not None else T.name)
+                    role[M].detail = ("added up per day of each period" if self.day_sums
+                                      else "averaged per day of each period")
+            self._note_combined(work, ["__t"] + ([C] if C is not None else []), M,
+                                f"{T.name} and {C}" if C is not None else T.name)
             self._label = label
             periods = sorted(work["__t"].unique())
             if C is not None:

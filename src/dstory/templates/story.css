@@ -240,6 +240,27 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   overflow: hidden;
 }
 .scene--vizzu .scene__graphic > canvas { width: 100% !important; height: 100% !important; }
+/* The legend of a Vizzu chart, in a row above the plot (#87). */
+.vizzu-legend {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.vizzu-legend i {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+}
 .scene--vizzu__headline {
   font-family: var(--font-display);
   font-size: var(--step-1);

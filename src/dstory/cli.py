@@ -800,34 +800,56 @@ def recipes() -> None:
 
 
 @cli.command()
-@click.argument("slug", type=click.Path(exists=True, file_okay=False))
-@click.option("--port", "-p", default=8000, help="Port to serve on.")
+@click.argument("source", type=click.Path(exists=True))
+@click.option("--port", "-p", default=None, type=int,
+              help="Port to serve on (default: 8000, or the next free one).")
 @click.option("--no-open", is_flag=True, help="Don't open a browser automatically.")
-def preview(slug: str, port: int, no_open: bool) -> None:
-    """Serve SLUG locally for development.
+@click.option("--no-vet", is_flag=True, help="Don't vet the story after each save.")
+@click.option("--no-browser", is_flag=True,
+              help="Vet the text only, without the checks that need a browser.")
+def preview(source: str, port: int | None, no_open: bool, no_vet: bool, no_browser: bool) -> None:
+    """Show a story and reload it as you save.
 
-    Dev mode (unbundled index.html) fetches data.json, which browsers block
-    under file:// — so previewing an unbundled project needs a local server.
-    Ctrl+C to stop.
+    SOURCE is a project folder or a story written in Markdown (story.md). The
+    page is the one a reader gets. Save data.json, a scene script, story.md or
+    its data file and it is built again and reloaded where it was. What
+    `dstory vet` finds is listed in a corner of the page, and so is the reason
+    when a build fails. dist/ is not touched: run `dstory bundle` (or `dstory
+    build`) for the file to send. Ctrl+C to stop.
     """
-    import http.server
-    import functools
     import webbrowser
 
-    directory = str(Path(slug).resolve())
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=directory)
-    url = f"http://127.0.0.1:{port}/"
+    from .preview import Preview, serve
+
     try:
-        with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as httpd:
-            console.print(f"[green]{CHECK}[/green] Serving [bold]{slug}[/bold] at {url} — Ctrl+C to stop")
-            if not no_open:
-                webbrowser.open(url)
-            httpd.serve_forever()
+        story = Preview(source, vet=not no_vet, browser=False if no_browser else None,
+                        say=lambda text: console.print(f"  {escape(text)}", soft_wrap=True,
+                                                       highlight=False))
+    except (ValueError, FileNotFoundError) as e:
+        console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True, highlight=False)
+        sys.exit(1)
+    try:
+        httpd = serve(story, port)
+    except OSError as e:
+        story.close()
+        console.print(f"[red]{CROSS}[/red] Could not bind port {port or '8000 to 8019'}: "
+                      f"{escape(str(e))} (try --port)", soft_wrap=True)
+        sys.exit(1)
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/"
+    try:
+        story.start()
+        if story.state()["error"]:
+            story.say(f"not built: {story.state()['error']}")
+        console.print(f"[green]{CHECK}[/green] Serving [bold]{escape(str(source))}[/bold] at {url} "
+                      "- save a file and the page reloads. Ctrl+C to stop", soft_wrap=True)
+        if not no_open:
+            webbrowser.open(url)
+        httpd.serve_forever()
     except KeyboardInterrupt:
         console.print("\n[dim]Stopped.[/dim]")
-    except OSError as e:
-        console.print(f"[red]{CROSS}[/red] Could not bind port {port}: {escape(str(e))} (try --port)")
-        sys.exit(1)
+    finally:
+        httpd.server_close()
+        story.close()
 
 
 @cli.command()

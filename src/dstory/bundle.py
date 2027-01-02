@@ -71,7 +71,8 @@ class UnaccountedNumbersError(ClaimDriftError):
 def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
            check_claims: bool = True, a11y_extras: bool = True,
            upgrade: bool = True, root: Optional[str | Path] = None,
-           receipts: bool = True, strict: Optional[bool] = None) -> BundleResult:
+           receipts: bool = True, strict: Optional[bool] = None,
+           out: Optional[str | Path] = None) -> BundleResult:
     """Bundle <slug>/index.html → <slug>/dist/story.html.
 
     Args:
@@ -113,6 +114,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
                 browser from the inlined data. Scroll mode only for now. Turn
                 it off for one scene with scene.a11y.receipts, for the story
                 with meta.a11y.receipts, or here.
+        out: where to write the file, instead of <slug>/dist/story.html.
         upgrade: if True (default), a project's story.js / story.css that are
                 untouched copies from an older dstory release are refreshed
                 to this version first, so runtime fixes reach old projects.
@@ -420,7 +422,7 @@ def bundle(slug: str | Path, *, validate: bool = True, vendor: bool = False,
         )
 
     # Write output
-    out = project / "dist" / "story.html"
+    out = Path(out) if out is not None else project / "dist" / "story.html"
     out.parent.mkdir(parents=True, exist_ok=True)
     # LF line ends on every system: the same story is the same bytes (and
     # the same size) wherever it is built. Windows would write CRLF.

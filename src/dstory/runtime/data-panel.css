@@ -90,6 +90,12 @@ body.story-mode--slides .scene__bleedinner > .scene-tools {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh; }
+/* On a phone the chart runs the width of the screen, so it starts below the
+   panel, which hid the top of it (#87). */
+@media (max-width: 720px) {
+  body.story-mode--slides .scene > .scene-tools { top: 0.5rem; right: 1rem; }
+  body.story-mode--slides .scene--scrolly:has(> .scene-tools) { padding-top: 4.75rem; }
+}
 
 @media print {
   .scene-data__scroll { max-height: none; overflow: visible; }
