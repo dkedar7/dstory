@@ -423,7 +423,7 @@ story.md, line 8: No row of 'uk-electricity' has source = 'Cole'. Did you mean '
 `sales/story.md` with the tables its charts draw in `sales/data/`, and builds
 it. Every figure the draft states is already a `{=...}`. Edit the file, then
 `dstory build sales`. From a notebook:
-`dstory.draft(df, opener=False).to_markdown("sales")`.
+`dstory.draft(df, title="Sales", opener=False).to_markdown("sales")`.
 
 **What it is underneath.** `dstory build` writes an ordinary dstory project
 (`data.json`, `scenes/*.js`, the theme), so the vetter, `--vendor`, the themes
