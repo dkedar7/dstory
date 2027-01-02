@@ -321,6 +321,27 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   overflow: hidden;
 }
 .scene--vizzu .scene__graphic > canvas { width: 100% !important; height: 100% !important; }
+/* The legend of a Vizzu chart, in a row above the plot (#87). */
+.vizzu-legend {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.vizzu-legend i {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+}
 .scene--vizzu__headline {
   font-family: var(--font-display);
   font-size: var(--step-1);
@@ -926,6 +947,12 @@ body.story-mode--slides .scene__bleedinner > .scene-tools {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh; }
+/* On a phone the chart runs the width of the screen, so it starts below the
+   panel, which hid the top of it (#87). */
+@media (max-width: 720px) {
+  body.story-mode--slides .scene > .scene-tools { top: 0.5rem; right: 1rem; }
+  body.story-mode--slides .scene--scrolly:has(> .scene-tools) { padding-top: 5.25rem; }
+}
 
 @media print {
   .scene-data__scroll { max-height: none; overflow: visible; }
@@ -2236,6 +2263,68 @@ function thinAxisLabels(chart, mount) {
   });
 }
 
+// Vizzu puts its legend in a narrow column left of the plot and cuts the names
+// that do not fit: "Swimming l" for "Swimming lessons", at any width (#87). The
+// page writes the legend itself, in a row above the plot that wraps, and the
+// chart gets the full width. Vizzu keeps its own when the author styles or
+// places it, and when the colours are not one category's (a measure, two
+// dimensions, more categories than the palette has).
+function vizzuLegend(mount, scene, records, theme) {
+  const user = scene.style || {};
+  const palette = String((user.plot || theme.plot)?.marker?.colorPalette || "").split(/\s+/).filter(Boolean);
+  const dims = new Set((scene.series || []).filter(s => s.type !== "measure").map(s => s.name));
+  const frames = scene.frames || [];
+  const channel = (cfg, name) => {
+    const c = cfg?.channels && name in cfg.channels ? cfg.channels[name] : cfg?.[name];
+    return c === undefined ? undefined
+      : [].concat(c && typeof c === "object" && !Array.isArray(c) ? c.set ?? [] : c ?? []);
+  };
+  let box = null, key = null, pad = 0;
+  // The colour a frame draws with, its own or the one left by the frames before.
+  const colourAt = (i) => {
+    for (let k = Math.min(i, frames.length - 1); k >= 0; k--) {
+      const c = channel(frames[k]?.config, "color");
+      if (c) return c;
+    }
+    return [];
+  };
+  const own = !user.legend && !frames.some(f => f.config && ("legend" in f.config
+    || channel(f.config, "lightness")?.length || f.config.channels?.color?.range));
+  const names = (i) => {
+    const c = colourAt(i);
+    if (!own || c.length !== 1 || !dims.has(c[0])) return null;
+    const all = [...new Set(records.map(r => String(r[c[0]] ?? "")))];
+    return all.length <= palette.length && all.every(Boolean) ? all : null;
+  };
+  const measure = () => box ? Math.ceil(box.getBoundingClientRect().height) + 6 : 0;
+  return {
+    // What frame i adds to the chart's own config and style.
+    frame(i) {
+      const list = names(i);
+      const now = list ? list.join("\n") : "";
+      if (now !== key) {
+        key = now;
+        box?.remove();
+        box = list && el("div", { class: "vizzu-legend", "aria-hidden": "true" });
+        list?.forEach((name, k) => box.append(el("span", {},
+          el("i", { style: `background:${palette[k]}` }), name)));
+        if (box) mount.append(box);
+      }
+      pad = measure();
+      return list ? { config: { legend: null }, style: { paddingTop: `${pad}px` } }
+        : own ? { config: { legend: "auto" }, style: { paddingTop: null } } : { config: {}, style: {} };
+    },
+    // The names wrap onto more or fewer lines when the chart's width changes.
+    follow(chart) {
+      new ResizeObserver(() => {
+        if (!box || measure() === pad || !mount.clientWidth) return;
+        pad = measure();
+        chart.animate({ style: { paddingTop: `${pad}px` } }, 0).catch?.(() => {});
+      }).observe(mount);
+    },
+  };
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   // Words, never an empty box: the chart's description stands in while the
   // library loads, and stays when it cannot (offline, not built with
@@ -2286,12 +2375,15 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
+  const legend = vizzuLegend(mount, scene, records, themeStyle);
+  const first = legend.frame(0);
   try {
     await chart.animate({
       data: { series, records },
-      config: firstFrame.config || {},
-      style:  { ...themeStyle, ...userStyle },
+      config: { ...firstFrame.config, ...first.config },
+      style:  { ...themeStyle, ...first.style, ...userStyle },
     });
+    legend.follow(chart);
   } catch (e) {
     console.error(`[dstory] Vizzu init failed for scene "${scene.id}":`, e?.message || e);
     // Recover gracefully: re-try without the theme style override. Most of our
@@ -2321,8 +2413,8 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   // and any align/split resets explicitly in every frame.)
   let morphing = false;
   let queuedConfig = null;
-  function morphTo(config) {
-    if (morphing) { queuedConfig = config; return; }
+  function morphTo(target) {
+    if (morphing) { queuedConfig = target; return; }
     morphing = true;
     const next = () => {
       morphing = false;
@@ -2332,14 +2424,17 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
         morphTo(c);
       }
     };
-    chart.animate({ config }, duration).then(next, next);
+    chart.animate(target, duration).then(next, next);
   }
 
   // ctrl that the slides controller (or scroll mode) can call to morph to a frame.
   const ctrl = {
     onStep(i /*, direction */) {
       const frame = (scene.frames || [])[i];
-      if (frame && frame.config) morphTo(frame.config);
+      if (!frame || !frame.config) return;
+      const extra = legend.frame(i);
+      morphTo({ config: { ...frame.config, ...extra.config },
+        style: userStyle.paddingTop === undefined ? extra.style : {} });
     },
   };
 

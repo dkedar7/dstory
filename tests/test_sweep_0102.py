@@ -96,14 +96,15 @@ LONG = ("Youth soccer", "Swimming lessons", "Community garden")
 
 
 @pytest.mark.parametrize("mode", ["scroll", "slides"])
-def test_the_opener_legend_names_every_category_in_full(tmp_path, mode):
+@pytest.mark.parametrize("extras", [True, False], ids=["extras", "plain"])
+def test_the_opener_legend_names_every_category_in_full(tmp_path, mode, extras):
     """#87: Vizzu cut "Swimming lessons" to "Swimming l" at every width."""
     sync = pytest.importorskip("playwright.sync_api")
     rows = [(y, n, 100 + 40 * i + (y - 2020) * 9) for y in range(2020, 2026)
             for i, n in enumerate(LONG)]
     d = dstory.draft(pd.DataFrame(rows, columns=["year", "program", "signups"]), title="Programs")
     d.story["meta"]["mode"] = mode
-    out = dstory.build(d.story, tmp_path / "s", vendor=True)
+    out = dstory.build(d.story, tmp_path / "s", vendor=True, a11y_extras=extras)
     with sync.sync_playwright() as p:
         try:
             browser = p.chromium.launch()

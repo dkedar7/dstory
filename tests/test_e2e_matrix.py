@@ -217,6 +217,25 @@ def test_phone_charts_are_readable_width(pw, built, mode, extras):
     page.close()
 
 
+def test_a_phone_deck_keeps_listen_and_data_off_the_chart(pw, built):
+    """#87: the box sat on the top of the chart, where a legend is."""
+    page, errors = _open(pw, built["slides", True], 390, 780)
+    page.wait_for_selector("[data-slide-controls]:not([hidden])", timeout=15000)
+    seen = set()
+    for _ in range(int(page.text_content("[data-slide-indicator]").split(" / ")[1])):
+        cur = page.locator(".is-current").first
+        sid, tools = cur.get_attribute("id"), cur.locator("> .scene-tools")
+        if sid in ("s-scrolly", "s-vizzu") and tools.count():
+            box, chart = tools.bounding_box(), cur.locator(".scene__graphic").bounding_box()
+            assert box["y"] + box["height"] <= chart["y"] + 1, (sid, box, chart)
+            assert chart["height"] >= 0.35 * 780, (sid, chart)
+            seen.add(sid)
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(120)
+    assert "s-scrolly" in seen and not errors, (seen, errors)
+    page.close()
+
+
 def test_vet_flags_a_step_behind_its_chart(tmp_path):
     """The layout before #135, put back by hand."""
     old = ("@media (max-width: 720px) { .scene--scrolly .scene__graphic { height: 60vh "

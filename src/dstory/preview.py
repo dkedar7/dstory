@@ -42,7 +42,7 @@ class Preview:
     background; `state()` is what the page asks for twice a second."""
 
     def __init__(self, source: str | Path, *, vet: bool = True,
-                 browser: Optional[bool] = None, interval: float = 0.4,
+                 browser: Optional[bool] = None, interval: float = 0.4, upgrade: bool = True,
                  say: Callable[[str], None] = lambda text: None) -> None:
         source = Path(source).resolve()
         if source.is_dir() and not (source / "index.html").is_file() \
@@ -57,7 +57,7 @@ class Preview:
                 f"{source} holds neither a dstory project (index.html and data.json) nor a "
                 "story.md.")
         self.source, self.vet, self.browser = source, vet, browser
-        self.interval, self.say = interval, say
+        self.interval, self.say, self.upgrade = interval, say, upgrade
         self._tmp = tempfile.TemporaryDirectory(prefix="dstory-preview-", ignore_cleanup_errors=True)
         self.work = Path(self._tmp.name)
         self.page: Optional[bytes] = None
@@ -129,7 +129,7 @@ class Preview:
                 html = build(self.source, self.work / "project", vet=False, check_claims=False).html
                 return Path(html).read_bytes(), self.work / "project" / "data.json"
             from .bundle import bundle
-            bundle(self.source, check_claims=False, out=out)
+            bundle(self.source, check_claims=False, out=out, upgrade=self.upgrade)
         return out.read_bytes(), self.source / "data.json"
 
     def _check(self, browser: bool) -> None:

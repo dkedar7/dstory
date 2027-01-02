@@ -35,9 +35,9 @@ below.
 
 ## Next, in order
 
-1. **A preview that reloads as you save**, with what `vet` found on the page, for
-   projects and Markdown stories
-   ([#80](https://github.com/dkedar7/dstory/issues/80)).
+1. **Period columns read as time**: "2023 revenue" and "2024 revenue", "Jan 2025",
+   before and after
+   ([#149](https://github.com/dkedar7/dstory/issues/149)).
 2. **The story in the file without JavaScript**: headlines, numbers and tables as
    plain HTML, for search, AI crawlers, link previews and archives
    ([#146](https://github.com/dkedar7/dstory/issues/146)).

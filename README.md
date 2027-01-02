@@ -557,8 +557,7 @@ after the story was bundled. Three limits to know:
   annotation typed into the figure itself is not caught (the
   [vetter benchmark](https://dkedar7.github.io/dstory/evidence/) lists it as
   a miss).
-- `dstory preview` shows the figure as drawn; the restyle happens at bundle
-  time. Altair and Plotly figures, and a different figure for each step of a
+- Altair and Plotly figures, and a different figure for each step of a
   scrolly scene, are not supported yet.
 
 matplotlib is not a dependency of dstory: `build()` uses the one you drew the
@@ -628,7 +627,8 @@ dstory init my-story --theme editorial-noir --audience general-public
 dstory scene my-story scene-trend --from line-reveal
 #    ...then edit my-story/data.json (datasets, headlines, claims, sources)
 
-# 3. Preview while authoring
+# 3. Preview while authoring: save a file and the page reloads, with what
+#    vet finds listed in a corner
 dstory preview my-story
 
 # 4. Bundle to a single self-contained HTML file
@@ -638,6 +638,25 @@ dstory bundle my-story --vendor
 # 5. Vet before delivery
 dstory vet my-story/dist/story.html --data my-story/data.json
 ```
+
+### Edit, save, see it: `dstory preview`
+
+```bash
+dstory preview my-story        # a project
+dstory preview story.md        # or a story written in Markdown
+```
+
+This opens the page a reader will get. Save `data.json`, a scene script,
+`story.md` or its data file and the page is built again and reloads where you
+were. A corner of it lists what `dstory vet` finds: the checks of the text and
+its numbers at once, the ones that need a browser when they are done. So a
+headline that no longer matches the data says so as you write it, next to the
+chart. If a file does not build, the last page that worked stays, with the
+reason.
+
+`dist/` is not touched; `dstory bundle` (or `dstory build`) writes the file to
+send. `--no-vet` leaves the checks out, `--no-browser` keeps only the quick
+ones, and the server answers this computer only.
 
 Sources go in `meta.sources`. Each one is a name, with a link and a date if
 you have them; a plain string is read as the name:
@@ -965,7 +984,7 @@ To turn it off: `"a11y": {"receipts": false}` on a scene, the same under
 `meta` for the whole story, or `--no-receipts` (`build(..., receipts=False)`)
 for one build. A custom scene draws its own text, so it hands over the element
 that shows the figure: `window.STORY.receipt?.(element, "claim-id")`. (The
-`?.` matters: `dstory preview` and a story with receipts off have no
+`?.` matters: a deck and a story with receipts off have no
 `receipt` to call, and the scene should still draw.) To name an
 operand in your own words, give it a label:
 `{"sum": "end", "where": {"source": "Coal"}, "label": "Coal's share in 2024"}`.
@@ -994,14 +1013,14 @@ is `docs/compare/index.html`.
 | | Closeread 1.0.1 on Quarto 1.11.9 | dstory |
 |---|---|---|
 | The author writes | 63 lines in a `.qmd` (30 of Python) | 1 command |
-| Build time, median of 3 | 19 s | 17 s, browser checks included |
-| As one file | 1,490 KB (`embed-resources: true`) | 770 KB (`--vendor`, fonts included) |
+| Build time, median of 3 | 19 s | 19 s, browser checks included |
+| As one file | 1,490 KB (`embed-resources: true`) | 774 KB (`--vendor`, fonts included) |
 | That file with no network | 3 of 3 charts; asks for nothing | 3 of 3 charts; asks for nothing |
 | Smallest chart label on a 390 px phone | about 6.4 px (the figures are pictures) | about 11 px |
 | axe-core failures, desktop and phone | 0 and 1 | 0 and 0 |
 | Three errors typed into the prose | 3 published | 2 stopped, 1 built with a note |
 
-Measured on 2027-01-01 by `scripts/build_compare.py` (the Closeread side on
+Measured on 2027-01-02 by `scripts/build_compare.py` (the Closeread side on
 2026-12-27, so the two build times were not taken back to back). The
 Closeread document was written for the comparison and is in the repository
 (`docs/compare/closeread/britain-quit-coal.qmd`), so anyone can check that it

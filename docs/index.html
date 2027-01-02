@@ -252,7 +252,7 @@ dstory init my-story --theme editorial-noir --audience general-public
 <span class="c-com"># 2. Add scenes: from the cookbook, a blank stub, or by hand</span>
 dstory scene my-story scene-trend --from line-reveal
 
-<span class="c-com"># 3. Preview while authoring</span>
+<span class="c-com"># 3. Preview while authoring: save, and the page reloads with vet's findings</span>
 dstory preview my-story
 
 <span class="c-com"># 4. Bundle to a single self-contained HTML file (--vendor: works offline)</span>
@@ -366,8 +366,7 @@ know. A figure shown as drawn is checked against its own background: matplotlib&
 orange line on white has a contrast of 2.5:1 and fails the 3:1 floor, while every colour of every
 bundled theme clears it. The vetter does not read numbers printed inside a figure, so a wrong
 annotation typed into the figure is not caught (the <a href="evidence/index.html">vetter
-benchmark</a> lists it as a miss). And <code>dstory preview</code> shows the figure as drawn: the
-restyle happens at bundle time. Altair and Plotly figures, and a different figure for each step of
+benchmark</a> lists it as a miss). Altair and Plotly figures, and a different figure for each step of
 a scrolly scene, are not supported yet. matplotlib is not a dependency of dstory:
 <code>build()</code> uses the one you drew the figure with.</p>
 
@@ -520,7 +519,7 @@ Before  start where source is Coal   31.8
 <code>dstory draft</code> writes.</p>
 <table>
   <tr><td>Turn it off</td><td><code>"a11y": {"receipts": false}</code> on a scene or under <code>meta</code>; <code>--no-receipts</code>; <code>build(..., receipts=False)</code>.</td></tr>
-  <tr><td>A custom scene</td><td>Hands over the element that shows the figure: <code>window.STORY.receipt?.(element, "claim-id")</code>. Keep the <code>?.</code>: a deck, <code>dstory preview</code> and a story with receipts off have no <code>receipt</code> to call.</td></tr>
+  <tr><td>A custom scene</td><td>Hands over the element that shows the figure: <code>window.STORY.receipt?.(element, "claim-id")</code>. Keep the <code>?.</code>: a deck and a story with receipts off have no <code>receipt</code> to call.</td></tr>
   <tr><td>Your own words</td><td><code>"label"</code> on an operand names it in the panel: <code>{"sum": "end", "where": {"source": "Coal"}, "label": "Coal's share in 2024"}</code>.</td></tr>
   <tr><td>The vetter</td><td>Opens every receipt in a browser at three widths: it must open, fit the screen, take keyboard focus and recompute to the claim&rsquo;s value. A figure data.json says is on the page, and the page does not show, fails.</td></tr>
 </table>
@@ -609,7 +608,7 @@ with the animated scene: save it, turn off Wi-Fi and open it.</p>
 steps to start from and lists the parts of the picture a step can name. A scene file you have edited is never replaced unless you add <code>--force</code>, which saves your copy to <code>.dstory-backup/scenes/</code> first.</td></tr>
   <tr><td><code>dstory recipes</code></td><td>List the cookbook recipes.</td></tr>
   <tr><td><code>dstory build</code></td><td>From 0.18. A story written as Markdown → project and <code>dist/story.html</code>, vetted. <code>--out</code> for the project folder, <code>--vendor</code> for offline, <code>--no-vet</code>, <code>--no-browser</code>, <code>--no-receipts</code>. <code>dstory draft data.csv --markdown</code> writes a <code>story.md</code> to start from.</td></tr>
-  <tr><td><code>dstory preview</code></td><td>Local dev server (unbundled projects fetch data.json, which <code>file://</code> blocks).</td></tr>
+  <tr><td><code>dstory preview</code></td><td>The page a reader will get, from a project or a <code>story.md</code>. Save a file and it is built again and reloads where you were, with what <code>dstory vet</code> finds listed in a corner. <code>dist/</code> is not touched. <code>--no-vet</code>, <code>--no-browser</code> (quick checks only), <code>--no-upgrade</code>, <code>--port</code>.</td></tr>
   <tr><td><code>dstory bundle</code></td><td>Project → <code>dist/story.html</code> — <code>--vendor</code> for offline, <code>--no-validate</code> to skip schema checks, <code>--no-receipts</code> to leave the numbers in the text as plain text.</td></tr>
   <tr><td><code>dstory vet</code></td><td>5-dimension report — <code>--no-browser</code> for static checks only.</td></tr>
   <tr><td><code>dstory themes</code></td><td>List the 8 brand presets.</td></tr>

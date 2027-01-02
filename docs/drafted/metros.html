@@ -345,6 +345,27 @@ h1, h2, h3, h4, p, li, figcaption, blockquote, .step {
   overflow: hidden;
 }
 .scene--vizzu .scene__graphic > canvas { width: 100% !important; height: 100% !important; }
+/* The legend of a Vizzu chart, in a row above the plot (#87). */
+.vizzu-legend {
+  position: absolute;
+  inset: 0.5rem 0.5rem auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.9rem;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  pointer-events: none;
+}
+.vizzu-legend i {
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+}
 .scene--vizzu__headline {
   font-family: var(--font-display);
   font-size: var(--step-1);
@@ -856,7 +877,7 @@ body.story-mode--slides .atmosphere--vignette { opacity: 0.5; }
 }
 
 </style>
-<script>window.__STORY_DATA__ = {"meta": {"title": "Every market cooled after 2021", "subtitle": "", "deck": "", "author": "", "published": "2027-01-01", "theme": "minimal-light", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative home sales by metro, in thousands (synthetic data)"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total homes sold rose 5.9% between 2016 and 2024", "value": 5.9121, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "homes_sold", "where": {"year": "2024-01-01"}}, "before": {"sum": "homes_sold", "where": {"year": "2016-01-01"}}}}, {"id": "c-trend-peak", "text": "It peaked in 2021, then fell 21% by 2024.", "value": -20.6361, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "homes_sold", "where": {"year": "2024-01-01"}}, "before": {"sum": "homes_sold", "where": {"year": "2021-01-01"}}}}, {"id": "c-shift", "text": "Phoenix rose 14% between 2016 and 2024", "value": 13.75, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"metro": "Phoenix"}}, "before": {"sum": "start", "where": {"metro": "Phoenix"}}}}, {"id": "c-shift-contrast", "text": "Denver, by contrast, fell 3.8%.", "value": -3.8462, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"metro": "Denver"}}, "before": {"sum": "start", "where": {"metro": "Denver"}}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Total homes sold rose 5.9% between 2016 and 2024", "commentary": "It peaked in 2021, then fell 21% by 2024.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "trend", "alt": "Line chart of total homes sold from 2016 to 2024: it goes from 198 to 210, peaking at 264 in 2021.", "width": "default", "chrome": true, "annotation": {"text": "Peak: 264", "x": "2021-01-01", "y": 264.1}, "config": {"x": "year", "y": "homes_sold", "parse": "%Y-%m-%d", "format": ",.0f"}}, {"id": "scene-panels", "kind": "simple", "headline": "Every metro peaked in 2021", "commentary": "Each panel has its own scale, so compare shapes, not heights.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "panels", "alt": "Small multiples, one line chart of homes sold per metro from 2016 to 2024, each on its own scale: Austin goes from 30 to 30; Boise goes from 9 to 9.9; Denver goes from 52 to 50; Fargo goes from 3.1 to 3.4; Phoenix goes from 80 to 91; Reno goes from 6 to 5.8; Spokane goes from 6.8 to 7; Tulsa goes from 11 to 12.5.", "width": "default", "chrome": true, "config": {"x": "year", "series": "metro", "y": "homes_sold", "parse": "%Y-%m-%d", "highlight": [], "format": ",.0f", "scale": "independent"}}, {"id": "scene-shift", "kind": "simple", "headline": "Phoenix rose 14% between 2016 and 2024", "commentary": "Denver, by contrast, fell 3.8%.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "shift", "alt": "Dot chart, sorted by percent change, of homes sold by metro, 2016 versus 2024: Phoenix goes from 80 to 91; Denver goes from 52 to 50.", "width": "default", "chrome": true, "config": {"label": "metro", "start": "start", "end": "end", "start_label": "2016", "end_label": "2024", "highlight": ["Phoenix", "Denver"], "format": ",.1f", "sort": "pct"}}], "datasets": {"trend": [{"year": "2016-01-01", "homes_sold": 197.9}, {"year": "2017-01-01", "homes_sold": 207.2}, {"year": "2018-01-01", "homes_sold": 214.2}, {"year": "2019-01-01", "homes_sold": 224.4}, {"year": "2020-01-01", "homes_sold": 242.4}, {"year": "2021-01-01", "homes_sold": 264.1}, {"year": "2022-01-01", "homes_sold": 224}, {"year": "2023-01-01", "homes_sold": 203.7}, {"year": "2024-01-01", "homes_sold": 209.6}], "panels": [{"year": "2016-01-01", "metro": "Austin", "homes_sold": 30}, {"year": "2017-01-01", "metro": "Austin", "homes_sold": 32}, {"year": "2018-01-01", "metro": "Austin", "homes_sold": 33}, {"year": "2019-01-01", "metro": "Austin", "homes_sold": 35}, {"year": "2020-01-01", "metro": "Austin", "homes_sold": 38}, {"year": "2021-01-01", "metro": "Austin", "homes_sold": 41}, {"year": "2022-01-01", "metro": "Austin", "homes_sold": 33}, {"year": "2023-01-01", "metro": "Austin", "homes_sold": 29}, {"year": "2024-01-01", "metro": "Austin", "homes_sold": 30}, {"year": "2016-01-01", "metro": "Boise", "homes_sold": 9}, {"year": "2017-01-01", "metro": "Boise", "homes_sold": 9.6}, {"year": "2018-01-01", "metro": "Boise", "homes_sold": 10.2}, {"year": "2019-01-01", "metro": "Boise", "homes_sold": 10.8}, {"year": "2020-01-01", "metro": "Boise", "homes_sold": 11.9}, {"year": "2021-01-01", "metro": "Boise", "homes_sold": 12.6}, {"year": "2022-01-01", "metro": "Boise", "homes_sold": 10.4}, {"year": "2023-01-01", "metro": "Boise", "homes_sold": 9.6}, {"year": "2024-01-01", "metro": "Boise", "homes_sold": 9.9}, {"year": "2016-01-01", "metro": "Denver", "homes_sold": 52}, {"year": "2017-01-01", "metro": "Denver", "homes_sold": 54}, {"year": "2018-01-01", "metro": "Denver", "homes_sold": 55}, {"year": "2019-01-01", "metro": "Denver", "homes_sold": 57}, {"year": "2020-01-01", "metro": "Denver", "homes_sold": 61}, {"year": "2021-01-01", "metro": "Denver", "homes_sold": 66}, {"year": "2022-01-01", "metro": "Denver", "homes_sold": 55}, {"year": "2023-01-01", "metro": "Denver", "homes_sold": 49}, {"year": "2024-01-01", "metro": "Denver", "homes_sold": 50}, {"year": "2016-01-01", "metro": "Fargo", "homes_sold": 3.1}, {"year": "2017-01-01", "metro": "Fargo", "homes_sold": 3.2}, {"year": "2018-01-01", "metro": "Fargo", "homes_sold": 3.2}, {"year": "2019-01-01", "metro": "Fargo", "homes_sold": 3.3}, {"year": "2020-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2021-01-01", "metro": "Fargo", "homes_sold": 3.6}, {"year": "2022-01-01", "metro": "Fargo", "homes_sold": 3.5}, {"year": "2023-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2024-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2016-01-01", "metro": "Phoenix", "homes_sold": 80}, {"year": "2017-01-01", "metro": "Phoenix", "homes_sold": 84}, {"year": "2018-01-01", "metro": "Phoenix", "homes_sold": 88}, {"year": "2019-01-01", "metro": "Phoenix", "homes_sold": 93}, {"year": "2020-01-01", "metro": "Phoenix", "homes_sold": 101}, {"year": "2021-01-01", "metro": "Phoenix", "homes_sold": 112}, {"year": "2022-01-01", "metro": "Phoenix", "homes_sold": 96}, {"year": "2023-01-01", "metro": "Phoenix", "homes_sold": 88}, {"year": "2024-01-01", "metro": "Phoenix", "homes_sold": 91}, {"year": "2016-01-01", "metro": "Reno", "homes_sold": 6}, {"year": "2017-01-01", "metro": "Reno", "homes_sold": 6.2}, {"year": "2018-01-01", "metro": "Reno", "homes_sold": 6.3}, {"year": "2019-01-01", "metro": "Reno", "homes_sold": 6.4}, {"year": "2020-01-01", "metro": "Reno", "homes_sold": 6.9}, {"year": "2021-01-01", "metro": "Reno", "homes_sold": 7.2}, {"year": "2022-01-01", "metro": "Reno", "homes_sold": 6.1}, {"year": "2023-01-01", "metro": "Reno", "homes_sold": 5.6}, {"year": "2024-01-01", "metro": "Reno", "homes_sold": 5.8}, {"year": "2016-01-01", "metro": "Spokane", "homes_sold": 6.8}, {"year": "2017-01-01", "metro": "Spokane", "homes_sold": 7}, {"year": "2018-01-01", "metro": "Spokane", "homes_sold": 7.1}, {"year": "2019-01-01", "metro": "Spokane", "homes_sold": 7.3}, {"year": "2020-01-01", "metro": "Spokane", "homes_sold": 7.8}, {"year": "2021-01-01", "metro": "Spokane", "homes_sold": 8.2}, {"year": "2022-01-01", "metro": "Spokane", "homes_sold": 7.4}, {"year": "2023-01-01", "metro": "Spokane", "homes_sold": 6.9}, {"year": "2024-01-01", "metro": "Spokane", "homes_sold": 7}, {"year": "2016-01-01", "metro": "Tulsa", "homes_sold": 11}, {"year": "2017-01-01", "metro": "Tulsa", "homes_sold": 11.2}, {"year": "2018-01-01", "metro": "Tulsa", "homes_sold": 11.4}, {"year": "2019-01-01", "metro": "Tulsa", "homes_sold": 11.6}, {"year": "2020-01-01", "metro": "Tulsa", "homes_sold": 12.4}, {"year": "2021-01-01", "metro": "Tulsa", "homes_sold": 13.5}, {"year": "2022-01-01", "metro": "Tulsa", "homes_sold": 12.6}, {"year": "2023-01-01", "metro": "Tulsa", "homes_sold": 12.2}, {"year": "2024-01-01", "metro": "Tulsa", "homes_sold": 12.5}], "shift": [{"metro": "Austin", "start": 30, "end": 30}, {"metro": "Boise", "start": 9, "end": 9.9}, {"metro": "Denver", "start": 52, "end": 50}, {"metro": "Fargo", "start": 3.1, "end": 3.4}, {"metro": "Phoenix", "start": 80, "end": 91}, {"metro": "Reno", "start": 6, "end": 5.8}, {"metro": "Spokane", "start": 6.8, "end": 7}, {"metro": "Tulsa", "start": 11, "end": 12.5}]}};</script>
+<script>window.__STORY_DATA__ = {"meta": {"title": "Every market cooled after 2021", "subtitle": "", "deck": "", "author": "", "published": "2027-01-02", "theme": "minimal-light", "audience": "general-public", "mode": "scroll", "sources": [{"name": "Illustrative home sales by metro, in thousands (synthetic data)"}], "lang": "en", "dir": "ltr", "description": ""}, "claims": [{"id": "c-trend", "text": "Total homes sold rose 5.9% between 2016 and 2024", "value": 5.9121, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "homes_sold", "where": {"year": "2024-01-01"}}, "before": {"sum": "homes_sold", "where": {"year": "2016-01-01"}}}}, {"id": "c-trend-peak", "text": "It peaked in 2021, then fell 21% by 2024.", "value": -20.6361, "unit": "pct", "scene": "scene-trend", "from": {"op": "pct", "after": {"sum": "homes_sold", "where": {"year": "2024-01-01"}}, "before": {"sum": "homes_sold", "where": {"year": "2021-01-01"}}}}, {"id": "c-shift", "text": "Phoenix rose 14% between 2016 and 2024", "value": 13.75, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"metro": "Phoenix"}}, "before": {"sum": "start", "where": {"metro": "Phoenix"}}}}, {"id": "c-shift-contrast", "text": "Denver, by contrast, fell 3.8%.", "value": -3.8462, "unit": "pct", "scene": "scene-shift", "from": {"op": "pct", "after": {"sum": "end", "where": {"metro": "Denver"}}, "before": {"sum": "start", "where": {"metro": "Denver"}}}}], "scenes": [{"id": "scene-trend", "kind": "simple", "headline": "Total homes sold rose 5.9% between 2016 and 2024", "commentary": "It peaked in 2021, then fell 21% by 2024.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "trend", "alt": "Line chart of total homes sold from 2016 to 2024: it goes from 198 to 210, peaking at 264 in 2021.", "width": "default", "chrome": true, "annotation": {"text": "Peak: 264", "x": "2021-01-01", "y": 264.1}, "config": {"x": "year", "y": "homes_sold", "parse": "%Y-%m-%d", "format": ",.0f"}}, {"id": "scene-panels", "kind": "simple", "headline": "Every metro peaked in 2021", "commentary": "Each panel has its own scale, so compare shapes, not heights.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "panels", "alt": "Small multiples, one line chart of homes sold per metro from 2016 to 2024, each on its own scale: Austin goes from 30 to 30; Boise goes from 9 to 9.9; Denver goes from 52 to 50; Fargo goes from 3.1 to 3.4; Phoenix goes from 80 to 91; Reno goes from 6 to 5.8; Spokane goes from 6.8 to 7; Tulsa goes from 11 to 12.5.", "width": "default", "chrome": true, "config": {"x": "year", "series": "metro", "y": "homes_sold", "parse": "%Y-%m-%d", "highlight": [], "format": ",.0f", "scale": "independent"}}, {"id": "scene-shift", "kind": "simple", "headline": "Phoenix rose 14% between 2016 and 2024", "commentary": "Denver, by contrast, fell 3.8%.", "source_line": "Source: Illustrative home sales by metro, in thousands (synthetic data).", "dataset": "shift", "alt": "Dot chart, sorted by percent change, of homes sold by metro, 2016 versus 2024: Phoenix goes from 80 to 91; Denver goes from 52 to 50.", "width": "default", "chrome": true, "config": {"label": "metro", "start": "start", "end": "end", "start_label": "2016", "end_label": "2024", "highlight": ["Phoenix", "Denver"], "format": ",.1f", "sort": "pct"}}], "datasets": {"trend": [{"year": "2016-01-01", "homes_sold": 197.9}, {"year": "2017-01-01", "homes_sold": 207.2}, {"year": "2018-01-01", "homes_sold": 214.2}, {"year": "2019-01-01", "homes_sold": 224.4}, {"year": "2020-01-01", "homes_sold": 242.4}, {"year": "2021-01-01", "homes_sold": 264.1}, {"year": "2022-01-01", "homes_sold": 224}, {"year": "2023-01-01", "homes_sold": 203.7}, {"year": "2024-01-01", "homes_sold": 209.6}], "panels": [{"year": "2016-01-01", "metro": "Austin", "homes_sold": 30}, {"year": "2017-01-01", "metro": "Austin", "homes_sold": 32}, {"year": "2018-01-01", "metro": "Austin", "homes_sold": 33}, {"year": "2019-01-01", "metro": "Austin", "homes_sold": 35}, {"year": "2020-01-01", "metro": "Austin", "homes_sold": 38}, {"year": "2021-01-01", "metro": "Austin", "homes_sold": 41}, {"year": "2022-01-01", "metro": "Austin", "homes_sold": 33}, {"year": "2023-01-01", "metro": "Austin", "homes_sold": 29}, {"year": "2024-01-01", "metro": "Austin", "homes_sold": 30}, {"year": "2016-01-01", "metro": "Boise", "homes_sold": 9}, {"year": "2017-01-01", "metro": "Boise", "homes_sold": 9.6}, {"year": "2018-01-01", "metro": "Boise", "homes_sold": 10.2}, {"year": "2019-01-01", "metro": "Boise", "homes_sold": 10.8}, {"year": "2020-01-01", "metro": "Boise", "homes_sold": 11.9}, {"year": "2021-01-01", "metro": "Boise", "homes_sold": 12.6}, {"year": "2022-01-01", "metro": "Boise", "homes_sold": 10.4}, {"year": "2023-01-01", "metro": "Boise", "homes_sold": 9.6}, {"year": "2024-01-01", "metro": "Boise", "homes_sold": 9.9}, {"year": "2016-01-01", "metro": "Denver", "homes_sold": 52}, {"year": "2017-01-01", "metro": "Denver", "homes_sold": 54}, {"year": "2018-01-01", "metro": "Denver", "homes_sold": 55}, {"year": "2019-01-01", "metro": "Denver", "homes_sold": 57}, {"year": "2020-01-01", "metro": "Denver", "homes_sold": 61}, {"year": "2021-01-01", "metro": "Denver", "homes_sold": 66}, {"year": "2022-01-01", "metro": "Denver", "homes_sold": 55}, {"year": "2023-01-01", "metro": "Denver", "homes_sold": 49}, {"year": "2024-01-01", "metro": "Denver", "homes_sold": 50}, {"year": "2016-01-01", "metro": "Fargo", "homes_sold": 3.1}, {"year": "2017-01-01", "metro": "Fargo", "homes_sold": 3.2}, {"year": "2018-01-01", "metro": "Fargo", "homes_sold": 3.2}, {"year": "2019-01-01", "metro": "Fargo", "homes_sold": 3.3}, {"year": "2020-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2021-01-01", "metro": "Fargo", "homes_sold": 3.6}, {"year": "2022-01-01", "metro": "Fargo", "homes_sold": 3.5}, {"year": "2023-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2024-01-01", "metro": "Fargo", "homes_sold": 3.4}, {"year": "2016-01-01", "metro": "Phoenix", "homes_sold": 80}, {"year": "2017-01-01", "metro": "Phoenix", "homes_sold": 84}, {"year": "2018-01-01", "metro": "Phoenix", "homes_sold": 88}, {"year": "2019-01-01", "metro": "Phoenix", "homes_sold": 93}, {"year": "2020-01-01", "metro": "Phoenix", "homes_sold": 101}, {"year": "2021-01-01", "metro": "Phoenix", "homes_sold": 112}, {"year": "2022-01-01", "metro": "Phoenix", "homes_sold": 96}, {"year": "2023-01-01", "metro": "Phoenix", "homes_sold": 88}, {"year": "2024-01-01", "metro": "Phoenix", "homes_sold": 91}, {"year": "2016-01-01", "metro": "Reno", "homes_sold": 6}, {"year": "2017-01-01", "metro": "Reno", "homes_sold": 6.2}, {"year": "2018-01-01", "metro": "Reno", "homes_sold": 6.3}, {"year": "2019-01-01", "metro": "Reno", "homes_sold": 6.4}, {"year": "2020-01-01", "metro": "Reno", "homes_sold": 6.9}, {"year": "2021-01-01", "metro": "Reno", "homes_sold": 7.2}, {"year": "2022-01-01", "metro": "Reno", "homes_sold": 6.1}, {"year": "2023-01-01", "metro": "Reno", "homes_sold": 5.6}, {"year": "2024-01-01", "metro": "Reno", "homes_sold": 5.8}, {"year": "2016-01-01", "metro": "Spokane", "homes_sold": 6.8}, {"year": "2017-01-01", "metro": "Spokane", "homes_sold": 7}, {"year": "2018-01-01", "metro": "Spokane", "homes_sold": 7.1}, {"year": "2019-01-01", "metro": "Spokane", "homes_sold": 7.3}, {"year": "2020-01-01", "metro": "Spokane", "homes_sold": 7.8}, {"year": "2021-01-01", "metro": "Spokane", "homes_sold": 8.2}, {"year": "2022-01-01", "metro": "Spokane", "homes_sold": 7.4}, {"year": "2023-01-01", "metro": "Spokane", "homes_sold": 6.9}, {"year": "2024-01-01", "metro": "Spokane", "homes_sold": 7}, {"year": "2016-01-01", "metro": "Tulsa", "homes_sold": 11}, {"year": "2017-01-01", "metro": "Tulsa", "homes_sold": 11.2}, {"year": "2018-01-01", "metro": "Tulsa", "homes_sold": 11.4}, {"year": "2019-01-01", "metro": "Tulsa", "homes_sold": 11.6}, {"year": "2020-01-01", "metro": "Tulsa", "homes_sold": 12.4}, {"year": "2021-01-01", "metro": "Tulsa", "homes_sold": 13.5}, {"year": "2022-01-01", "metro": "Tulsa", "homes_sold": 12.6}, {"year": "2023-01-01", "metro": "Tulsa", "homes_sold": 12.2}, {"year": "2024-01-01", "metro": "Tulsa", "homes_sold": 12.5}], "shift": [{"metro": "Austin", "start": 30, "end": 30}, {"metro": "Boise", "start": 9, "end": 9.9}, {"metro": "Denver", "start": 52, "end": 50}, {"metro": "Fargo", "start": 3.1, "end": 3.4}, {"metro": "Phoenix", "start": 80, "end": 91}, {"metro": "Reno", "start": 6, "end": 5.8}, {"metro": "Spokane", "start": 6.8, "end": 7}, {"metro": "Tulsa", "start": 11, "end": 12.5}]}};</script>
 <style data-dstory="data-panel">
 /* dstory data panel (see data-panel.js). Quiet by default, like the source
    line; colours inherit from the scene so contrast follows the theme. */
@@ -950,6 +971,12 @@ body.story-mode--slides .scene__bleedinner > .scene-tools {
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
 }
 body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh; }
+/* On a phone the chart runs the width of the screen, so it starts below the
+   panel, which hid the top of it (#87). */
+@media (max-width: 720px) {
+  body.story-mode--slides .scene > .scene-tools { top: 0.5rem; right: 1rem; }
+  body.story-mode--slides .scene--scrolly:has(> .scene-tools) { padding-top: 5.25rem; }
+}
 
 @media print {
   .scene-data__scroll { max-height: none; overflow: visible; }
@@ -2678,6 +2705,68 @@ function thinAxisLabels(chart, mount) {
   });
 }
 
+// Vizzu puts its legend in a narrow column left of the plot and cuts the names
+// that do not fit: "Swimming l" for "Swimming lessons", at any width (#87). The
+// page writes the legend itself, in a row above the plot that wraps, and the
+// chart gets the full width. Vizzu keeps its own when the author styles or
+// places it, and when the colours are not one category's (a measure, two
+// dimensions, more categories than the palette has).
+function vizzuLegend(mount, scene, records, theme) {
+  const user = scene.style || {};
+  const palette = String((user.plot || theme.plot)?.marker?.colorPalette || "").split(/\s+/).filter(Boolean);
+  const dims = new Set((scene.series || []).filter(s => s.type !== "measure").map(s => s.name));
+  const frames = scene.frames || [];
+  const channel = (cfg, name) => {
+    const c = cfg?.channels && name in cfg.channels ? cfg.channels[name] : cfg?.[name];
+    return c === undefined ? undefined
+      : [].concat(c && typeof c === "object" && !Array.isArray(c) ? c.set ?? [] : c ?? []);
+  };
+  let box = null, key = null, pad = 0;
+  // The colour a frame draws with, its own or the one left by the frames before.
+  const colourAt = (i) => {
+    for (let k = Math.min(i, frames.length - 1); k >= 0; k--) {
+      const c = channel(frames[k]?.config, "color");
+      if (c) return c;
+    }
+    return [];
+  };
+  const own = !user.legend && !frames.some(f => f.config && ("legend" in f.config
+    || channel(f.config, "lightness")?.length || f.config.channels?.color?.range));
+  const names = (i) => {
+    const c = colourAt(i);
+    if (!own || c.length !== 1 || !dims.has(c[0])) return null;
+    const all = [...new Set(records.map(r => String(r[c[0]] ?? "")))];
+    return all.length <= palette.length && all.every(Boolean) ? all : null;
+  };
+  const measure = () => box ? Math.ceil(box.getBoundingClientRect().height) + 6 : 0;
+  return {
+    // What frame i adds to the chart's own config and style.
+    frame(i) {
+      const list = names(i);
+      const now = list ? list.join("\n") : "";
+      if (now !== key) {
+        key = now;
+        box?.remove();
+        box = list && el("div", { class: "vizzu-legend", "aria-hidden": "true" });
+        list?.forEach((name, k) => box.append(el("span", {},
+          el("i", { style: `background:${palette[k]}` }), name)));
+        if (box) mount.append(box);
+      }
+      pad = measure();
+      return list ? { config: { legend: null }, style: { paddingTop: `${pad}px` } }
+        : own ? { config: { legend: "auto" }, style: { paddingTop: null } } : { config: {}, style: {} };
+    },
+    // The names wrap onto more or fewer lines when the chart's width changes.
+    follow(chart) {
+      new ResizeObserver(() => {
+        if (!box || measure() === pad || !mount.clientWidth) return;
+        pad = measure();
+        chart.animate({ style: { paddingTop: `${pad}px` } }, 0).catch?.(() => {});
+      }).observe(mount);
+    },
+  };
+}
+
 async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   // Words, never an empty box: the chart's description stands in while the
   // library loads, and stays when it cannot (offline, not built with
@@ -2728,12 +2817,15 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   try { thinAxisLabels(chart, mount); } catch (_) { /* no draw events: every label is drawn */ }
   try { vizzuTips(chart, mount); } catch (_) { /* no pointer events: no tooltips */ }
   const firstFrame = (scene.frames && scene.frames[0]) || {};
+  const legend = vizzuLegend(mount, scene, records, themeStyle);
+  const first = legend.frame(0);
   try {
     await chart.animate({
       data: { series, records },
-      config: firstFrame.config || {},
-      style:  { ...themeStyle, ...userStyle },
+      config: { ...firstFrame.config, ...first.config },
+      style:  { ...themeStyle, ...first.style, ...userStyle },
     });
+    legend.follow(chart);
   } catch (e) {
     console.error(`[dstory] Vizzu init failed for scene "${scene.id}":`, e?.message || e);
     // Recover gracefully: re-try without the theme style override. Most of our
@@ -2763,8 +2855,8 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
   // and any align/split resets explicitly in every frame.)
   let morphing = false;
   let queuedConfig = null;
-  function morphTo(config) {
-    if (morphing) { queuedConfig = config; return; }
+  function morphTo(target) {
+    if (morphing) { queuedConfig = target; return; }
     morphing = true;
     const next = () => {
       morphing = false;
@@ -2774,14 +2866,17 @@ async function activateVizzuScene(sceneEl, scene, data, slidesMode = false) {
         morphTo(c);
       }
     };
-    chart.animate({ config }, duration).then(next, next);
+    chart.animate(target, duration).then(next, next);
   }
 
   // ctrl that the slides controller (or scroll mode) can call to morph to a frame.
   const ctrl = {
     onStep(i /*, direction */) {
       const frame = (scene.frames || [])[i];
-      if (frame && frame.config) morphTo(frame.config);
+      if (!frame || !frame.config) return;
+      const extra = legend.frame(i);
+      morphTo({ config: { ...frame.config, ...extra.config },
+        style: userStyle.paddingTop === undefined ? extra.style : {} });
     },
   };
 

@@ -5,7 +5,17 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.21.0] - 2027-01-02
+
 ### Added
+
+- **`dstory preview` rebuilds, reloads and vets as you save** (#80). It takes a
+  project or a `story.md`, shows the page a reader will get, keeps your place,
+  and lists what `vet` finds in a corner of the page. A file that does not build
+  leaves the last good page up, with the reason. It used to serve the unbundled
+  project and had to be reloaded by hand. Without `--port` it takes the next free
+  port from 8000.
+- `bundle(out=...)` writes the file somewhere other than `dist/story.html`.
 
 - **Tooltips** (#80). Pointing at a mark of any cookbook recipe or Vizzu scene
   shows its name and value, in the story's theme; on a phone, a tap does in a
@@ -18,6 +28,20 @@ All notable changes to `dstory` are documented here. This project adheres to
 
 ### Fixed
 
+- **What one ticket took is averaged, not added up** (#147). `hours_to_resolve`,
+  `response_time_min`, `delivery_days`, `satisfaction` and the like were summed
+  over a day's rows, so "average daily hours to resolve doubled" when every
+  ticket took half as long.
+- **A sum within a day says so** (#147): "total amount per day" in the headline,
+  the axis, the chart's description and `explain()`, where it said "average daily
+  amount". Under three weeks of rows, where it said nothing, it is "total
+  amount".
+- **The legend of a Vizzu chart names every category in full** (#87). It is now a
+  row above the plot, which gets the full width; Vizzu cut "Swimming lessons" to
+  "Swimming l" at any width. A legend you style or place yourself stays as it is.
+- In a deck on a phone, the "Listen" and "Data" box covered the top of the chart.
+- The README's notebook line for a draft in Markdown left out `title` and raised a
+  TypeError (#148, by @hcyinnn in #150).
 - In slides, a click on a chart turned the page and also left the arrow keys with
   that chart, so they no longer moved the deck. They belong to the chart only
   when it is reached with Tab.

@@ -94,7 +94,7 @@ body.story-mode--slides .scene-data[open] .scene-data__scroll { max-height: 60vh
    panel, which hid the top of it (#87). */
 @media (max-width: 720px) {
   body.story-mode--slides .scene > .scene-tools { top: 0.5rem; right: 1rem; }
-  body.story-mode--slides .scene--scrolly:has(> .scene-tools) { padding-top: 4.75rem; }
+  body.story-mode--slides .scene--scrolly:has(> .scene-tools) { padding-top: 5.25rem; }
 }
 
 @media print {

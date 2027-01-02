@@ -807,7 +807,11 @@ def recipes() -> None:
 @click.option("--no-vet", is_flag=True, help="Don't vet the story after each save.")
 @click.option("--no-browser", is_flag=True,
               help="Vet the text only, without the checks that need a browser.")
-def preview(source: str, port: int | None, no_open: bool, no_vet: bool, no_browser: bool) -> None:
+@click.option("--no-upgrade", is_flag=True,
+              help="Keep the project's story.js/story.css even if they are untouched copies "
+                   "from an older dstory (as for `dstory bundle`).")
+def preview(source: str, port: int | None, no_open: bool, no_vet: bool, no_browser: bool,
+            no_upgrade: bool) -> None:
     """Show a story and reload it as you save.
 
     SOURCE is a project folder or a story written in Markdown (story.md). The
@@ -823,7 +827,7 @@ def preview(source: str, port: int | None, no_open: bool, no_vet: bool, no_brows
 
     try:
         story = Preview(source, vet=not no_vet, browser=False if no_browser else None,
-                        say=lambda text: console.print(f"  {escape(text)}", soft_wrap=True,
+                        upgrade=not no_upgrade, say=lambda text: console.print(f"  {escape(text)}", soft_wrap=True,
                                                        highlight=False))
     except (ValueError, FileNotFoundError) as e:
         console.print(f"[red]{CROSS}[/red] {escape(str(e))}", soft_wrap=True, highlight=False)
